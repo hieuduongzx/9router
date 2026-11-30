@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkProviderUrl } from "@/shared/utils/ssrfGuard.js";
 import {
   getProviderConnectionById,
   getProxyPoolById,
@@ -94,6 +95,11 @@ export async function PUT(request, { params }) {
       lastErrorAt,
       providerSpecificData
     } = body;
+
+    const urlError = await checkProviderUrl(providerSpecificData?.baseUrl);
+    if (urlError) {
+      return NextResponse.json({ error: `Base URL rejected: ${urlError}` }, { status: 400 });
+    }
 
     const existing = await getProviderConnectionById(id);
     if (!existing) {

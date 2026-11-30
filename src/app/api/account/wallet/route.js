@@ -25,6 +25,10 @@ export async function GET(request) {
     }
 
     const ledger = await listCreditLedger(account.id, { limit, offset, includeUsage });
+    // Never expose internal actor ids (e.g. the administrator's user UUID) to accounts.
+    if (Array.isArray(ledger?.entries)) {
+      ledger.entries = ledger.entries.map(({ actorUserId, ...entry }) => entry);
+    }
     const topups = await listTopups(account.id, { limit });
     let sepay = { enabled: false, vndPerUsd: null, bankCode: null, bankAccount: null, accountName: null };
     try {

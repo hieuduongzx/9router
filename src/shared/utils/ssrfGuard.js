@@ -194,6 +194,29 @@ export async function assertPublicUrlResolved(rawUrl) {
   }
 }
 
+// Admin-configured upstream URLs (provider nodes, per-connection base URL
+// overrides). Chat later proxies responses from these back to the caller, so an
+// internal target would be a full-read SSRF. Self-hosters who deliberately point
+// at LAN/loopback upstreams can opt out with ALLOW_PRIVATE_PROVIDER_URLS=true.
+// Returns an error message string, or null when the URL is acceptable/empty.
+export async function checkProviderUrl(rawUrl) {
+  if (rawUrl === undefined || rawUrl === null || String(rawUrl).trim() === "") return null;
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl).trim());
+  } catch {
+    return "Invalid URL";
+  }
+  if (!["http:", "https:"].includes(parsed.protocol)) return "URL must use http or https";
+  if (process.env.ALLOW_PRIVATE_PROVIDER_URLS === "true") return null;
+  try {
+    await assertPublicUrlResolved(parsed.href);
+  } catch (error) {
+    return `${error.message} (set ALLOW_PRIVATE_PROVIDER_URLS=true to allow private upstreams)`;
+  }
+  return null;
+}
+
 // fetch() with SSRF-safe manual redirect handling: each hop's target is
 // re-validated through assertPublicUrlResolved before being followed, so a
 // validated public URL can't 30x its way to an internal target. Bounded to

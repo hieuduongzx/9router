@@ -24,6 +24,9 @@ export async function PUT(request) {
     if (newPassword.length < 8) {
       return NextResponse.json({ error: "New password must be at least 8 characters" }, { status: 400 });
     }
+    if (newPassword === currentPassword) {
+      return NextResponse.json({ error: "New password must be different from the current one" }, { status: 400 });
+    }
     if (!(await verifyUserPassword(account.id, currentPassword))) {
       return NextResponse.json({ error: "Current password is incorrect" }, { status: 401 });
     }

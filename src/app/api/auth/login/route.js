@@ -9,6 +9,8 @@ import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/lo
 
 const RESET_HINT = "Forgot your account password? Generate a one-time recovery password from the local Router2k CLI (9router) → Settings → Reset Admin Account.";
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+const ACCOUNT_MAX_FAILS = 10;
+const IP_MAX_FAILS = 20;
 
 
 export async function POST(request) {
@@ -19,7 +21,11 @@ export async function POST(request) {
     const rememberMe = body?.rememberMe === true;
     const ip = getClientIp(request);
     const limiterKey = `${ip}:${username.toLowerCase() || "unknown"}`;
-    const lock = checkLock(limiterKey);
+    // Extra buckets so rotating IPs (one account) or rotating usernames (one IP)
+    // cannot bypass the per-pair lock. Higher thresholds limit lockout abuse.
+    const accountKey = `acct:${username.toLowerCase() || "unknown"}`;
+    const ipKey = `ip:${ip}`;
+    const lock = [limiterKey, accountKey, ipKey].map(checkLock).find((l) => l.locked) || { locked: false };
 
     if (lock.locked) {
       return NextResponse.json(
@@ -45,6 +51,7 @@ export async function POST(request) {
     const user = await verifyUserCredentials(username, password);
     if (user) {
       recordSuccess(limiterKey);
+      recordSuccess(accountKey);
       const cookieStore = await cookies();
       await setDashboardAuthCookie(cookieStore, request, {
         userId: user.id,
@@ -62,7 +69,9 @@ export async function POST(request) {
     }
 
     const { remainingBeforeLock } = recordFail(limiterKey);
-    const postLock = checkLock(limiterKey);
+    recordFail(accountKey, ACCOUNT_MAX_FAILS);
+    recordFail(ipKey, IP_MAX_FAILS);
+    const postLock = [limiterKey, accountKey, ipKey].map(checkLock).find((l) => l.locked) || { locked: false };
     if (postLock.locked) {
       return NextResponse.json(
         { error: `Too many failed attempts. Try again in ${postLock.retryAfter}s.`, retryAfter: postLock.retryAfter, resetHint: RESET_HINT },

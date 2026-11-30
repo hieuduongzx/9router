@@ -133,7 +133,7 @@ describe("account registration", () => {
     const created = {
       id: "user-id",
       username: "member",
-      email: "member@example.com",
+      email: "member@router2k-mail.net",
       role: "user",
       isActive: true,
       mustChangePassword: false,
@@ -142,7 +142,7 @@ describe("account registration", () => {
 
     const response = await register(request({
       username: "member",
-      email: "member@example.com",
+      email: "member@router2k-mail.net",
       password: "secret123",
       role: "admin",
     }));
@@ -170,7 +170,7 @@ describe("account registration", () => {
 
     const response = await register(request({
       username: "member",
-      email: "member@example.com",
+      email: "member@router2k-mail.net",
       password: "secret123",
     }));
 

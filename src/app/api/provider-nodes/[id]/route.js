@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkProviderUrl } from "@/shared/utils/ssrfGuard.js";
 import { deleteProviderConnectionsByProvider, deleteProviderNode, getProviderConnections, getProviderNodeById, updateProviderConnection, updateProviderNode } from "@/models";
 
 // PUT /api/provider-nodes/[id] - Update provider node
@@ -28,6 +29,11 @@ export async function PUT(request, { params }) {
 
     if (!baseUrl?.trim()) {
       return NextResponse.json({ error: "Base URL is required" }, { status: 400 });
+    }
+
+    const urlError = await checkProviderUrl(baseUrl);
+    if (urlError) {
+      return NextResponse.json({ error: `Base URL rejected: ${urlError}` }, { status: 400 });
     }
 
     let sanitizedBaseUrl = baseUrl.trim();

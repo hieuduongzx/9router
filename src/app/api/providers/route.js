@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkProviderUrl } from "@/shared/utils/ssrfGuard.js";
 import {
   getProviderConnections,
   createProviderConnection,
@@ -89,6 +90,10 @@ export async function POST(request) {
     const proxyConfig = normalizeProxyConfig(body);
     if (proxyConfig.error) {
       return NextResponse.json({ error: proxyConfig.error }, { status: 400 });
+    }
+    const urlError = await checkProviderUrl(body.providerSpecificData?.baseUrl);
+    if (urlError) {
+      return NextResponse.json({ error: `Base URL rejected: ${urlError}` }, { status: 400 });
     }
 
     const proxyPoolResult = await normalizeProxyPoolId(body.proxyPoolId);

@@ -1,5 +1,34 @@
 # Unreleased (Router2k)
 
+## Security
+- **Forced password change is enforced server-side**: a session whose account
+  carries `mustChangePassword` can only reach `/api/account/password`, login,
+  logout and status; every other API returns 403 and dashboard/admin pages
+  redirect to `/login`. The login page now changes the password through
+  `/api/account/password` (works for every role)
+- **Password policy**: new passwords must be 8+ characters, not a common
+  password (`123456`, `admin123`, …) and not the username
+- **Login throttling**: in addition to the IP+username bucket, failures are
+  counted per account (lock after 10, any IP) and per IP (lock after 20, any
+  username)
+- **Registration**: optional `registrationEnabled: false` setting closes
+  signup; at most 3 accounts per client IP per 24h; reserved and disposable
+  email domains (`*.invalid`, `example.com`, mailinator, …) are refused
+- **`/systemone`** now requires an active, account-owned API key with credit
+  (it was open whenever `requireApiKey` was unset)
+- **Administrator-only**: `/api/auth/oidc/test` (server-side fetch of an
+  arbitrary issuer/token endpoint; it no longer sends the stored client secret
+  to a caller-supplied issuer, and both URLs go through the SSRF guard) and
+  `/api/usage/<id>/claude-reset`
+- **SSRF**: provider-node base URLs and per-connection `baseUrl` overrides are
+  rejected when they point at loopback/private/metadata addresses; set
+  `ALLOW_PRIVATE_PROVIDER_URLS=true` for deliberate LAN upstreams
+- **Client IP behind Docker**: `TRUSTED_PROXY_IPS` (e.g. `172.17.0.1`) lets
+  `custom-server.js` trust `X-Real-IP` from a host reverse proxy reaching the
+  container over the bridge network, so rate limits key on the real client
+- The account wallet no longer returns `actorUserId` (it leaked the
+  administrator's user id)
+
 ## Features
 - **Combos**: the Smart Router (System One) strategy from upstream v0.5.109 is
   available in the route table — pick the router model and the routing policy

@@ -191,15 +191,16 @@ export default function LoginPage() {
   const handleSetNewPassword = async (event) => {
     event.preventDefault();
     clearFeedback();
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
     setLoading(true);
     try {
-      const response = await fetch("/api/settings", {
-        method: "PATCH",
+      // Account-scoped endpoint: works for every role (/api/settings is admin-only).
+      const response = await fetch("/api/account/password", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword: password, newPassword }),
       });

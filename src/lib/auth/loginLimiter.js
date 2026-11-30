@@ -28,18 +28,18 @@ export function checkLock(ip) {
   return { locked: true, retryAfter: Math.ceil(remaining / 1000) };
 }
 
-export function recordFail(ip) {
+export function recordFail(ip, maxFails = MAX_FAILS_BEFORE_LOCK) {
   const e = getEntry(ip) || { fails: 0, lockUntil: 0, lockLevel: 0, lastFailAt: 0 };
   e.fails += 1;
   e.lastFailAt = now();
-  if (e.fails >= MAX_FAILS_BEFORE_LOCK) {
+  if (e.fails >= maxFails) {
     const step = LOCK_STEPS_MS[Math.min(e.lockLevel, LOCK_STEPS_MS.length - 1)];
     e.lockUntil = now() + step;
     e.lockLevel += 1;
     e.fails = 0;
   }
   attempts.set(ip, e);
-  return { remainingBeforeLock: Math.max(0, MAX_FAILS_BEFORE_LOCK - e.fails) };
+  return { remainingBeforeLock: Math.max(0, maxFails - e.fails) };
 }
 
 export function recordSuccess(ip) {

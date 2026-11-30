@@ -1,22 +1,20 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { getSettings } from "@/lib/localDb";
 import { fetchOidcDiscovery, getPublicOrigin, probeOidcClientSecret } from "@/lib/auth/oidc";
-import { verifyDashboardAuthToken } from "@/lib/auth/dashboardSession";
+import { getDashboardAccount } from "@/lib/auth/dashboardSession";
+import { assertPublicUrlResolved } from "@/shared/utils/ssrfGuard.js";
 
-async function canAccessTestRoute() {
-  const settings = await getSettings();
-  if (settings.requireLogin === false) return true;
-
-  const cookieStore = await cookies();
-  const token = cookieStore.get("auth_token")?.value;
-  return await verifyDashboardAuthToken(token);
+// Administrator-only: this route makes the server fetch an issuer URL and POST to
+// the discovered token endpoint, so it must never be reachable by regular accounts.
+async function canAccessTestRoute(request) {
+  const account = await getDashboardAccount(request);
+  return account?.role === "admin";
 }
 
 export async function POST(request) {
   try {
-    if (!(await canAccessTestRoute())) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await canAccessTestRoute(request))) {
+      return NextResponse.json({ error: "Administrator access required" }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -25,10 +23,13 @@ export async function POST(request) {
     const issuerUrl = String(body.issuerUrl || settings.oidcIssuerUrl || "").trim();
     const clientId = String(body.clientId || settings.oidcClientId || "").trim();
     const scopes = String(body.scopes || settings.oidcScopes || "openid profile email").trim() || "openid profile email";
+    // Only fall back to the stored secret when testing the stored issuer; otherwise a
+    // caller-supplied issuer could have the saved secret POSTed to its token endpoint.
+    const storedIssuer = String(settings.oidcIssuerUrl || "").trim();
     const clientSecret = String(
       Object.prototype.hasOwnProperty.call(body, "clientSecret")
         ? body.clientSecret
-        : settings.oidcClientSecret || ""
+        : (issuerUrl === storedIssuer ? settings.oidcClientSecret || "" : "")
     ).trim();
 
     if (!issuerUrl) {
@@ -38,7 +39,19 @@ export async function POST(request) {
       return NextResponse.json({ error: "Client ID is required" }, { status: 400 });
     }
 
+    try {
+      await assertPublicUrlResolved(issuerUrl);
+    } catch (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     const discovery = await fetchOidcDiscovery(issuerUrl);
+    if (discovery?.token_endpoint) {
+      try {
+        await assertPublicUrlResolved(discovery.token_endpoint);
+      } catch (error) {
+        return NextResponse.json({ error: `Token endpoint rejected: ${error.message}` }, { status: 400 });
+      }
+    }
     const redirectUri = `${getPublicOrigin(request)}/api/auth/oidc/callback`;
     const secretProbe = await probeOidcClientSecret({
       tokenEndpoint: discovery.token_endpoint,

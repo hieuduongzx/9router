@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkProviderUrl } from "@/shared/utils/ssrfGuard.js";
 import { createProviderConnection, createProviderNode, deleteProviderNode, getProviderNodes } from "@/models";
 import { OPENAI_COMPATIBLE_PREFIX, ANTHROPIC_COMPATIBLE_PREFIX, CUSTOM_EMBEDDING_PREFIX } from "@/shared/constants/providers";
 import { generateId } from "@/shared/utils";
@@ -64,6 +65,11 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const { name, prefix, apiType, baseUrl, type, apiKey, testStatus } = body;
+
+    const urlError = await checkProviderUrl(baseUrl);
+    if (urlError) {
+      return NextResponse.json({ error: `Base URL rejected: ${urlError}` }, { status: 400 });
+    }
 
     if (!name?.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });

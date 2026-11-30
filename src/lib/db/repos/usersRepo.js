@@ -73,9 +73,8 @@ export function validateUserProfileInput({ username, email }) {
 export function validateRegistrationInput({ username, email, password }) {
   const validated = validateUserProfileInput({ username, email });
   if (validated.error) return validated;
-  if (typeof password !== "string" || password.length < 6 || password.length > 128) {
-    return { error: "Password must be 6-128 characters." };
-  }
+  const invalid = validateNewPassword(password, { username: validated.username });
+  if (invalid) return { error: invalid };
 
   return { ...validated, password };
 }
@@ -418,10 +417,29 @@ export async function verifyUserPassword(userId, password) {
   return bcrypt.compare(password, user.passwordHash);
 }
 
-export async function updateUserPassword(userId, password, { mustChangePassword = false } = {}) {
-  if (typeof password !== "string" || password.length < 6 || password.length > 128) {
-    throw new Error("Password must be 6-128 characters.");
+// Passwords an online guesser tries first. The 2026-11 admin takeover was a
+// two-attempt guess, so these are refused outright for any new password.
+const COMMON_PASSWORDS = new Set([
+  "123456", "1234567", "12345678", "123456789", "1234567890", "111111", "000000", "123123",
+  "password", "password1", "password123", "passw0rd", "admin", "admin1", "admin123", "admin1234",
+  "administrator", "root", "root123", "qwerty", "qwerty123", "abc123", "abcd1234", "iloveyou",
+  "letmein", "welcome", "welcome1", "changeme", "default", "secret", "9router", "router2k",
+]);
+
+export function validateNewPassword(password, { username } = {}) {
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+    return "Password must be 8-128 characters.";
   }
+  const lowered = password.toLowerCase();
+  if (COMMON_PASSWORDS.has(lowered)) return "This password is too common. Choose a stronger one.";
+  if (username && lowered === String(username).toLowerCase()) return "Password must not match the username.";
+  return null;
+}
+
+export async function updateUserPassword(userId, password, { mustChangePassword = false } = {}) {
+  const current = await getUserById(userId);
+  const invalid = validateNewPassword(password, { username: current?.username });
+  if (invalid) throw new Error(invalid);
   const db = await getAdapter();
   const passwordHash = await bcrypt.hash(password, 12);
   const updatedAt = new Date().toISOString();

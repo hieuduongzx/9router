@@ -40,7 +40,7 @@ const PUBLIC_API_PATHS = [
 
 // Public top-level prefixes (LLM API endpoints with their own API key auth).
 // Keep root-level rewrites here too: middleware runs before Next.js rewrites.
-const PUBLIC_PREFIXES = ["/v1", "/v1beta", "/api/v1", "/api/v1beta", "/codex", "/responses"];
+const PUBLIC_PREFIXES = ["/v1", "/v1beta", "/api/v1", "/api/v1beta", "/codex", "/responses", "/systemone"];
 
 // Always require JWT token regardless of requireLogin setting
 const ALWAYS_PROTECTED = [
@@ -99,6 +99,8 @@ const ADMIN_API_PREFIXES = [
   "/api/shutdown",
   "/api/version/update",
   "/api/version/shutdown",
+  // Server-side fetch of an arbitrary issuer + token endpoint (SSRF / stored-secret probe).
+  "/api/auth/oidc/test",
 ];
 
 const ADMIN_USAGE_PREFIXES = [
@@ -309,7 +311,7 @@ function requiresAdminApi(request) {
     || ADMIN_USAGE_PREFIXES.some((prefix) => matchesPathPrefix(pathname, prefix))
     || (/^\/api\/usage\/[^/]+\/?$/.test(normalizedPathname)
       && !ACCOUNT_SAFE_USAGE_PATHS.has(normalizedPathname.replace(/\/$/, "")))
-    || /^\/api\/usage\/[^/]+\/codex-reset-credits(?:\/|$)/.test(pathname);
+    || /^\/api\/usage\/[^/]+\/(?:codex-reset-credits|claude-reset)(?:\/|$)/.test(pathname);
 }
 
 function prefixSafeForAnyMethod(pathname) {
@@ -343,8 +345,39 @@ export const __test__ = {
   canAccessLocalOnlyRoute,
 };
 
+// While an account still carries a temporary/reset password, its session may only
+// change that password or sign out. Enforced here (server-side) — the login page
+// prompt alone is bypassable by calling the APIs directly.
+const PASSWORD_CHANGE_ALLOWED_PATHS = [
+  "/api/account/password",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/status",
+  "/login",
+];
+
+async function mustChangePasswordResponse(request) {
+  const { pathname } = request.nextUrl;
+  if (!request.cookies.get("auth_token")?.value) return null;
+  const guarded = pathname.startsWith("/api/") || pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
+  if (!guarded || isPublicLlmApi(pathname)) return null;
+  if (PASSWORD_CHANGE_ALLOWED_PATHS.some((p) => matchesPathPrefix(pathname, p))) return null;
+  const account = await getDashboardAccount(request);
+  if (!account?.mustChangePassword) return null;
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      { error: "Password change required before continuing.", mustChangePassword: true },
+      { status: 403 },
+    );
+  }
+  return NextResponse.redirect(new URL("/login?mustChange=1", request.url));
+}
+
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+
+  const passwordGate = await mustChangePasswordResponse(request);
+  if (passwordGate) return passwordGate;
 
   // Local-only gate for spawn-capable / host-secret routes.
   if (LOCAL_ONLY_PATHS.some((p) => pathname.startsWith(p))) {
