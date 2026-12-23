@@ -3,23 +3,15 @@
 import { cn } from "@/shared/utils/cn";
 
 /**
- * Card surface. Composed rather than configured: a card is a stack of slots so
- * a header can hold a title, description and an action without the parent
- * component growing another prop for each one.
- *
- * Flat by design: a static card is separated from the canvas by the
- * `--background` → `--card` surface step plus a 1px hairline, never a shadow.
- * Radius is the container step (`rounded-lg`, 8px). Density is tuned for data
- * dashboards: 16px vertical rhythm, 16px (20px from `sm`) side padding.
+ * Card surface: white on the tinted canvas, no border and no shadow. The
+ * surface step is the edge. Don't nest one inside another; use `bg-muted`
+ * with `rounded-lg` for a panel within a card.
  */
 function Card({ className, ...props }) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        "flex flex-col gap-4 rounded-lg border bg-card py-4 text-card-foreground",
-        className,
-      )}
+      className={cn("flex flex-col gap-4 rounded-xl bg-card py-5 text-card-foreground", className)}
       {...props}
     />
   );
@@ -30,7 +22,7 @@ function CardHeader({ className, ...props }) {
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min items-start gap-1 px-4 sm:px-5",
+        "@container/card-header grid auto-rows-min items-start gap-1 px-5 sm:px-6",
         "has-data-[slot=card-action]:grid-cols-[1fr_auto]",
         "[.border-b]:pb-4",
         className,
@@ -44,7 +36,7 @@ function CardTitle({ className, ...props }) {
   return (
     <div
       data-slot="card-title"
-      className={cn("text-sm font-semibold leading-5 tracking-tight", className)}
+      className={cn("text-base font-bold leading-6 tracking-[-0.01em]", className)}
       {...props}
     />
   );
@@ -71,14 +63,14 @@ function CardAction({ className, ...props }) {
 }
 
 function CardContent({ className, ...props }) {
-  return <div data-slot="card-content" className={cn("px-4 sm:px-5", className)} {...props} />;
+  return <div data-slot="card-content" className={cn("px-5 sm:px-6", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center px-4 sm:px-5 [.border-t]:pt-4", className)}
+      className={cn("flex items-center px-5 sm:px-6 [.border-t]:pt-4", className)}
       {...props}
     />
   );

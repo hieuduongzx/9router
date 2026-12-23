@@ -17,7 +17,7 @@ import { cn } from "@/shared/utils/cn";
  *                  with a height-bounded `containerClassName` (e.g. `max-h-96`)
  *
  * Numeric columns: pass `numeric` to `TableHead` / `TableCell` for right
- * alignment + `font-mono tabular-nums`, so columns of figures line up.
+ * alignment + `tabular-nums`, so columns of figures line up.
  */
 const TableContext = createContext({ dense: false, stickyHeader: false });
 
@@ -51,7 +51,7 @@ function TableHeader({ className, ...props }) {
       className={cn(
         "thead-data",
         // A sticky head needs an opaque fill or rows scroll visibly beneath it.
-        stickyHeader && "sticky top-0 z-10 bg-card [&_th]:bg-muted/55",
+        stickyHeader && "sticky top-0 z-10 bg-card",
         className,
       )}
       {...props}
@@ -100,7 +100,7 @@ function TableHead({ className, numeric = false, scope = "col", ...props }) {
       data-slot="table-head"
       scope={scope}
       className={cn(
-        "whitespace-nowrap px-3 text-left align-middle text-xs font-medium text-muted-foreground",
+        "whitespace-nowrap px-3 text-left first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 align-middle text-xs text-muted-foreground",
         dense ? "h-8" : "h-10",
         numeric && "text-right",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
@@ -117,9 +117,9 @@ function TableCell({ className, numeric = false, ...props }) {
     <td
       data-slot="table-cell"
       className={cn(
-        "whitespace-nowrap px-3 align-middle",
-        dense ? "py-1.5" : "py-2.5",
-        numeric && "text-right font-mono tabular-nums",
+        "whitespace-nowrap px-3 align-middle first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6",
+        dense ? "py-2" : "py-3",
+        numeric && "text-right tabular-nums",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
@@ -157,7 +157,7 @@ function TableSortButton({ direction = null, className, children, ...props }) {
       data-slot="table-sort-button"
       className={cn(
         "-mx-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium outline-none transition-colors",
-        "hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60",
         direction ? "text-foreground" : "text-muted-foreground",
         className,
       )}

@@ -38,8 +38,8 @@ function TooltipContent({ className, sideOffset = 4, showArrow = true, children,
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) text-balance rounded-md",
-          "bg-primary px-3 py-1.5 text-xs text-primary-foreground",
+          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) max-w-xs text-balance rounded-sm",
+          "bg-foreground px-2.5 py-1.5 text-xs font-medium text-background",
           "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
@@ -50,7 +50,7 @@ function TooltipContent({ className, sideOffset = 4, showArrow = true, children,
       >
         {children}
         {showArrow ? (
-          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-primary fill-primary" />
+          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
         ) : null}
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>

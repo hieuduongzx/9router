@@ -16,8 +16,8 @@ const PADDINGS = {
   none: "p-0",
   xs: "p-3",
   sm: "p-4",
-  md: "px-4 py-6",
-  lg: "px-6 py-8",
+  md: "p-5 sm:p-6",
+  lg: "p-6 sm:p-8",
 };
 
 export default function Card({
@@ -42,7 +42,7 @@ export default function Card({
         "gap-0 py-0",
         PADDINGS[padding] ?? PADDINGS.md,
         hover && "cursor-pointer transition-colors hover:bg-accent/40",
-        elev && "shadow-sm",
+        elev && "shadow-float",
         className,
       )}
       {...props}
@@ -50,14 +50,10 @@ export default function Card({
       {hasHeader ? (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            {icon ? (
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground">
-                <Icon name={icon} className="size-4" />
-              </span>
-            ) : null}
+            {icon ? <Icon name={icon} className="size-5 shrink-0 text-primary" /> : null}
             <div className="min-w-0">
-              {title ? <h3 className="truncate font-semibold leading-none">{title}</h3> : null}
-              {subtitle ? <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p> : null}
+              {title ? <h3 className="truncate text-base font-bold leading-tight tracking-[-0.01em]">{title}</h3> : null}
+              {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
             </div>
           </div>
           {action ? <div className="shrink-0">{action}</div> : null}

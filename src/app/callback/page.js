@@ -2,11 +2,32 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Icon } from "@/shared/components/ui/icon";
+import BrandMark from "@/shared/components/BrandMark";
+import TerminalBlock from "@/shared/components/TerminalBlock";
 
-/**
- * OAuth Callback Page Content
- */
+const COPY = {
+  processing: ["Finishing sign-in", "This takes a moment."],
+  success: ["Provider connected", "This window closes by itself."],
+  done: ["Provider connected", "You can close this tab."],
+  failed: ["The provider refused the sign-in", "Close this tab and start the connection again."],
+  manual: ["Copy this address", "Paste it into the connection window you started from."],
+};
+
+function Frame({ status, children }) {
+  const [title, body] = COPY[status];
+  return (
+    <div className="on-field flex min-h-dvh items-center justify-center bg-field p-5">
+      <main className="w-full max-w-md rounded-xl bg-card p-8 text-card-foreground" role="status" aria-live="polite">
+        <BrandMark className="size-10" />
+        <h1 className="font-display mt-6 text-2xl">{title}</h1>
+        <p className="mt-1.5 text-muted-foreground">{body}</p>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/** Relays the provider's answer back to the window that opened this one. */
 function CallbackContent() {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("processing");
@@ -78,7 +99,13 @@ function CallbackContent() {
       return;
     }
 
-    setStatus("success");
+    // A refused sign-in is relayed too, but it must not read as a success.
+    if (error) {
+      setTimeout(() => setStatus("failed"), 0);
+      return;
+    }
+
+    setTimeout(() => setStatus("success"), 0);
     setTimeout(() => {
       window.close();
       setTimeout(() => setStatus("done"), 500);
@@ -86,67 +113,24 @@ function CallbackContent() {
   }, [searchParams]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg">
-      <div className="text-center p-8 max-w-md">
-        {status === "processing" && (
-          <>
-            <div className="size-16 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
-              <Icon name="progress_activity" className="size-7 text-primary animate-spin" />
-            </div>
-            <h1 className="text-xl font-semibold mb-2">Processing...</h1>
-            <p className="text-muted-foreground">Please wait while we complete the authorization.</p>
-          </>
-        )}
-
-        {(status === "success" || status === "done") && (
-          <>
-            <div className="size-16 mx-auto mb-4 rounded-full bg-success/10 dark:bg-success/20 flex items-center justify-center">
-              <Icon name="check_circle" className="size-7 text-success" />
-            </div>
-            <h1 className="text-xl font-semibold mb-2">Authorization Successful!</h1>
-            <p className="text-muted-foreground">
-              {status === "success" ? "This window will close automatically..." : "You can close this tab now."}
-            </p>
-          </>
-        )}
-
-        {status === "manual" && (
-          <>
-            <div className="size-16 mx-auto mb-4 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
-              <Icon name="info" className="size-7 text-yellow-600" />
-            </div>
-            <h1 className="text-xl font-semibold mb-2">Copy This URL</h1>
-            <p className="text-muted-foreground mb-4">
-              Please copy the URL from the address bar and paste it in the application.
-            </p>
-            <div className="bg-surface border border-border rounded-lg p-3 text-left">
-              <code className="text-xs break-all">{typeof window !== "undefined" ? window.location.href : ""}</code>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    <Frame status={status}>
+      {status === "failed" && (searchParams.get("error_description") || searchParams.get("error")) ? (
+        <p className="mt-4 break-words rounded-lg bg-muted p-3 text-sm">
+          {searchParams.get("error_description") || searchParams.get("error")}
+        </p>
+      ) : null}
+      {status === "manual" ? <TerminalBlock className="mt-5" command={window.location.href} prompt="" /> : null}
+    </Frame>
   );
 }
 
 /**
- * OAuth Callback Page
- * Receives callback from OAuth providers and sends data back via multiple methods
+ * OAuth callback page: receives the provider redirect and hands the result back.
  */
 export default function CallbackPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-bg">
-        <div className="text-center p-8">
-          <div className="size-16 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
-            <Icon name="progress_activity" className="size-7 text-primary animate-spin" />
-          </div>
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<Frame status="processing" />}>
       <CallbackContent />
     </Suspense>
   );
 }
-

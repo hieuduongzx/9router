@@ -2,20 +2,11 @@
 
 import { cn } from "@/shared/utils/cn";
 
-/**
- * Group heading with a trailing hairline rule.
- *
- * Old system: `text-xs font-medium text-muted-foreground` — an
- * uppercase tracked mono caption above each section. Repeated across the
- * dashboard, it was legible only when you already knew what you were looking
- * at. Replaced with a plain semibold sans label: the trailing rule does the
- * grouping work, so the type itself can stay readable.
- */
-export default function SectionLabel({ children, action, className, lineClassName }) {
+/** Section heading with an optional control on the right. */
+export default function SectionLabel({ children, action, className }) {
   return (
-    <div className={cn("mb-3 flex items-center gap-3", className)}>
-      <h2 className="text-base font-semibold tracking-tight">{children}</h2>
-      <span className={cn("h-px flex-1 bg-border", lineClassName)} aria-hidden />
+    <div className={cn("mb-3 flex min-h-8 items-center justify-between gap-3", className)}>
+      <h2 className="text-lg font-bold tracking-[-0.015em]">{children}</h2>
       {action}
     </div>
   );

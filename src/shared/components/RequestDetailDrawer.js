@@ -286,7 +286,6 @@ export default function RequestDetailDrawer({
       title="Usage Details"
       headerActions={headerActions}
       width="lg"
-      accentClassName={detail ? (completed ? "bg-success" : "bg-destructive") : undefined}
     >
       {detail && (
         <div className="space-y-6">

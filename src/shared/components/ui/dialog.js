@@ -26,7 +26,7 @@ function DialogOverlay({ className, ...props }) {
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/55",
+        "fixed inset-0 z-50 bg-[oklch(0.18_0.03_172/0.6)]",
         "data-[state=open]:animate-in data-[state=open]:fade-in-0",
         "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
         className,
@@ -49,7 +49,7 @@ function DialogContent({ className, children, showCloseButton = true, ...props }
         data-slot="dialog-content"
         className={cn(
           "fixed left-1/2 top-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] grid-cols-1 -translate-x-1/2 -translate-y-1/2 gap-4",
-          "rounded-xl border border-border bg-popover p-6 text-popover-foreground shadow-lg duration-200 sm:max-w-lg",
+          "rounded-xl bg-popover p-6 text-popover-foreground shadow-float duration-200 ease-snappy sm:max-w-lg",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
@@ -99,7 +99,7 @@ function DialogTitle({ className, ...props }) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-base font-semibold leading-6 tracking-tight", className)}
+      className={cn("text-lg font-bold leading-6 tracking-[-0.015em]", className)}
       {...props}
     />
   );

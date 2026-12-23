@@ -7,23 +7,18 @@
  * rounded, hairline, one small shadow.
  */
 
-/**
- * Brand-blue series for single-metric charts. Lines use the lighter tone,
- * bars the deeper one. Fixed (theme-independent) so the chart reads the same
- * on light and dark grounds. Multi-series charts keep the data-role palette
- * below (tokens/requests/cost/…) — that colour carries meaning, not decoration.
- */
+/** Single-metric charts are booth green; multi-series charts use the data-role palette. */
 export const CHART_LINE = "var(--chart-line)";
 export const CHART_BAR = "var(--chart-bar)";
 
 export const CHART_COLORS = {
-  tokens: "var(--chip-tokens)", // violet
-  requests: "var(--chip-requests)", // amber
+  tokens: "var(--chip-tokens)", // blue
+  requests: "var(--chip-requests)", // orange
   cost: "var(--chip-cost)", // green
   danger: "var(--chip-danger)", // red
-  info: "var(--chip-info)", // blue
+  info: "var(--chip-info)", // pink
   input: "var(--chip-tokens)",
-  output: "var(--chip-info)",
+  output: "var(--chart-1)",
   muted: "var(--muted-foreground)",
 };
 
@@ -55,12 +50,11 @@ export const CHART_GRID = {
 export const CHART_TOOLTIP_STYLE = {
   background: "var(--popover)",
   backgroundColor: "var(--popover)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius-md)",
+  borderRadius: "var(--radius)",
   color: "var(--popover-foreground)",
   fontSize: 12,
   fontFamily: "var(--font-sans)",
-  boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+  boxShadow: "var(--float)",
 };
 
 export const CHART_TOOLTIP_LABEL = {

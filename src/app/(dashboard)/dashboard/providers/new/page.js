@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card, Button, Input, Select, Toggle } from "@/shared/components";
 import { useShellPath } from "@/shared/hooks/useShellPath";
-import { AI_PROVIDERS, AUTH_METHODS } from "@/shared/constants/config";
+import { AI_PROVIDERS, AUTH_METHODS } from "@/shared/constants/providers";
 import { Icon } from "@/shared/components/ui/icon";
 
 const providerOptions = Object.values(AI_PROVIDERS).map((p) => ({

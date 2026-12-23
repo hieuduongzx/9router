@@ -6,8 +6,8 @@ import { cn } from "@/shared/utils/cn";
 /**
  * Shared Recharts tooltip body. Replaces the default boxed tooltip and its
  * per-chart inline `contentStyle` so every chart reads the same: popover
- * surface, hairline border, one small shadow, a label row, then aligned
- * swatch / name / value rows with mono tabular figures.
+ * surface, a label row, then aligned
+ * swatch / name / value rows with tabular figures.
  *
  *   <Tooltip
  *     cursor={CHART_CURSOR_LINE}
@@ -42,7 +42,7 @@ export default function ChartTooltip({
   return (
     <div
       className={cn(
-        "min-w-40 max-w-72 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md",
+        "min-w-40 max-w-72 rounded-lg bg-popover px-3 py-2.5 text-[13px] text-popover-foreground shadow-float ring-1 ring-foreground/8",
         className,
       )}
     >
@@ -64,7 +64,7 @@ export default function ChartTooltip({
                 style={{ backgroundColor: color }}
               />
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{name}</span>
-              <span className="shrink-0 font-mono font-medium tabular-nums text-foreground">
+              <span className="shrink-0 font-semibold text-foreground">
                 {formatted}
               </span>
             </li>

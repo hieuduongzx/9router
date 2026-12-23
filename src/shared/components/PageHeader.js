@@ -4,22 +4,9 @@ import PropTypes from "prop-types";
 import { cn } from "@/shared/utils/cn";
 
 /**
- * In-page sub-header / toolbar.
- *
- * The shell `Header` already shows the route title and breadcrumbs, so this is
- * the page's own row underneath it: an optional section title + description on
- * the left, right-aligned primary actions, and an optional full-width filter
- * bar below. Pages use this instead of inventing ad-hoc header rows, so every
- * screen's controls sit in the same place at the same height.
- *
- *   <PageHeader
- *     title="System overview"
- *     description="All accounts, last 24 hours"
- *     actions={<><PeriodDropdown … /><Button …>Refresh</Button></>}
- *     filters={<UsageFilterBar … />}
- *   />
- *
- * `as` sets the heading level (default `h2`, since the shell header owns `h1`).
+ * Section header inside a page: title, one-line description, controls on the
+ * right, filters underneath. The shell already prints the page title (`h1`), so
+ * use `PageActions` for page-level actions and this only for sections.
  */
 export default function PageHeader({
   title,
@@ -40,7 +27,7 @@ export default function PageHeader({
             <div className="min-w-0">
               {title ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <Heading id={id} className="truncate text-base font-semibold tracking-tight">
+                  <Heading id={id} className="truncate text-lg font-bold tracking-[-0.015em]">
                     {title}
                   </Heading>
                   {meta}

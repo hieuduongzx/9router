@@ -1,15 +1,11 @@
-import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS } from "@/shared/constants/providers";
-import { OAUTH_PROVIDERS, APIKEY_PROVIDERS } from "@/shared/constants/config";
+import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS, OAUTH_PROVIDERS, APIKEY_PROVIDERS } from "@/shared/constants/providers";
 import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 
 /**
  * Page title, description and breadcrumb trail for a dashboard route.
  *
- * This lived as a 200-line if/`includes` ladder inside `Header`, which made the
- * order of the branches load-bearing (`/media-providers` had to be tested before
- * `/providers`, `/users/[id]` before `/users`) and left several routes with no
- * title at all. It is a table now, matched longest-pattern-first, so adding a
- * route can't silently shadow another.
+ * The shell prints these (see `shell/PageTitle`), so pages have no heading of their
+ * own. Dynamic patterns are matched before the static table.
  *
  * Patterns are matched against the path with the `/dashboard` or `/admin` prefix
  * stripped, because the admin route group re-exports the same pages.
@@ -17,7 +13,7 @@ import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 
 /** Static routes, keyed by the prefix-stripped path. */
 const STATIC_ROUTES = {
-  "": { title: "Dashboard", description: "Model traffic, access, and account status at a glance" },
+  "": { title: "Home", description: "Your balance, your keys and what they called" },
   "/activity": { title: "Activity", description: "System, provider, and request operations" },
   "/api-keys": { title: "API Keys", description: "Manage authentication keys for /v1" },
   "/account": { title: "Account", description: "Profile, wallet, and sign-in security" },
@@ -47,7 +43,7 @@ const STATIC_ROUTES = {
     description: "Per-model price overrides",
     breadcrumbs: [{ label: "Settings", href: "/settings" }, { label: "Pricing" }],
   },
-  "/skills": { title: "Agent Skills", description: "Copy a link and paste it to your AI — no install" },
+  "/skills": { title: "Agent Skills", description: "Copy a link and paste it to your AI. Nothing to install." },
   "/token-saver": { title: "Token Saver", description: "Compress prompts and results to cut tokens" },
   "/translator": { title: "Translator", description: "Debug translation between request formats" },
   "/usage": { title: "Usage", description: "Model tokens, cost, and request history" },
@@ -134,6 +130,8 @@ const DYNAMIC_ROUTES = [
   },
 ];
 
+const ADMIN_HOME = { title: "Overview", description: "What needs attention, then traffic and spend across all accounts" };
+
 const EMPTY = { title: "", description: "", breadcrumbs: [] };
 
 /** Split `/admin/providers/x` into its shell prefix and the route below it. */
@@ -174,7 +172,8 @@ export function getPageMeta(pathname) {
     }
   }
 
-  const meta = STATIC_ROUTES[route];
+  // The two shells share every route but this one: their front pages differ.
+  const meta = route === "" && prefix === "/admin" ? ADMIN_HOME : STATIC_ROUTES[route];
   if (!meta) return EMPTY;
   return {
     title: meta.title || "",

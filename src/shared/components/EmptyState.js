@@ -4,19 +4,10 @@ import { Icon } from "./ui/icon";
 import { cn } from "@/shared/utils/cn";
 
 /**
- * Empty / zero state. Pages were each rolling their own centred div, so the
- * copy hierarchy and spacing drifted; this fixes the shape and makes the
- * primary action a required-looking slot so an empty state offers a way out
- * instead of only stating a fact.
+ * Empty / zero state. Say what will appear here and give the one action that
+ * makes it appear. The blank card with its unpunched row is the shared drawing.
  */
-export default function EmptyState({
-  icon = "layers",
-  title,
-  description,
-  action,
-  className,
-  compact = false,
-}) {
+export default function EmptyState({ icon, title, description, action, className, compact = false }) {
   return (
     <div
       className={cn(
@@ -25,23 +16,22 @@ export default function EmptyState({
         className,
       )}
     >
-      {icon ? (
+      {compact ? null : (
         <span
-          className={cn(
-            "flex items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground",
-            compact ? "size-9" : "size-12",
-          )}
+          aria-hidden
+          className="mb-1 flex h-12 w-[4.75rem] flex-col justify-between rounded-sm bg-secondary p-2 text-muted-foreground"
         >
-          <Icon name={icon} className={compact ? "size-4" : "size-5"} />
+          {icon ? <Icon name={icon} className="size-4" /> : <span className="size-4" />}
+          <span className="flex justify-between">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <span key={index} className="size-1 rounded-full bg-card" />
+            ))}
+          </span>
         </span>
-      ) : null}
-      {title ? (
-        <p className={cn("font-medium text-foreground", compact ? "text-sm" : "text-base")}>
-          {title}
-        </p>
-      ) : null}
+      )}
+      {title ? <p className={cn("font-bold text-foreground", compact ? "text-sm" : "text-base")}>{title}</p> : null}
       {description ? (
-        <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+        <p className="max-w-[46ch] text-pretty text-sm text-muted-foreground">{description}</p>
       ) : null}
       {action ? <div className={compact ? "mt-1" : "mt-2"}>{action}</div> : null}
     </div>

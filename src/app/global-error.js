@@ -1,48 +1,32 @@
-/**
- * Root error boundary. Next renders this for an unhandled error in a server
- * component on the matched route. The page form mirrors loading.js so the user
- * doesn't land on a wildly different layout when something blows up.
- *
- * Must export its own `<html>` and `<body>` because the root layout is not
- * guaranteed to be in place when this renders. Imported directly from the
- * primitive modules to keep the dependency graph small — the public barrel
- * pulls in too much for an error-boundary module.
- */
 "use client";
 
-import { Card, CardContent } from "@/shared/components/ui/card";
-import { EmptyState } from "@/shared/components";
+/**
+ * Root error boundary. It replaces the root layout, so it brings its own
+ * <html>, stylesheet and system font, and imports nothing that could have been
+ * the thing that failed.
+ */
+import "./globals.css";
 
 export default function GlobalError({ error, reset }) {
   return (
     <html lang="en">
       <body>
-        <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
-          <Card padding="lg" className="w-full max-w-md">
-            <CardContent>
-              <EmptyState
-                icon="alert_triangle"
-                title="Something went wrong"
-                description={
-                  error?.message
-                    ? `${error.message}. Try again, or refresh the page if the problem keeps happening.`
-                    : "An unexpected error happened. Try again."
-                }
-                action={
-                  <button
-                    type="button"
-                    onClick={() =>
-                      typeof reset === "function" ? reset() : globalThis.location.reload()
-                    }
-                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
-                  >
-                    Try again
-                  </button>
-                }
-              />
-            </CardContent>
-          </Card>
-        </div>
+        <main className="flex min-h-dvh flex-col items-start justify-center gap-5 bg-field px-6 text-field-foreground sm:px-16">
+          <h1 className="text-4xl font-bold tracking-tight">This page stopped working.</h1>
+          <p className="max-w-[52ch] text-lg text-field-muted">
+            Try again. If it keeps happening, check the server console for the error below.
+          </p>
+          {error?.message ? (
+            <p className="max-w-[70ch] break-words rounded-lg bg-field-sunken px-4 py-3 text-sm">{error.message}</p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => (typeof reset === "function" ? reset() : globalThis.location.reload())}
+            className="h-11 rounded-md bg-denom-yellow px-6 text-[15px] font-semibold text-denom-ink outline-none focus-visible:ring-[3px] focus-visible:ring-white/60"
+          >
+            Try again
+          </button>
+        </main>
       </body>
     </html>
   );

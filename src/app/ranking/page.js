@@ -1,27 +1,18 @@
-import Navigation from "@/app/landing/components/Navigation";
-import Footer from "@/app/landing/components/Footer";
+import PublicPage from "@/app/landing/components/PublicPage";
 import RankingBoard from "./RankingBoard";
 
 export const metadata = {
-  title: "Model Ranking | Router2k",
-  description:
-    "Public leaderboard of the most-used AI models routed through Router2k, ranked by requests and tokens across hourly, daily, weekly, monthly, and all-time windows.",
+  title: "Model ranking | Router2k",
+  description: "The models people call most through this gateway, by requests or tokens, from the last hour to all time.",
 };
 
 export default function PublicRankingPage() {
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background font-sans text-foreground antialiased selection:bg-foreground/10 selection:text-foreground">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[720px] overflow-hidden">
-        <div className="landing-grid absolute inset-0" />
-      </div>
-
-      <div className="relative z-10">
-        <Navigation />
-        <main>
-          <RankingBoard />
-        </main>
-        <Footer />
-      </div>
-    </div>
+    <PublicPage
+      title="Most called models"
+      description="Ranked by traffic through this gateway. Totals only: no prompts, accounts or keys are shown."
+    >
+      <RankingBoard />
+    </PublicPage>
   );
 }

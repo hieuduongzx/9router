@@ -23,7 +23,6 @@ export default function Drawer({
   children,
   width = "md",
   className,
-  accentClassName,
 }) {
   return (
     <Sheet open={Boolean(isOpen)} onOpenChange={(open) => !open && onClose?.()}>
@@ -31,9 +30,6 @@ export default function Drawer({
         side="right"
         className={cn("w-full gap-0 overflow-hidden p-0", WIDTHS[width] || WIDTHS.md, className)}
       >
-        {accentClassName ? (
-          <span className={cn("absolute left-0 top-0 h-10 w-[3px]", accentClassName)} aria-hidden />
-        ) : null}
 
         <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 pr-12">
           <SheetDescription className="sr-only">{title || "Side panel"}</SheetDescription>
@@ -45,7 +41,7 @@ export default function Drawer({
           ) : null}
         </SheetHeader>
 
-        <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6">
           {children}
         </div>
       </SheetContent>

@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Input, CropFrame } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
+import BrandMark from "@/shared/components/BrandMark";
+import Button from "@/shared/components/Button";
+import Input from "@/shared/components/Input";
+import SegmentedControl from "@/shared/components/SegmentedControl";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { APP_CONFIG } from "@/shared/constants/config";
 
 const REMEMBER_KEY = "router2k.login.remember";
 const REMEMBERED_USER_KEY = "router2k.login.username";
@@ -28,21 +37,21 @@ function persistRememberedLogin(remember, username) {
   } catch {}
 }
 
-function RememberMeField({ id, checked, onChange }) {
+function RememberMe({ id, checked, onChange }) {
   return (
-    <label htmlFor={id} className="flex cursor-pointer select-none items-start gap-2.5">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-4 shrink-0 cursor-pointer appearance-none border border-border bg-surface checked:border-primary checked:bg-primary checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22 fill=%22white%22><path d=%22M6.2 11.6 3 8.4l1.1-1.1 2.1 2.1 5-5L12.3 5.5z%22/></svg>')] checked:bg-center checked:bg-no-repeat focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      />
-      <span className="font-mono text-sm text-muted-foreground">
-        Keep me signed in
-        <span className="mt-0.5 block text-[11px] text-muted-foreground">Stays signed in for 30 days on this browser.</span>
-      </span>
+    <label htmlFor={id} className="flex cursor-pointer select-none items-center gap-2.5 text-sm font-medium">
+      <Checkbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} />
+      Keep me signed in for 30 days
     </label>
+  );
+}
+
+function FormError({ children }) {
+  if (!children) return null;
+  return (
+    <Alert variant="destructive" role="alert">
+      <AlertDescription className="col-start-1 col-end-3 font-medium">{children}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -225,149 +234,146 @@ export default function LoginPage() {
   const ssoAvailable = samlAvailable || oidcAvailable;
   const accountAvailable = authMode === "password" || authMode === "both" || !ssoAvailable;
 
-  if (!ready) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-bg">
-        <div className="size-8 animate-spin rounded-full border-2 border-border border-t-text-main" aria-label="Loading" />
-      </div>
-    );
+  const registering = mode === "register" && accountAvailable && registrationEnabled;
+
+  let title = "Sign in";
+  let intro = "Use your username or email.";
+  if (mustChange) {
+    title = "Set a new password";
+    intro = "The default password must be replaced before you continue.";
+  } else if (registering) {
+    title = "Create an account";
+    intro = "You get your own keys, balance and usage history.";
+  } else if (samlAvailable || oidcAvailable) {
+    intro = accountAvailable ? "Use your organization or an account on this gateway." : "Continue with your organization.";
   }
 
+  const passwordRules = { minLength: 8, maxLength: 128, autoComplete: "new-password", required: true };
+
   return (
-    <main className="min-h-screen bg-bg p-4 sm:p-6 lg:flex lg:items-center lg:justify-center">
-      <CropFrame className="mx-auto grid w-full max-w-5xl border border-border bg-surface lg:min-h-[680px] lg:grid-cols-[0.9fr_1.1fr]">
-        <section className="relative hidden overflow-hidden bg-[#0a0a0a] p-10 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="relative">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center border border-white/15 text-white">
-                <Icon name="route" className="size-[20px]" />
-              </span>
-              <div>
-                <p className="font-mono text-sm font-semibold">Router2k</p>
-                <p className="section-label !text-white/40">AI Infrastructure Gateway</p>
-              </div>
+    <div className="on-field grid min-h-dvh bg-field text-field-foreground lg:grid-cols-[1fr_minmax(0,34rem)]">
+      <div className="flex flex-col justify-between gap-10 px-5 pt-6 sm:px-10 sm:pt-8 lg:pb-12">
+        <Link
+          href="/"
+          className="flex w-fit items-center gap-2 rounded-md text-sm font-semibold text-field-muted outline-none transition-colors hover:text-field-foreground focus-visible:ring-[3px] focus-visible:ring-white/60"
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+          Back to home
+        </Link>
+        <div className="max-lg:hidden">
+          <BrandMark className="size-28 xl:size-36" />
+          <p className="font-denom mt-10 max-w-[10ch] text-[clamp(3rem,5.2vw,5rem)]">Pick up where you left off.</p>
+        </div>
+        <div className="flex items-center gap-3 pb-2 lg:hidden">
+          <BrandMark className="size-10" />
+          <span className="font-display text-2xl">{APP_CONFIG.name}</span>
+        </div>
+        <span className="font-display text-lg max-lg:hidden">{APP_CONFIG.name}</span>
+      </div>
+
+      <main className="flex items-center bg-card px-5 py-10 text-card-foreground max-lg:rounded-t-xl sm:px-10 lg:m-3 lg:rounded-xl lg:px-14">
+        <div className="mx-auto w-full max-w-[24rem] max-lg:self-start">
+          {!ready ? (
+            <div role="status" aria-label="Loading sign-in" className="grid gap-5">
+              <Skeleton className="h-9 w-40" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+              <Skeleton className="h-11" />
             </div>
-          </div>
+          ) : (
+            <>
+              <h1 className="font-display text-3xl leading-tight">{title}</h1>
+              <p className="mt-1.5 text-[15px] text-muted-foreground">{intro}</p>
 
-          <div className="relative max-w-sm">
-            <h1 className="font-mono text-3xl font-semibold leading-tight tracking-tight">One gateway.<br />Individual access.</h1>
-            <p className="mt-4 text-sm leading-6 text-white/60">
-              Every operator signs in with a personal account. Admin and user roles keep identity explicit without changing your routing workflow.
-            </p>
-            <div className="mt-8 space-y-2.5 font-mono text-xs text-white/70">
-              <div className="flex items-center gap-2.5"><span className="size-1.5 bg-success" />account-based sessions</div>
-              <div className="flex items-center gap-2.5"><span className="size-1.5 bg-success" />admin and user roles</div>
-              <div className="flex items-center gap-2.5"><span className="size-1.5 bg-success" />local recovery for the admin account</div>
-            </div>
-          </div>
+              {mustChange ? (
+                <form onSubmit={handleSetNewPassword} className="mt-8 grid gap-5">
+                  <Input id="new-password" label="New password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} hint="At least 8 characters." autoFocus {...passwordRules} />
+                  <FormError>{error}</FormError>
+                  <Button type="submit" size="lg" fullWidth loading={loading}>Save password and continue</Button>
+                </form>
+              ) : (
+                <>
+                  {accountAvailable && registrationEnabled ? (
+                    <SegmentedControl
+                      ariaLabel="Sign in or create an account"
+                      className="mt-7 grid w-full grid-cols-2"
+                      size="lg"
+                      value={mode}
+                      onChange={switchMode}
+                      options={[
+                        { value: "login", label: "Sign in" },
+                        { value: "register", label: "New account" },
+                      ]}
+                    />
+                  ) : null}
 
-          <p className="relative font-mono text-[11px] text-white/35">credentials stay on this Router2k instance</p>
-        </section>
-
-        <section className="flex items-center px-5 py-8 sm:px-12 lg:px-16">
-          <div className="mx-auto w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center border border-border bg-primary text-primary-foreground">
-                  <Icon name="route" className="size-[20px]" />
-                </span>
-                <div>
-                  <p className="font-mono font-semibold text-foreground">Router2k</p>
-                  <p className="text-xs text-muted-foreground">AI infrastructure gateway</p>
-                </div>
-              </div>
-            </div>
-
-            {mustChange ? (
-              <form onSubmit={handleSetNewPassword} className="space-y-5">
-                <div>
-                  <h2 className="font-mono text-xl font-semibold tracking-tight text-foreground">Secure the admin account</h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose a new password before using this account remotely.</p>
-                </div>
-                <Input id="new-password" label="New password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={6} maxLength={128} autoComplete="new-password" required autoFocus />
-                {error && <p className="font-mono text-sm text-danger" role="alert">{error}</p>}
-                <Button type="submit" variant="primary" className="w-full" loading={loading}>Update password</Button>
-              </form>
-            ) : (
-              <>
-                <div>
-                  <h2 className="font-mono text-xl font-semibold tracking-tight text-foreground">
-                    {mode === "login" ? "Welcome back" : "Create your account"}
-                  </h2>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {mode === "login"
-                      ? samlAvailable
-                        ? "Continue with your organization’s SAML identity."
-                        : oidcAvailable
-                          ? "Continue with your identity provider or Router2k account."
-                          : "Sign in with your username or email."
-                      : "New accounts are created with the user role."}
-                  </p>
-                </div>
-
-                {accountAvailable && registrationEnabled && (
-                  <div className="mt-7 grid grid-cols-2 border border-border p-1">
-                    <button type="button" onClick={() => switchMode("login")} className={`rounded-sm px-3 py-2 font-mono text-sm font-medium transition-colors ${mode === "login" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Sign in</button>
-                    <button type="button" onClick={() => switchMode("register")} className={`rounded-sm px-3 py-2 font-mono text-sm font-medium transition-colors ${mode === "register" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Register</button>
-                  </div>
-                )}
-
-                {mode === "register" && accountAvailable && registrationEnabled ? (
-                  <form onSubmit={handleRegister} className="mt-6 space-y-4">
-                    <Input id="register-username" label="Username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="your.username" minLength={3} maxLength={32} autoComplete="username" required autoFocus />
-                    <Input id="register-email" label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" maxLength={254} autoComplete="email" required />
-                    <div className="grid gap-4">
-                      <Input id="register-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={6} maxLength={128} autoComplete="new-password" required />
-                      <Input id="confirm-password" label="Confirm password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} maxLength={128} autoComplete="new-password" required />
+                  {registering ? (
+                    <form onSubmit={handleRegister} className="mt-6 grid gap-5">
+                      <Input id="register-username" label="Username" value={username} onChange={(event) => setUsername(event.target.value)} minLength={3} maxLength={32} autoComplete="username" required autoFocus />
+                      <Input id="register-email" label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" required />
+                      <Input id="register-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} hint="At least 8 characters." {...passwordRules} />
+                      <Input id="confirm-password" label="Repeat password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} {...passwordRules} />
+                      <RememberMe id="register-remember" checked={rememberMe} onChange={setRememberMe} />
+                      <FormError>{error}</FormError>
+                      <Button type="submit" size="lg" fullWidth loading={loading}>Create account</Button>
+                    </form>
+                  ) : (
+                    <div className="mt-6 grid gap-5">
+                      {samlAvailable ? (
+                        <Button type="button" size="lg" fullWidth variant={accountAvailable ? "outline" : "primary"} onClick={() => { window.location.href = "/api/auth/saml/start"; }}>
+                          {samlLoginLabel}
+                        </Button>
+                      ) : null}
+                      {oidcAvailable ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="lg"
+                            fullWidth
+                            variant={accountAvailable ? "outline" : "primary"}
+                            onClick={() => {
+                              persistRememberedLogin(rememberMe, username);
+                              window.location.href = `/api/auth/oidc/start?remember=${rememberMe ? "1" : "0"}`;
+                            }}
+                          >
+                            {oidcLoginLabel}
+                          </Button>
+                          {accountAvailable ? null : <RememberMe id="oidc-remember" checked={rememberMe} onChange={setRememberMe} />}
+                        </>
+                      ) : null}
+                      {ssoAvailable && accountAvailable ? (
+                        <p className="flex items-center gap-3 text-sm text-muted-foreground">
+                          <span aria-hidden className="h-px flex-1 bg-border" />
+                          or with a password
+                          <span aria-hidden className="h-px flex-1 bg-border" />
+                        </p>
+                      ) : null}
+                      {accountAvailable ? (
+                        <form onSubmit={handleLogin} className="grid gap-5">
+                          <Input id="login-username" label="Username or email" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required autoFocus={!ssoAvailable} />
+                          <Input id="login-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
+                          <RememberMe id="login-remember" checked={rememberMe} onChange={setRememberMe} />
+                          <FormError>{error}</FormError>
+                          {resetHint ? (
+                            <p className="text-sm text-muted-foreground">
+                              Forgot the admin password? On the server, run <code className="font-mono text-foreground">9router</code> and choose Settings, then Reset Admin Account.
+                            </p>
+                          ) : null}
+                          <Button type="submit" size="lg" fullWidth loading={loading} disabled={retryAfter > 0}>
+                            {retryAfter > 0 ? `Try again in ${retryAfter}s` : "Sign in"}
+                          </Button>
+                        </form>
+                      ) : (
+                        <FormError>{error}</FormError>
+                      )}
                     </div>
-                    <RememberMeField id="register-remember" checked={rememberMe} onChange={setRememberMe} />
-                    {error && <p className="font-mono text-sm text-danger" role="alert">{error}</p>}
-                    <Button type="submit" variant="primary" className="w-full" loading={loading}>Create user account</Button>
-                  </form>
-                ) : (
-                  <div className="mt-6 space-y-5">
-                    {samlAvailable && (
-                      <Button type="button" variant="primary" className="w-full" onClick={() => {
-                        window.location.href = "/api/auth/saml/start";
-                      }}>
-                        {samlLoginLabel}
-                      </Button>
-                    )}
-                    {oidcAvailable && (
-                      <div className="space-y-4">
-                        <Button type="button" variant="primary" className="w-full" onClick={() => {
-                          persistRememberedLogin(rememberMe, username);
-                          window.location.href = `/api/auth/oidc/start?remember=${rememberMe ? "1" : "0"}`;
-                        }}>
-                          {oidcLoginLabel}
-                        </Button>
-                        {!accountAvailable && <RememberMeField id="oidc-remember" checked={rememberMe} onChange={setRememberMe} />}
-                      </div>
-                    )}
-                    {ssoAvailable && accountAvailable && (
-                      <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground tracking-wide text-muted-foreground"><span className="h-px flex-1 bg-border" />or use an account<span className="h-px flex-1 bg-border" /></div>
-                    )}
-                    {accountAvailable && (
-                      <form onSubmit={handleLogin} className="space-y-4">
-                        <Input id="login-username" label="Username or email" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="your.username" autoComplete="username" required autoFocus={!ssoAvailable} />
-                        <Input id="login-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required />
-                        <RememberMeField id="login-remember" checked={rememberMe} onChange={setRememberMe} />
-                        {error && <p className="font-mono text-sm text-danger" role="alert">{error}</p>}
-                        {retryAfter > 0 && <p className="font-mono text-sm text-warning">Locked. Retry in <span className="font-semibold">{retryAfter}s</span>.</p>}
-                        {resetHint && <p className="text-xs leading-5 text-muted-foreground">Reset the admin account from the local Router2k CLI (<code className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono">9router</code>) → Settings → Reset Admin Account.</p>}
-                        <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={retryAfter > 0}>
-                          {retryAfter > 0 ? `Wait ${retryAfter}s` : "Sign in"}
-                        </Button>
-                      </form>
-                    )}
-                  </div>
-                )}
-
-              </>
-            )}
-          </div>
-        </section>
-      </CropFrame>
-    </main>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

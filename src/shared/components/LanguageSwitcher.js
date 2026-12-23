@@ -1,193 +1,84 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
-import { LOCALES, LOCALE_COOKIE, normalizeLocale } from "@/i18n/config";
+import { useSyncExternalStore, useState } from "react";
+import PropTypes from "prop-types";
+import { Check } from "lucide-react";
+
+import { DEFAULT_LOCALE, LOCALES } from "@/i18n/config";
+import { getPreferredLocale, savePreferredLocale } from "@/i18n/preference";
 import { reloadTranslations } from "@/i18n/runtime";
-import { Icon } from "@/shared/components/ui/icon";
+import { LOCALE_NAMES } from "@/shared/constants/locales";
+import { cn } from "@/shared/utils/cn";
+import { notify } from "@/store/notificationStore";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
 
-function getLocaleFromCookie() {
-  if (typeof document === "undefined") return "en";
-  const cookie = document.cookie
-    .split(";")
-    .find((c) => c.trim().startsWith(`${LOCALE_COOKIE}=`));
-  const value = cookie ? decodeURIComponent(cookie.split("=")[1]) : "en";
-  return normalizeLocale(value);
-}
+const noop = () => () => {};
 
-// Locale display names and flags - will be translated by runtime i18n
-const getLocaleInfo = (locale) => {
-  const locales = {
-    "en": { name: "English", flag: "🇺🇸" },
-    "vi": { name: "Tiếng Việt", flag: "🇻🇳" },
-    "zh-CN": { name: "简体中文", flag: "🇨🇳" },
-    "zh-TW": { name: "繁體中文", flag: "🇹🇼" },
-    "ja": { name: "日本語", flag: "🇯🇵" },
-    "pt-BR": { name: "Português (Brasil)", flag: "🇧🇷" },
-    "pt-PT": { name: "Português (Portugal)", flag: "🇵🇹" },
-    "ko": { name: "한국어", flag: "🇰🇷" },
-    "es": { name: "Español", flag: "🇪🇸" },
-    "de": { name: "Deutsch", flag: "🇩🇪" },
-    "fr": { name: "Français", flag: "🇫🇷" },
-    "he": { name: "עברית", flag: "🇮🇱" },
-    "ar": { name: "العربية", flag: "🇸🇦" },
-    "ru": { name: "Русский", flag: "🇷🇺" },
-    "pl": { name: "Polski", flag: "🇵🇱" },
-    "cs": { name: "Čeština", flag: "🇨🇿" },
-    "nl": { name: "Nederlands", flag: "🇳🇱" },
-    "tr": { name: "Türkçe", flag: "🇹🇷" },
-    "uk": { name: "Українська", flag: "🇺🇦" },
-    "tl": { name: "Tagalog", flag: "🇵🇭" },
-    "id": { name: "Indonesia", flag: "🇮🇩" },
-    "th": { name: "ไทย", flag: "🇹🇭" },
-    "km": { name: "ខ្មែរ", flag: "🇰🇭" },
-    "hi": { name: "हिन्दी", flag: "🇮🇳" },
-    "bn": { name: "বাংলা", flag: "🇧🇩" },
-    "ur": { name: "اردو", flag: "🇵🇰" },
-    "ro": { name: "Română", flag: "🇷🇴" },
-    "sv": { name: "Svenska", flag: "🇸🇪" },
-    "it": { name: "Italiano", flag: "🇮🇹" },
-    "el": { name: "Ελληνικά", flag: "🇬🇷" },
-    "hu": { name: "Magyar", flag: "🇭🇺" },
-    "fi": { name: "Suomi", flag: "🇫🇮" },
-    "da": { name: "Dansk", flag: "🇩🇰" },
-    "no": { name: "Norsk", flag: "🇳🇴" },
-    "fa": { name: "فارسی", flag: "🇮🇷" }
-  };
-  return locales[locale] || { name: locale, flag: "🌐" };
-};
+/** Language picker. Controlled by its opener; `onClose` receives the active locale. */
+export default function LanguageSwitcher({ isOpen = false, onClose }) {
+  const stored = useSyncExternalStore(noop, getPreferredLocale, () => DEFAULT_LOCALE);
+  const [picked, setPicked] = useState(null);
+  const [pending, setPending] = useState(null);
+  const locale = picked || stored;
 
-export default function LanguageSwitcher({ className = "", isOpen: controlledOpen, onClose, hideTrigger = false }) {
-  const [locale, setLocale] = useState("en");
-  const [isPending, setIsPending] = useState(false);
-  const [internalOpen, setInternalOpen] = useState(false);
-  const modalRef = useRef(null);
-
-  const isControlled = typeof controlledOpen === "boolean";
-  const isOpen = isControlled ? controlledOpen : internalOpen;
-  const setIsOpen = (value, nextLocale = locale) => {
-    if (isControlled) {
-      if (!value && onClose) onClose(nextLocale);
-    } else {
-      setInternalOpen(value);
+  const choose = async (next) => {
+    if (pending) return;
+    if (next === locale) {
+      onClose?.(locale);
+      return;
     }
-  };
-
-  useEffect(() => {
-    setLocale(getLocaleFromCookie());
-  }, []);
-
-  // Close modal when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (modalRef.current && !modalRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [isOpen]);
-
-  const handleSetLocale = async (nextLocale) => {
-    if (nextLocale === locale || isPending) return;
-
-    setIsPending(true);
+    setPending(next);
     try {
-      await fetch("/api/locale", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locale: nextLocale }),
-      });
-      
-      // Reload translations without full page reload
+      await savePreferredLocale(next);
       await reloadTranslations();
-      setLocale(nextLocale);
-      setIsOpen(false, nextLocale);
-    } catch (err) {
-      console.error("Failed to set locale:", err);
+      setPicked(next);
+      onClose?.(next);
+    } catch {
+      notify.error("Could not change the language. Try again.");
     } finally {
-      setIsPending(false);
+      setPending(null);
     }
   };
 
   return (
-    <div className={className}>
-      {/* Trigger button */}
-      {!hideTrigger && (
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          disabled={isPending}
-          className="flex items-center gap-2 px-3 py-2 rounded-sm text-muted-foreground hover:text-foreground hover:bg-surface/60 transition-colors"
-          title="Language"
-          data-i18n-skip="true"
-        >
-          <Icon name="language" className="size-[20px]" />
-          <span className="text-sm font-medium">{getLocaleInfo(locale).name}</span>
-          <span className="text-lg">{getLocaleInfo(locale).flag}</span>
-        </button>
-      )}
-
-      {/* Portal modal - renders at document.body to avoid parent layout constraints */}
-      {isOpen && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-i18n-skip="true">
-          {/* Overlay */}
-          <div
-            className="absolute inset-0 bg-black/30 backdrop-blur-sm"
-            onClick={() => setIsOpen(false)}
-          />
-
-          {/* Modal content */}
-          <div
-            ref={modalRef}
-            className="relative w-full bg-surface border border-black/10 dark:border-white/10 rounded-sm shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-w-2xl flex flex-col max-h-[80vh]"
-          >
-            {/* Modal header */}
-            <div className="flex items-center justify-between p-3 border-b border-black/5 dark:border-white/5">
-              <h2 className="text-lg font-semibold text-foreground">Select Language</h2>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.(locale)}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-i18n-skip="true">
+        <DialogHeader className="text-left">
+          <DialogTitle>Language</DialogTitle>
+          <DialogDescription>Applies to this browser.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+          {LOCALES.map((item) => {
+            const active = item === locale;
+            return (
               <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-sm text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                aria-label="Close"
+                key={item}
+                type="button"
+                lang={item}
+                aria-pressed={active}
+                disabled={Boolean(pending)}
+                onClick={() => choose(item)}
+                className={cn(
+                  "flex h-10 items-center justify-between gap-2 rounded-md px-3 text-left text-sm outline-none transition-colors",
+                  "focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:opacity-60",
+                  active ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-accent",
+                )}
               >
-                <Icon name="close" className="size-[20px]" />
+                <span className="truncate">{LOCALE_NAMES[item] || item}</span>
+                {active ? <Check aria-hidden className="size-4 shrink-0" /> : null}
               </button>
-            </div>
-
-            {/* Modal body - fixed grid columns, equal sizing */}
-            <div className="p-6 overflow-y-auto flex-1">
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
-                {LOCALES.map((item) => {
-                  const active = locale === item;
-                  const info = getLocaleInfo(item);
-                  return (
-                    <button
-                      key={item}
-                      onClick={() => handleSetLocale(item)}
-                      disabled={isPending}
-                      className={`flex flex-col items-center justify-start gap-1 px-2 py-3 rounded-sm text-xs font-medium transition-colors w-full ${
-                        active
-                          ? "bg-primary/15 text-primary ring-2 ring-primary"
-                          : "text-foreground hover:bg-black/5 dark:hover:bg-white/5"
-                      } ${isPending ? "opacity-70 cursor-wait" : ""}`}
-                      title={info.name}
-                    >
-                      <span className="text-2xl">{info.flag}</span>
-                      {/* Fixed 2-line height so all cards are uniform */}
-                      <span className="text-center leading-tight line-clamp-2 h-8 flex items-center">{info.name}</span>
-                      {active && (
-                        <Icon name="check" className="size-3.5" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-    </div>
+            );
+          })}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
+
+LanguageSwitcher.propTypes = { isOpen: PropTypes.bool, onClose: PropTypes.func };

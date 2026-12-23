@@ -6,21 +6,21 @@ import { cn } from "@/shared/utils/cn";
 
 const alertVariants = cva(
   cn(
-    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm",
+    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg px-4 py-3 text-sm",
     "has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3",
     "[&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   ),
   {
     variants: {
       variant: {
-        default: "bg-card text-card-foreground",
+        default: "bg-muted text-foreground",
         destructive:
-          "border-destructive/25 bg-destructive/8 text-destructive *:data-[slot=alert-description]:text-destructive/85",
+          "bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-foreground",
         success:
-          "border-success/25 bg-success/8 text-success *:data-[slot=alert-description]:text-success/85",
+          "bg-success/10 text-success *:data-[slot=alert-description]:text-foreground",
         warning:
-          "border-warning/25 bg-warning/8 text-warning *:data-[slot=alert-description]:text-warning/85",
-        info: "border-info/25 bg-info/8 text-info *:data-[slot=alert-description]:text-info/85",
+          "bg-warning/10 text-warning *:data-[slot=alert-description]:text-foreground",
+        info: "bg-info/10 text-info *:data-[slot=alert-description]:text-foreground",
       },
     },
     defaultVariants: { variant: "default" },
@@ -42,7 +42,7 @@ function AlertTitle({ className, ...props }) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight", className)}
+      className={cn("col-start-2 line-clamp-1 min-h-4 font-bold", className)}
       {...props}
     />
   );

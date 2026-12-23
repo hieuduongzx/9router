@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/shared/utils/cn";
 import { Icon } from "@/shared/components/ui/icon";
 
-export default function TerminalBlock({ command, label, className }) {
+export default function TerminalBlock({ command, label, className, prompt = "$" }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -20,19 +20,19 @@ export default function TerminalBlock({ command, label, className }) {
   return (
     <div className={cn(className)}>
       {label && (
-        <div className="mb-1.5 font-mono text-[11px] font-semibold tracking-wide text-muted-foreground">
+        <div className="mb-1.5 text-[13px] font-semibold text-foreground">
           {label}
         </div>
       )}
-      <div className="terminal-block flex items-center justify-between gap-3 rounded-sm px-3 py-2.5">
+      <div className="terminal-block flex items-center justify-between gap-3 py-2 pl-4 pr-2">
         <code className="min-w-0 flex-1 truncate">
-          <span className="terminal-prompt mr-2">$</span>
+          {prompt ? <span className="terminal-prompt mr-2">{prompt}</span> : null}
           {command}
         </code>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex shrink-0 items-center justify-center rounded-sm border border-white/15 p-1 text-muted-foreground transition-colors hover:border-white/30 hover:text-white"
+          className="flex shrink-0 items-center justify-center size-8 rounded-sm text-white/75 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
           aria-label="Copy command"
         >
           <Icon name={copied ? "check" : "content_copy"} className="size-[15px]" />

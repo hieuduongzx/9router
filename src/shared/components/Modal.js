@@ -60,8 +60,8 @@ export default function Modal({
         onInteractOutside={closeOnOverlay ? undefined : (event) => event.preventDefault()}
       >
         {title || description ? (
-          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12 text-left">
-            <DialogTitle className={title ? "text-base font-semibold" : "sr-only"}>
+          <DialogHeader className="shrink-0 px-6 pb-4 pt-5 pr-14 text-left">
+            <DialogTitle className={title ? undefined : "sr-only"}>
               {title || "Dialog"}
             </DialogTitle>
             {description ? (
@@ -79,7 +79,7 @@ export default function Modal({
 
         <div
           className={cn(
-            "custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-5",
+            "min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-1",
             bodyClassName,
           )}
         >
@@ -89,7 +89,7 @@ export default function Modal({
         {footer ? (
           <DialogFooter
             className={cn(
-              "shrink-0 border-t bg-muted/20 px-5 py-3.5 sm:items-center sm:justify-end",
+              "shrink-0 border-t px-6 py-4 sm:items-center sm:justify-end",
               footerClassName,
             )}
           >

@@ -11,7 +11,7 @@ import { useTheme } from "@/shared/hooks/useTheme";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG } from "@/shared/constants/config";
 import { LOCALE_COOKIE, normalizeLocale } from "@/i18n/config";
-import { LOCALE_FLAGS } from "@/shared/constants/locales";
+import { LOCALE_NAMES } from "@/shared/constants/locales";
 import { Icon } from "@/shared/components/ui/icon";
 
 function getLocaleFromCookie() {
@@ -929,7 +929,7 @@ export default function SettingsPage() {
             data-i18n-skip="true"
           >
             <span className="text-sm text-muted-foreground">Display language</span>
-            <span className="text-2xl">{LOCALE_FLAGS[locale] || "🌐"}</span>
+            <span className="font-semibold">{LOCALE_NAMES[locale] || locale}</span>
           </button>
         </Card>
 
@@ -1823,7 +1823,7 @@ export default function SettingsPage() {
       </div>
 
       <LanguageSwitcher
-        hideTrigger
+
         isOpen={langOpen}
         onClose={(next) => {
           setLangOpen(false);

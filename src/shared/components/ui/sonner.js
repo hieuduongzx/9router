@@ -22,7 +22,7 @@ function Toaster(props) {
       style={{
         "--normal-bg": "var(--popover)",
         "--normal-text": "var(--popover-foreground)",
-        "--normal-border": "var(--border)",
+        "--normal-border": "transparent",
         "--success-bg": "var(--popover)",
         "--success-text": "var(--success)",
         "--success-border": "var(--border)",

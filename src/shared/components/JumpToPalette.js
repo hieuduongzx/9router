@@ -30,7 +30,7 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { notify } from "@/store/notificationStore";
 
 /**
- * ⌘K command palette over the dashboard rail, built on `ui/command` (cmdk in
+ * ⌘K command palette over the current shell, built on `ui/command` (cmdk in
  * the Radix dialog — real focus trap, Escape, scroll lock).
  *
  * Navigation is the same list the sidebar renders (`flattenNavForPalette`), so
@@ -95,7 +95,7 @@ export default function JumpToPalette({ open, onClose, items, variant = "user", 
         },
       }}
       footer={
-        <div className="flex items-center gap-4 border-t bg-muted/40 px-3.5 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-4 border-t px-4 py-2.5 text-xs text-muted-foreground">
           <KeyHint keys={["↑", "↓"]} label="Navigate" />
           <KeyHint keys={["↵"]} label="Open" />
           <KeyHint keys={["Esc"]} label="Close" />
@@ -197,7 +197,7 @@ function KeyHint({ keys, label }) {
         {keys.map((key) => (
           <kbd
             key={key}
-            className="inline-flex h-5 min-w-5 items-center justify-center rounded border bg-background px-1 font-mono text-[10px] font-medium text-muted-foreground"
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-xs bg-secondary px-1 text-[11px] font-semibold text-muted-foreground"
           >
             {key}
           </kbd>

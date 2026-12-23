@@ -53,8 +53,8 @@ function CommandDialog({
         <Command
           className={cn(
             "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-2",
-            "[&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase",
-            "[&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground",
+            "[&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold",
+            "[&_[cmdk-group-heading]]:text-muted-foreground",
             "[&_[cmdk-group]]:px-1.5 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0",
           )}
           {...commandProps}
@@ -89,7 +89,7 @@ function CommandList({ className, ...props }) {
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "custom-scrollbar max-h-[min(60vh,420px)] scroll-py-1.5 overflow-y-auto overflow-x-hidden py-1.5",
+        "max-h-[min(60vh,420px)] scroll-py-1.5 overflow-y-auto overflow-x-hidden py-1.5",
         className,
       )}
       {...props}

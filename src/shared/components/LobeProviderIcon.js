@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/shared/utils/cn";
 import { getLobeIconUrl, normalizeLobeIconKey } from "@/shared/utils/lobeIcons";
 
-
+/** Brand logo on a white chip in both themes: the light artwork is the one every brand ships. */
 export default function LobeProviderIcon({ iconKey, name, className }) {
   const normalizedKey = normalizeLobeIconKey(iconKey);
   const [useColor, setUseColor] = useState(true);
@@ -20,7 +20,7 @@ export default function LobeProviderIcon({ iconKey, name, className }) {
   return (
     <span
       className={cn(
-        "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden border border-border bg-surface font-mono text-xs font-semibold text-foreground",
+        "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white text-xs font-bold text-denom-ink ring-1 ring-inset ring-black/8",
         className,
       )}
       aria-hidden="true"
@@ -28,21 +28,15 @@ export default function LobeProviderIcon({ iconKey, name, className }) {
       {!normalizedKey || failed ? (
         fallback
       ) : (
-        <picture className="size-full p-1">
-          <source
-            media="(prefers-color-scheme: dark)"
-            srcSet={getLobeIconUrl(normalizedKey, "dark", useColor)}
-          />
-          <img
+        <img
             src={getLobeIconUrl(normalizedKey, "light", useColor)}
             alt=""
-            className="size-full object-contain"
+            className="size-full object-contain p-1"
             onError={() => {
               if (useColor) setUseColor(false);
               else setFailed(true);
             }}
           />
-        </picture>
       )}
     </span>
   );

@@ -6,8 +6,7 @@ import { cn } from "@/shared/utils/cn";
 /**
  * Request status tag. Shared by both request tables so they can never drift
  * apart, and themed through the semantic status tokens rather than hardcoded
- * palette colours. Shape matches `ui/badge` (`rounded-md`, hairline border,
- * `/10` tint) with a 6px status dot so the state reads before the label does.
+ * palette colours. Shape matches `ui/badge`, with a 6px status dot so the state reads before the label does.
  *
  * Accepts the loose status values the two sources produce: "success"/"ok" (in
  * any case), a raw "200", "rate_limited"/"error_429", "error_<code>", and
@@ -16,10 +15,10 @@ import { cn } from "@/shared/utils/cn";
  * "failed".
  */
 const TONES = {
-  failed: { box: "border-destructive/25 bg-destructive/10 text-destructive", dot: "bg-destructive" },
-  unknown: { box: "border-border bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
-  completed: { box: "border-success/25 bg-success/10 text-success", dot: "bg-success" },
-  rateLimited: { box: "border-warning/25 bg-warning/10 text-warning", dot: "bg-warning" },
+  failed: { box: "bg-destructive/12 text-destructive", dot: "bg-destructive" },
+  unknown: { box: "bg-secondary text-muted-foreground", dot: "bg-muted-foreground" },
+  completed: { box: "bg-success/12 text-success", dot: "bg-success" },
+  rateLimited: { box: "bg-warning/12 text-warning", dot: "bg-warning" },
 };
 
 export function getStatusTone(status) {
@@ -44,7 +43,7 @@ export default function StatusPill({ status, className }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-md border px-1.5 font-mono text-[11px] font-medium",
+        "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-semibold",
         tone.box,
         className,
       )}
