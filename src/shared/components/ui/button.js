@@ -20,9 +20,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_86%,black)] dark:hover:bg-[color-mix(in_oklab,var(--primary)_86%,white)]",
-        // The yellow card. One per screen at most: money in, or the public call to action.
-        card: "bg-denom-yellow text-denom-ink hover:bg-[color-mix(in_oklab,var(--denom-yellow)_90%,black)]",
+          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_84%,var(--background))]",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklab,var(--destructive)_88%,black)] focus-visible:ring-destructive/40",
         outline:
@@ -31,8 +29,6 @@ const buttonVariants = cva(
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         success: "bg-success text-success-foreground hover:bg-[color-mix(in_oklab,var(--success)_88%,black)]",
-        // On the green field (landing, sign-in, admin rail).
-        field: "bg-field-raised text-field-foreground hover:bg-field-sunken focus-visible:ring-white/60 focus-visible:ring-offset-0",
       },
       size: {
         default: "h-9 px-4 has-[>svg]:px-3.5",

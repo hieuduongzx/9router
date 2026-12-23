@@ -7,18 +7,18 @@
  * rounded, hairline, one small shadow.
  */
 
-/** Single-metric charts are booth green; multi-series charts use the data-role palette. */
+/** Single-metric charts are black; several series share the grey ramp and carry labels. */
 export const CHART_LINE = "var(--chart-line)";
 export const CHART_BAR = "var(--chart-bar)";
 
 export const CHART_COLORS = {
-  tokens: "var(--chip-tokens)", // blue
-  requests: "var(--chip-requests)", // orange
-  cost: "var(--chip-cost)", // green
+  tokens: "var(--chip-tokens)", // ink
+  requests: "var(--chip-requests)", // mid grey
+  cost: "var(--chip-cost)", // ink
   danger: "var(--chip-danger)", // red
-  info: "var(--chip-info)", // pink
+  info: "var(--chip-info)", // light grey
   input: "var(--chip-tokens)",
-  output: "var(--chart-1)",
+  output: "var(--chart-3)",
   muted: "var(--muted-foreground)",
 };
 

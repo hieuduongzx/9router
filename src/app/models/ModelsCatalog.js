@@ -82,7 +82,7 @@ export default function ModelsCatalog() {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl bg-card">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-6">
         <label className="relative block sm:w-80">
           <span className="sr-only">Search models</span>

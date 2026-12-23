@@ -11,11 +11,8 @@ import { RuntimeI18nProvider } from "@/i18n/RuntimeI18nProvider";
 // Hook console immediately at module load time (server-side only, runs once)
 initConsoleLogCapture();
 
-// One family, three widths: Archivo's `wdth` axis gives the UI its text cut, its
-// expanded display figures and its narrow column heads (see globals.css).
 const archivo = Archivo({
   subsets: ["latin", "latin-ext", "vietnamese"],
-  axes: ["wdth"],
   variable: "--font-archivo",
   display: "swap",
 });
@@ -41,8 +38,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f0f6f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1714" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#090909" },
   ],
 };
 

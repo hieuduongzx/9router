@@ -5,8 +5,8 @@ export default function manifest() {
     description: "One endpoint for all your AI providers. Manage keys, monitor usage, and scale effortlessly.",
     start_url: "/",
     display: "standalone",
-    background_color: "#00573b",
-    theme_color: "#00573b",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     orientation: "portrait-primary",
     icons: [
       {

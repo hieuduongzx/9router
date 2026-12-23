@@ -94,7 +94,7 @@ export default function RankingBoard() {
   const leaderValue = Math.max(1, ...models.map((model) => Number(model[metric]) || 0));
 
   return (
-    <div className="overflow-hidden rounded-xl bg-card">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-3 p-4 sm:p-6">
         <SegmentedControl ariaLabel="Time range" options={PERIODS} value={period} onChange={setPeriod} />
         <SegmentedControl ariaLabel="Rank by" options={SORTS} value={sort} onChange={setSort} />
@@ -143,7 +143,7 @@ export default function RankingBoard() {
               const value = Number(model[metric]) || 0;
               return (
                 <TableRow key={`${model.rank}-${model.model}`}>
-                  <TableCell className={cn("font-display text-xl", model.rank > 3 && "font-medium text-muted-foreground")}>
+                  <TableCell className={cn("font-semibold", model.rank > 3 && "font-normal text-muted-foreground")}>
                     {model.rank}
                   </TableCell>
                   <TableCell className="max-w-[22rem] max-sm:max-w-[10rem]">
@@ -151,7 +151,7 @@ export default function RankingBoard() {
                   </TableCell>
                   <TableCell className="max-md:hidden">
                     <span className="flex items-center gap-3">
-                      <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
                         <span
                           className="block h-full rounded-full bg-chart-1"
                           style={{ width: `${Math.max(2, Math.round((value / leaderValue) * 100))}%` }}

@@ -29,7 +29,7 @@ export default function SegmentedControl({ options = [], value, onChange, size =
               "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm font-semibold outline-none transition-colors duration-150",
               "focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
               SIZES[size] || SIZES.md,
-              active ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-background text-foreground dark:bg-input" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {option.icon ? <Icon name={option.icon} className="size-3.5" /> : null}

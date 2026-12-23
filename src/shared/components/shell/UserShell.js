@@ -38,12 +38,12 @@ export default function UserShell({ children, fullBleed = false }) {
 
   return (
     <div className={cn("flex min-h-dvh flex-col", fullBleed && "h-dvh")}>
-      <header className="on-field sticky top-0 z-30 bg-field text-field-foreground">
+      <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-[1320px] items-center gap-3 px-4 sm:px-6">
           <Link
             href="/dashboard"
             aria-label={`${APP_CONFIG.name} home`}
-            className="flex shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/60"
+            className="flex shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
           >
             <BrandMark className="size-8" />
             <span className="font-display text-lg md:max-lg:sr-only">{APP_CONFIG.name}</span>
@@ -56,9 +56,9 @@ export default function UserShell({ children, fullBleed = false }) {
                 href={item.href}
                 aria-current={active === item.href ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-semibold outline-none transition-colors duration-150",
-                  "focus-visible:ring-[3px] focus-visible:ring-white/60",
-                  active === item.href ? "bg-white text-denom-ink" : "text-field-foreground hover:bg-field-raised",
+                  "flex h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium outline-none transition-colors duration-150",
+                  "focus-visible:ring-[3px] focus-visible:ring-ring/60",
+                  active === item.href ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
               >
                 {item.label}
@@ -68,9 +68,8 @@ export default function UserShell({ children, fullBleed = false }) {
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Button
-              variant="field"
+              variant="ghost"
               size="icon"
-              className="bg-transparent"
               onClick={() => setPaletteOpen(true)}
               aria-label="Search pages and actions"
               aria-keyshortcuts="Meta+K Control+K"
@@ -79,7 +78,7 @@ export default function UserShell({ children, fullBleed = false }) {
               <Search />
             </Button>
             {credit ? (
-              <Button asChild variant="card" className="px-3">
+              <Button asChild variant="outline" className="px-3">
                 <Link href="/dashboard/account?tab=wallet" aria-label={`Balance ${credit}. Add credit`}>
                   {credit}
                   <Plus />
@@ -124,10 +123,10 @@ export default function UserShell({ children, fullBleed = false }) {
                 aria-current={on ? "page" : undefined}
                 className={cn(
                   "flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
-                  on ? "text-primary" : "text-muted-foreground",
+                  on ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                <span className={cn("flex h-6 w-12 items-center justify-center rounded-full", on && "bg-accent")}>
+                <span className={cn("flex h-6 w-12 items-center justify-center rounded-full", on && "bg-secondary")}>
                   <item.icon aria-hidden className="size-[18px]" />
                 </span>
                 <span className="max-w-full truncate px-1">{item.short || item.label}</span>

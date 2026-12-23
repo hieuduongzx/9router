@@ -47,7 +47,6 @@ export { default as ThemeToggle } from "./ThemeToggle";
 export { ThemeProvider } from "./ThemeProvider";
 export { PageActions } from "./shell/PageTitle";
 export { default as BrandMark } from "./BrandMark";
-export { default as PrepaidCard } from "./PrepaidCard";
 export { default as PunchMeter } from "./PunchMeter";
 export { default as OAuthModal } from "./OAuthModal";
 export { default as ModelSelectModal } from "./ModelSelectModal";

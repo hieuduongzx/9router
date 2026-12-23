@@ -251,28 +251,22 @@ export default function LoginPage() {
   const passwordRules = { minLength: 8, maxLength: 128, autoComplete: "new-password", required: true };
 
   return (
-    <div className="on-field grid min-h-dvh bg-field text-field-foreground lg:grid-cols-[1fr_minmax(0,34rem)]">
-      <div className="flex flex-col justify-between gap-10 px-5 pt-6 sm:px-10 sm:pt-8 lg:pb-12">
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-16 items-center px-5 sm:px-8">
         <Link
           href="/"
-          className="flex w-fit items-center gap-2 rounded-md text-sm font-semibold text-field-muted outline-none transition-colors hover:text-field-foreground focus-visible:ring-[3px] focus-visible:ring-white/60"
+          className="flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
         >
           <ArrowLeft aria-hidden className="size-4" />
           Back to home
         </Link>
-        <div className="max-lg:hidden">
-          <BrandMark className="size-28 xl:size-36" />
-          <p className="font-denom mt-10 max-w-[10ch] text-[clamp(3rem,5.2vw,5rem)]">Pick up where you left off.</p>
-        </div>
-        <div className="flex items-center gap-3 pb-2 lg:hidden">
-          <BrandMark className="size-10" />
-          <span className="font-display text-2xl">{APP_CONFIG.name}</span>
-        </div>
-        <span className="font-display text-lg max-lg:hidden">{APP_CONFIG.name}</span>
-      </div>
-
-      <main className="flex items-center bg-card px-5 py-10 text-card-foreground max-lg:rounded-t-xl sm:px-10 lg:m-3 lg:rounded-xl lg:px-14">
-        <div className="mx-auto w-full max-w-[24rem] max-lg:self-start">
+      </header>
+      <main className="flex flex-1 justify-center px-5 pb-16 pt-6 sm:pt-[9vh]">
+        <div className="w-full max-w-[23rem]">
+          <div className="mb-9 flex items-center gap-2.5">
+            <BrandMark className="size-8" />
+            <span className="font-display text-lg">{APP_CONFIG.name}</span>
+          </div>
           {!ready ? (
             <div role="status" aria-label="Loading sign-in" className="grid gap-5">
               <Skeleton className="h-9 w-40" />

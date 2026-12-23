@@ -53,7 +53,7 @@ async function signOut() {
 }
 
 /**
- * Identity menu, on the green field of either shell. It is the ONE visible
+ * Identity menu of either shell. It is the ONE visible
  * switch between them: a plain navigation, no cookie and no stored mode. Access
  * to /admin is enforced by dashboardGuard, never here.
  */
@@ -65,7 +65,7 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
   const rail = layout === "rail";
 
   if (status === "loading") {
-    return <span aria-hidden className={cn("h-10 animate-pulse rounded-md bg-field-raised", rail ? "w-full" : "w-10")} />;
+    return <span aria-hidden className={cn("h-10 animate-pulse rounded-md bg-secondary", rail ? "w-full" : "w-10")} />;
   }
 
   const name = account?.displayName || "Account";
@@ -81,21 +81,21 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
             type="button"
             aria-label={`Account menu for ${name}`}
             className={cn(
-              "flex items-center gap-2.5 rounded-md text-left text-field-foreground outline-none transition-colors duration-150",
-              "hover:bg-field-raised focus-visible:ring-[3px] focus-visible:ring-white/60 data-[state=open]:bg-field-raised",
+              "flex items-center gap-2.5 rounded-md text-left text-foreground outline-none transition-colors duration-150",
+              "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 data-[state=open]:bg-accent",
               rail ? "h-12 w-full px-2" : "h-10 px-1",
             )}
           >
-            <span className="font-display flex size-8 shrink-0 items-center justify-center rounded-full bg-denom-mint text-sm text-denom-ink">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
               {initial}
             </span>
             {rail ? (
               <>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold leading-tight" data-i18n-skip="true">{name}</span>
-                  <span className="block truncate text-xs text-field-muted">{inAdmin ? "Administrator" : credit}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{inAdmin ? "Administrator" : credit}</span>
                 </span>
-                <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-field-muted" />
+                <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               </>
             ) : null}
           </button>
@@ -134,7 +134,7 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
                   onClick={() => setTheme(option.value)}
                   className={cn(
                     "flex size-7 items-center justify-center rounded-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
-                    theme === option.value ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
+                    theme === option.value ? "bg-background text-foreground dark:bg-input" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <option.icon aria-hidden className="size-4" />

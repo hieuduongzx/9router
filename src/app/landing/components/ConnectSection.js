@@ -64,8 +64,8 @@ export default function ConnectSection() {
   const text = lines.map(([line]) => line).join("\n");
 
   return (
-    <section id="connect" className="mx-auto w-full max-w-[1280px] scroll-mt-8 px-5 py-24 sm:px-8 sm:py-32">
-      <h2 className="font-display max-w-[20ch] text-[clamp(2rem,4vw,3.25rem)] leading-[1.05]">Keep your client. Change two lines.</h2>
+    <section id="connect" className="mx-auto w-full max-w-[1200px] scroll-mt-8 px-5 py-24 sm:px-8 sm:py-32">
+      <h2 className="font-display max-w-[22ch] text-[clamp(1.875rem,3.4vw,2.75rem)] leading-[1.08]">Keep your client. Change two lines.</h2>
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
         <div className="min-w-0">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -91,7 +91,7 @@ export default function ConnectSection() {
           <pre className="terminal-block min-h-[19.5rem] overflow-x-auto py-5 text-[13px] leading-[1.75]">
             <code className="block w-max min-w-full">
               {lines.map(([line, changed], index) => (
-                <span key={index} className={changed ? "block bg-denom-yellow px-5 text-denom-ink" : "block px-5"}>
+                <span key={index} className={changed ? "block bg-white/14 px-5 text-white" : "block px-5 text-code-muted"}>
                   {line || " "}
                 </span>
               ))}

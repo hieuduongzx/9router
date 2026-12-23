@@ -24,7 +24,7 @@ const INSTALL_CMD = UPDATER_CONFIG.installCmdLatest;
  * "A newer release is available". Administrators get the install command and
  * the copy-and-shut-down flow; other accounts are told who can install it.
  */
-export default function UpdateNotice({ isAdmin = false, onField = false }) {
+export default function UpdateNotice({ isAdmin = false, fullWidth = false }) {
   const info = useUpdateInfo();
   const [open, setOpen] = useState(false);
   const [countdown, setCountdown] = useState(0);
@@ -52,7 +52,7 @@ export default function UpdateNotice({ isAdmin = false, onField = false }) {
 
   return (
     <>
-      <Button variant={onField ? "field" : "outline"} size="sm" onClick={() => setOpen(true)} className={onField ? "w-full justify-start" : undefined}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={fullWidth ? "w-full justify-start" : undefined}>
         <Download />
         Update available
       </Button>
@@ -108,4 +108,4 @@ export default function UpdateNotice({ isAdmin = false, onField = false }) {
   );
 }
 
-UpdateNotice.propTypes = { isAdmin: PropTypes.bool, onField: PropTypes.bool };
+UpdateNotice.propTypes = { isAdmin: PropTypes.bool, fullWidth: PropTypes.bool };

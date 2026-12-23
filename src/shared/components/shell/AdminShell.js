@@ -26,8 +26,8 @@ import UpdateNotice from "./UpdateNotice";
 import { usePaletteShortcut, useProviderHealth, useTranslatorEnabled } from "./useShellData";
 
 const ROW = cn(
-  "group flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm font-medium text-field-foreground outline-none",
-  "transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white/60",
+  "group flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm font-medium outline-none",
+  "transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
 );
 
 function Row({ as: Comp = Link, item, label, active, collapsed, trailing, alert, nested = false, ...props }) {
@@ -36,7 +36,7 @@ function Row({ as: Comp = Link, item, label, active, collapsed, trailing, alert,
       aria-current={active && Comp === Link ? "page" : undefined}
       className={cn(
         ROW,
-        active ? "bg-white font-semibold text-denom-ink" : "hover:bg-field-raised",
+        active ? "bg-secondary font-semibold text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
         collapsed && "justify-center px-0",
         nested && "h-8 pl-10",
       )}
@@ -45,7 +45,7 @@ function Row({ as: Comp = Link, item, label, active, collapsed, trailing, alert,
       {nested ? null : (
         <span className="relative flex shrink-0">
           <item.icon aria-hidden className="size-[18px]" />
-          {collapsed && alert ? <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-denom-coral" /> : null}
+          {collapsed && alert ? <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-destructive" /> : null}
         </span>
       )}
       <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate text-left"}>{label || item.label}</span>
@@ -111,25 +111,25 @@ function Rail({ groups, collapsed = false, onCollapse, onNavigate, onSearch, err
   const errorText = errors > 0 ? `${errors} connection${errors === 1 ? "" : "s"} in error` : "";
 
   return (
-    <div className="on-field flex h-full flex-col bg-field text-field-foreground">
+    <div className="flex h-full flex-col bg-background text-foreground">
       <div className={cn("flex h-16 shrink-0 items-center gap-2", collapsed ? "justify-center" : "pl-4 pr-3")}>
         <Link
           href="/admin"
           onClick={onNavigate}
           aria-label={`${APP_CONFIG.name} admin home`}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/60 data-collapsed:flex-none"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 data-collapsed:flex-none"
           data-collapsed={collapsed ? "" : undefined}
         >
           <BrandMark className="size-8 shrink-0" />
           {collapsed ? null : (
             <span className="min-w-0 leading-none">
               <span className="font-display block text-lg leading-none">{APP_CONFIG.name}</span>
-              <span className="mt-1 block text-xs font-medium text-field-muted">Admin</span>
+              <span className="mt-1 block text-xs font-medium text-muted-foreground">Admin</span>
             </span>
           )}
         </Link>
         {drawer ? (
-          <Button variant="field" size="icon-sm" className="bg-transparent" onClick={onNavigate} aria-label="Close navigation">
+          <Button variant="ghost" size="icon-sm" onClick={onNavigate} aria-label="Close navigation">
             <X />
           </Button>
         ) : null}
@@ -141,7 +141,7 @@ function Rail({ groups, collapsed = false, onCollapse, onNavigate, onSearch, err
           onClick={onSearch}
           aria-label="Search pages and actions"
           aria-keyshortcuts="Meta+K Control+K"
-          className={cn(ROW, "bg-field-sunken text-field-muted hover:text-field-foreground", collapsed && "justify-center px-0")}
+          className={cn(ROW, "border border-input text-muted-foreground hover:bg-accent hover:text-foreground", collapsed && "justify-center px-0")}
         >
           <Search aria-hidden className="size-4 shrink-0" />
           {collapsed ? null : (
@@ -156,7 +156,7 @@ function Rail({ groups, collapsed = false, onCollapse, onNavigate, onSearch, err
       <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {groups.map((group) => (
           <div key={group.id} role="group" aria-label={group.label} className="mt-4 flex flex-col gap-0.5 first:mt-2">
-            {collapsed ? null : <p className="px-2.5 pb-1 text-xs font-medium text-field-muted">{group.label}</p>}
+            {collapsed ? null : <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>}
             {group.items.map((item) =>
               item.children?.length ? (
                 <Submenu
@@ -180,7 +180,7 @@ function Rail({ groups, collapsed = false, onCollapse, onNavigate, onSearch, err
                     item.badge === "providerHealth" && errors > 0 ? (
                       <span
                         title={errorText}
-                        className="flex h-5 min-w-5 items-center justify-center rounded-full bg-denom-coral px-1.5 text-xs font-bold text-denom-ink"
+                        className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground"
                       >
                         {errors}
                         <span className="sr-only"> connections in error</span>
@@ -194,17 +194,17 @@ function Rail({ groups, collapsed = false, onCollapse, onNavigate, onSearch, err
         ))}
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-1 p-3">
-        {collapsed ? null : <UpdateNotice isAdmin onField />}
+      <div className="flex shrink-0 flex-col gap-1 border-t p-3">
+        {collapsed ? null : <UpdateNotice isAdmin fullWidth />}
         <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
           <div className={cn("min-w-0", !collapsed && "flex-1")}>
             <AccountMenu variant="admin" layout={collapsed ? "bar" : "rail"} onNavigate={onNavigate} />
           </div>
           {drawer ? null : (
             <Button
-              variant="field"
+              variant="ghost"
               size="icon-sm"
-              className="bg-transparent"
+              className="text-muted-foreground"
               onClick={() => onCollapse(!collapsed)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -257,20 +257,20 @@ export default function AdminShell({ children, fullBleed = false }) {
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-200 ease-snappy lg:block",
+          "sticky top-0 hidden h-dvh shrink-0 border-r transition-[width] duration-200 ease-snappy lg:block",
           collapsed ? "w-[68px]" : "w-60",
         )}
       >
         <Rail groups={groups} collapsed={collapsed} onCollapse={setCollapsed} onSearch={openPalette} errors={errors} />
       </aside>
 
-      <header className="on-field sticky top-0 z-30 flex h-14 items-center gap-2 bg-field px-3 text-field-foreground lg:hidden">
-        <Button ref={menuRef} variant="field" size="icon" className="bg-transparent" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 lg:hidden">
+        <Button ref={menuRef} variant="ghost" size="icon" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
           <Menu />
         </Button>
         <BrandMark className="size-7" />
         <span className="font-display">{APP_CONFIG.name}</span>
-        <span className="text-xs font-medium text-field-muted">Admin</span>
+        <span className="text-xs font-medium text-muted-foreground">Admin</span>
         <span className="ml-auto">
           <AccountMenu variant="admin" />
         </span>

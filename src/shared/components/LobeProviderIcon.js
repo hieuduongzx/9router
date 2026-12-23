@@ -20,7 +20,7 @@ export default function LobeProviderIcon({ iconKey, name, className }) {
   return (
     <span
       className={cn(
-        "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white text-xs font-bold text-denom-ink ring-1 ring-inset ring-black/8",
+        "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white text-xs font-bold text-black ring-1 ring-inset ring-black/8",
         className,
       )}
       aria-hidden="true"

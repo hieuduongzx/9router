@@ -1,8 +1,8 @@
 import ConnectSection from "./components/ConnectSection";
 import FallbackSection from "./components/FallbackSection";
-import PrepaidDemo from "./components/PrepaidDemo";
 import PublicFooter from "./components/PublicFooter";
 import PublicHeader from "./components/PublicHeader";
+import RateSection from "./components/RateSection";
 import StatementSection, { ClosingSection } from "./components/StatementSection";
 
 export const metadata = {
@@ -16,7 +16,7 @@ export default function LandingPage() {
     <div className="min-h-dvh">
       <PublicHeader />
       <main>
-        <PrepaidDemo />
+        <RateSection />
         <ConnectSection />
         <FallbackSection />
         <StatementSection />

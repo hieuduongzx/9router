@@ -7,131 +7,112 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   Router2k design tokens — "Prepaid card"
+   Router2k design tokens: black and white
    ------------------------------------------------------------
-   The product is prepaid telephony for models: load a balance, hold one
-   number (the key), and each destination (model) has its own published rate.
-   Three laws keep the look honest:
-
-   1. Booth green is the brand and the live line. It fills whole surfaces
-      (`--field`) or marks the one primary action. It is never a tint wash.
-   2. The denomination colours (`--denom-*`) belong to cards and to data
-      series. They are always flat, always carry dark ink, and never signal
-      status.
-   3. Status colours (success / warning / destructive / info) never decorate.
+   Every neutral has zero chroma. The only hues are the four status colours
+   (success / warning / destructive / info), used small and next to a word.
+   There is no brand colour: emphasis is black on white, size and space.
 
    Contrast (checked, both modes): foreground, muted-foreground, primary and
    every status colour are >= 4.5:1 on background, card and muted. Never fade
    `text-muted-foreground` with an opacity modifier; pick a token instead.
    ============================================================ */
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
 
-  --background: oklch(0.967 0.008 165);
-  --foreground: oklch(0.235 0.032 175);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.17 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.235 0.032 175);
+  --card-foreground: oklch(0.17 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.235 0.032 175);
-  --primary: oklch(0.455 0.1 163);
+  --popover-foreground: oklch(0.17 0 0);
+  --primary: oklch(0.17 0 0);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.93 0.016 165);
-  --secondary-foreground: oklch(0.235 0.032 175);
-  --muted: oklch(0.95 0.011 165);
-  --muted-foreground: oklch(0.465 0.026 172);
-  --accent: oklch(0.935 0.028 163);
-  --accent-foreground: oklch(0.235 0.032 175);
+  --secondary: oklch(0.955 0 0);
+  --secondary-foreground: oklch(0.17 0 0);
+  --muted: oklch(0.973 0 0);
+  --muted-foreground: oklch(0.485 0 0);
+  --accent: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.17 0 0);
 
   --destructive: oklch(0.535 0.2 27);
   --destructive-foreground: oklch(1 0 0);
-  --success: oklch(0.475 0.115 150);
+  --success: oklch(0.485 0.115 150);
   --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.515 0.112 68);
+  --warning: oklch(0.525 0.112 68);
   --warning-foreground: oklch(1 0 0);
   --info: oklch(0.5 0.115 240);
   --info-foreground: oklch(1 0 0);
 
-  --border: oklch(0.905 0.014 165);
-  --input: oklch(0.84 0.02 167);
-  --ring: oklch(0.56 0.115 163);
+  --border: oklch(0.915 0 0);
+  --input: oklch(0.86 0 0);
+  --ring: oklch(0.45 0 0);
 
-  /* The green field: landing, sign-in, the admin rail, the balance card. */
-  --field: oklch(0.4 0.088 165);
-  --field-raised: oklch(0.46 0.093 165);
-  --field-sunken: oklch(0.335 0.074 167);
-  --field-foreground: oklch(1 0 0);
-  --field-muted: oklch(0.87 0.05 165);
-
-  /* Card denominations. Flat, always with --denom-ink on top. */
-  --denom-ink: oklch(0.235 0.032 175);
-  --denom-yellow: oklch(0.88 0.165 95);
-  --denom-coral: oklch(0.76 0.15 38);
-  --denom-sky: oklch(0.83 0.085 225);
-  --denom-pink: oklch(0.83 0.095 355);
-  --denom-mint: oklch(0.88 0.1 160);
-
-  /* Categorical series, fixed order. */
-  --chart-1: oklch(0.52 0.108 163);
-  --chart-2: oklch(0.66 0.175 45);
-  --chart-3: oklch(0.55 0.13 242);
-  --chart-4: oklch(0.72 0.148 82);
-  --chart-5: oklch(0.58 0.17 350);
+  /* Categorical series: a grey ramp, darkest first. Neighbours are also told
+     apart by a direct label, a dash pattern or a gap. */
+  --chart-1: oklch(0.2 0 0);
+  --chart-2: oklch(0.5 0 0);
+  --chart-3: oklch(0.67 0 0);
+  --chart-4: oklch(0.79 0 0);
+  --chart-5: oklch(0.88 0 0);
   --chart-line: var(--chart-1);
   --chart-bar: var(--chart-1);
 
   /* Which metric a number is. Fills only, never text. */
-  --chip-tokens: var(--chart-3);
+  --chip-tokens: var(--chart-1);
   --chip-requests: var(--chart-2);
   --chip-cost: var(--chart-1);
   --chip-danger: var(--destructive);
-  --chip-info: var(--chart-5);
+  --chip-info: var(--chart-3);
 
-  --float: 0 1px 2px oklch(0.235 0.032 175 / 6%), 0 12px 32px -8px oklch(0.235 0.032 175 / 22%);
+  /* Code surface: near-black in both themes. */
+  --code: oklch(0.17 0 0);
+  --code-foreground: oklch(0.95 0 0);
+  --code-muted: oklch(0.72 0 0);
+
+  --float: 0 1px 2px oklch(0 0 0 / 5%), 0 12px 32px -8px oklch(0 0 0 / 16%);
 
   color-scheme: light;
 }
 
 .dark {
-  --background: oklch(0.195 0.018 174);
-  --foreground: oklch(0.955 0.01 165);
-  --card: oklch(0.24 0.02 174);
-  --card-foreground: oklch(0.955 0.01 165);
-  --popover: oklch(0.27 0.022 174);
-  --popover-foreground: oklch(0.955 0.01 165);
-  --primary: oklch(0.8 0.125 162);
-  --primary-foreground: oklch(0.2 0.035 174);
-  --secondary: oklch(0.32 0.024 174);
-  --secondary-foreground: oklch(0.955 0.01 165);
-  --muted: oklch(0.285 0.022 174);
-  --muted-foreground: oklch(0.745 0.025 168);
-  --accent: oklch(0.33 0.036 168);
-  --accent-foreground: oklch(0.955 0.01 165);
+  --background: oklch(0.14 0 0);
+  --foreground: oklch(0.965 0 0);
+  --card: oklch(0.165 0 0);
+  --card-foreground: oklch(0.965 0 0);
+  --popover: oklch(0.195 0 0);
+  --popover-foreground: oklch(0.965 0 0);
+  --primary: oklch(0.965 0 0);
+  --primary-foreground: oklch(0.17 0 0);
+  --secondary: oklch(0.25 0 0);
+  --secondary-foreground: oklch(0.965 0 0);
+  --muted: oklch(0.215 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.24 0 0);
+  --accent-foreground: oklch(0.965 0 0);
 
   --destructive: oklch(0.735 0.155 25);
-  --destructive-foreground: oklch(0.2 0.035 174);
+  --destructive-foreground: oklch(0.17 0 0);
   --success: oklch(0.8 0.15 150);
-  --success-foreground: oklch(0.2 0.035 174);
+  --success-foreground: oklch(0.17 0 0);
   --warning: oklch(0.83 0.135 82);
-  --warning-foreground: oklch(0.2 0.035 174);
+  --warning-foreground: oklch(0.17 0 0);
   --info: oklch(0.77 0.105 235);
-  --info-foreground: oklch(0.2 0.035 174);
+  --info-foreground: oklch(0.17 0 0);
 
-  --border: oklch(0.335 0.022 174);
-  --input: oklch(0.42 0.026 174);
-  --ring: oklch(0.72 0.12 162);
+  --border: oklch(0.275 0 0);
+  --input: oklch(0.36 0 0);
+  --ring: oklch(0.7 0 0);
 
-  --field: oklch(0.345 0.07 167);
-  --field-raised: oklch(0.405 0.078 166);
-  --field-sunken: oklch(0.285 0.056 169);
-  --field-muted: oklch(0.85 0.05 165);
+  --chart-1: oklch(0.95 0 0);
+  --chart-2: oklch(0.7 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.44 0 0);
+  --chart-5: oklch(0.35 0 0);
 
-  --chart-1: oklch(0.76 0.125 163);
-  --chart-2: oklch(0.74 0.155 45);
-  --chart-3: oklch(0.7 0.12 240);
-  --chart-4: oklch(0.85 0.14 92);
-  --chart-5: oklch(0.73 0.14 350);
+  --code: oklch(0.195 0 0);
 
-  --float: 0 1px 2px oklch(0 0 0 / 30%), 0 16px 40px -8px oklch(0 0 0 / 55%);
+  --float: 0 1px 2px oklch(0 0 0 / 30%), 0 16px 40px -8px oklch(0 0 0 / 60%);
 
   color-scheme: dark;
 }
@@ -141,7 +122,7 @@
   --font-display: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* xs 6 · sm 8 · md 10 (controls) · lg 12 (nested panels) · xl 16 (cards) */
+  /* xs 4 · sm 6 · md 8 (controls) · lg 10 (nested panels) · xl 14 (cards) */
   --radius-xs: calc(var(--radius) - 6px);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -178,18 +159,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-field: var(--field);
-  --color-field-raised: var(--field-raised);
-  --color-field-sunken: var(--field-sunken);
-  --color-field-foreground: var(--field-foreground);
-  --color-field-muted: var(--field-muted);
-
-  --color-denom-ink: var(--denom-ink);
-  --color-denom-yellow: var(--denom-yellow);
-  --color-denom-coral: var(--denom-coral);
-  --color-denom-sky: var(--denom-sky);
-  --color-denom-pink: var(--denom-pink);
-  --color-denom-mint: var(--denom-mint);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
+  --color-code-muted: var(--code-muted);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -241,8 +213,8 @@
   }
 
   ::selection {
-    background-color: var(--denom-yellow);
-    color: var(--denom-ink);
+    background-color: var(--color-foreground);
+    color: var(--color-background);
   }
 
   h1,
@@ -290,28 +262,11 @@
    Type voices
    ============================================================ */
 
-/* Archivo opened up on its width axis: page titles, balances, denominations.
-   Never for body copy, labels or table cells. */
+/* Titles and large figures. Never for body copy, labels or table cells. */
 @utility font-display {
   font-family: var(--font-display);
-  font-stretch: 116%;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-/* The widest cut, for a figure printed on a card. */
-@utility font-denom {
-  font-family: var(--font-display);
-  font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 0.9;
-}
-
-/* Narrow cut for dense column heads and long model names. */
-@utility font-narrow {
-  font-family: var(--font-display);
-  font-stretch: 88%;
+  font-weight: 620;
+  letter-spacing: -0.025em;
 }
 
 /* ============================================================
@@ -346,21 +301,22 @@
   .tile-grid {
     display: grid;
     overflow: hidden;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
     background-color: var(--color-card);
   }
 
-  /* Code surface: always the sunken booth green, in both themes. */
+  /* Code surface: near-black in both themes. */
   .terminal-block {
-    background-color: oklch(0.255 0.036 172);
-    color: oklch(0.95 0.015 165);
+    background-color: var(--code);
+    color: var(--code-foreground);
     border-radius: var(--radius-lg);
     font-family: var(--font-mono);
     font-size: 12.5px;
     line-height: 1.65;
   }
   .terminal-block .terminal-prompt {
-    color: oklch(0.74 0.05 165);
+    color: var(--code-muted);
     user-select: none;
   }
 }
@@ -375,15 +331,6 @@
 .scroll-thin-x::-webkit-scrollbar {
   height: 3px;
 }
-.on-field,
-.on-field * {
-  scrollbar-color: color-mix(in oklab, var(--color-field-muted) 45%, transparent) transparent;
-}
-.on-field ::selection {
-  background-color: var(--denom-yellow);
-  color: var(--denom-ink);
-}
-
 /* ============================================================
    Animation
    ============================================================ */
@@ -397,19 +344,6 @@
 }
 .fade-in {
   animation: fadeIn 0.15s ease-out;
-}
-
-/* A card pushed into the reader slot: used once, on the public hero. */
-@keyframes card-insert {
-  from {
-    transform: translateY(-2.5rem) rotate(var(--card-tilt, 0deg));
-  }
-  to {
-    transform: translateY(0) rotate(var(--card-tilt, 0deg));
-  }
-}
-.card-insert {
-  animation: card-insert 620ms var(--ease-snappy) both;
 }
 
 @keyframes border-glow {
@@ -442,11 +376,11 @@
   }
 }
 .topology-router-core {
-  border-color: var(--denom-yellow) !important;
+  border-color: var(--color-foreground) !important;
 }
 .topology-router-badge {
-  background-color: var(--denom-yellow);
-  color: var(--denom-ink);
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
 }
 .topology-edge-kame,
 .topology-edge-plasma {

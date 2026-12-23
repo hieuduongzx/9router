@@ -19,7 +19,7 @@ const LINKS = [
   { href: "/#fallback", label: "Fallback" },
 ];
 
-/** Header for every public page. It always sits on the green field. */
+/** Header for every public page. */
 export default function PublicHeader() {
   const pathname = usePathname();
   const { isDark, setTheme } = useTheme();
@@ -43,9 +43,9 @@ export default function PublicHeader() {
       aria-current={pathname === link.href ? "page" : undefined}
       onClick={() => setOpen(false)}
       className={cn(
-        "flex h-11 items-center rounded-md px-3 text-[15px] font-semibold outline-none transition-colors duration-150 md:h-9",
-        "focus-visible:ring-[3px] focus-visible:ring-white/60",
-        pathname === link.href ? "bg-field-raised" : "hover:bg-field-raised",
+        "flex h-11 items-center rounded-md px-3 text-[15px] font-medium outline-none md:text-sm transition-colors duration-150 md:h-9",
+        "focus-visible:ring-[3px] focus-visible:ring-ring/60",
+        pathname === link.href ? "text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {link.label}
@@ -53,26 +53,26 @@ export default function PublicHeader() {
   ));
 
   return (
-    <header className="on-field relative z-40 bg-field text-field-foreground">
-      <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center gap-2 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center gap-2 px-5 sm:px-8">
         <Link
           href="/"
           aria-label={`${APP_CONFIG.name} home`}
-          className="mr-4 flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/60"
+          className="mr-4 flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
         >
-          <BrandMark className="size-9" />
-          <span className="font-display text-xl">{APP_CONFIG.name}</span>
+          <BrandMark className="size-7" />
+          <span className="font-display text-lg">{APP_CONFIG.name}</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{links}</nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Button variant="field" size="icon" className="bg-transparent max-sm:hidden" onClick={() => setLanguageOpen(true)} aria-label="Language" title="Language">
+          <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => setLanguageOpen(true)} aria-label="Language" title="Language">
             <Globe />
           </Button>
           <Button
-            variant="field"
+            variant="ghost"
             size="icon"
-            className="bg-transparent max-sm:hidden"
+            className="max-sm:hidden"
             onClick={() => setTheme(isDark ? "light" : "dark")}
             aria-label={isDark ? "Use light theme" : "Use dark theme"}
             title={isDark ? "Use light theme" : "Use dark theme"}
@@ -80,23 +80,23 @@ export default function PublicHeader() {
             {isDark ? <Sun /> : <Moon />}
           </Button>
           {signedIn ? (
-            <Button asChild variant="card">
+            <Button asChild>
               <Link href="/dashboard">Open dashboard</Link>
             </Button>
           ) : (
             <div className={cn("flex items-center gap-2", signedIn === null && "invisible")}>
-              <Button asChild variant="field" className="bg-transparent max-sm:hidden">
+              <Button asChild variant="ghost" className="max-sm:hidden">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="card">
+              <Button asChild>
                 <Link href="/login?mode=register">Create account</Link>
               </Button>
             </div>
           )}
           <Button
-            variant="field"
+            variant="ghost"
             size="icon"
-            className="bg-transparent md:hidden"
+            className="md:hidden"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-controls="public-menu"
@@ -108,16 +108,16 @@ export default function PublicHeader() {
       </div>
 
       {open ? (
-        <div id="public-menu" className="absolute inset-x-0 top-full bg-field-sunken px-5 pb-5 pt-2 md:hidden">
+        <div id="public-menu" className="absolute inset-x-0 top-full border-b bg-background px-5 pb-5 pt-2 md:hidden">
           <nav aria-label="Main" className="grid">{links}</nav>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {signedIn ? null : (
-              <Button asChild variant="field">
+              <Button asChild variant="outline">
                 <Link href="/login">Sign in</Link>
               </Button>
             )}
-            <Button variant="field" onClick={() => setLanguageOpen(true)}>Language</Button>
-            <Button variant="field" onClick={() => setTheme(isDark ? "light" : "dark")}>{isDark ? "Light" : "Dark"}</Button>
+            <Button variant="outline" onClick={() => setLanguageOpen(true)}>Language</Button>
+            <Button variant="outline" onClick={() => setTheme(isDark ? "light" : "dark")}>{isDark ? "Light" : "Dark"}</Button>
           </div>
         </div>
       ) : null}
