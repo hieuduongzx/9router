@@ -9,9 +9,11 @@ import { Button } from "./ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 
@@ -21,6 +23,12 @@ const CREDIT_FORMAT = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
 });
 
+/**
+ * Identity menu. This is the ONE shell switch (DESIGN.md → "One switch between
+ * the two shells"): "Admin panel" from the user shell, "My dashboard" from the
+ * admin shell. It is plain full navigation — no cookie, no stored view mode.
+ * The menu only offers the switch; `/admin` access is enforced by dashboardGuard.
+ */
 export default function AccountMenu({ displayName, role, creditCents, variant = "user", onLogout, onNavigate }) {
   if (!displayName) return null;
 
@@ -41,7 +49,7 @@ export default function AccountMenu({ displayName, role, creditCents, variant = 
             type="button"
             title={displayName}
             aria-label={`Account menu for ${displayName}`}
-            className="flex h-9 items-center gap-2 rounded-md px-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:pr-2"
+            className="flex h-9 items-center gap-2 rounded-md px-1 text-left outline-none transition-colors duration-150 ease-snappy hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent sm:pr-2"
           >
             <Avatar className="size-7">
               <AvatarFallback className="text-[11px] font-medium">{initial}</AvatarFallback>
@@ -85,12 +93,23 @@ export default function AccountMenu({ displayName, role, creditCents, variant = 
           <DropdownMenuSeparator />
 
           {isAdmin ? (
-            <DropdownMenuItem asChild onSelect={() => onNavigate?.()}>
-              <a href={inAdminShell ? "/dashboard" : "/admin"}>
-                {inAdminShell ? <LayoutDashboard /> : <ShieldCheck />}
-                {inAdminShell ? "My dashboard" : "Admin panel"}
-              </a>
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Shell
+                </DropdownMenuLabel>
+                <DropdownMenuItem asChild onSelect={() => onNavigate?.()}>
+                  <a href={inAdminShell ? "/dashboard" : "/admin"}>
+                    {inAdminShell ? <LayoutDashboard /> : <ShieldCheck />}
+                    {inAdminShell ? "My dashboard" : "Admin panel"}
+                    <DropdownMenuShortcut className="tracking-normal">
+                      {inAdminShell ? "in Admin" : "in Dashboard"}
+                    </DropdownMenuShortcut>
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+            </>
           ) : null}
 
           <DropdownMenuItem asChild onSelect={() => onNavigate?.()}>

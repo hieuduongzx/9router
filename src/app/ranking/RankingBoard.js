@@ -22,9 +22,9 @@ const SORT_OPTIONS = [
 ];
 
 const RANK_MEDALS = {
-  1: "border-warning/30/40 bg-warning/10 text-warning dark:border-warning/30 dark:bg-warning/10 dark:text-warning",
-  2: "border-foreground/10/40 bg-muted text-muted-foreground dark:border-foreground/15/30 dark:bg-muted-foreground/10 dark:text-muted-foreground",
-  3: "border-border/40 bg-muted text-muted-foreground dark:border-border/30 dark:bg-muted/10 dark:text-muted-foreground",
+  1: "border-warning/30 bg-warning/10 text-warning",
+  2: "border-foreground/15 bg-muted text-foreground dark:border-foreground/20",
+  3: "border-border bg-muted/60 text-muted-foreground",
 };
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-US");

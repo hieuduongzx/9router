@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import PropTypes from "prop-types";
 import {
   Area,
   CartesianGrid,
@@ -12,51 +13,45 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, RefreshCw, Users, Server, Activity, Settings } from "lucide-react";
-import Card from "@/shared/components/Card";
-import { Button } from "@/shared/components/ui/button";
-import { Progress } from "@/shared/components/ui/progress";
+import { Activity, ArrowRight, RefreshCw, Server, Settings, Users } from "lucide-react";
+
+import EmptyState from "@/shared/components/EmptyState";
+import PageHeader from "@/shared/components/PageHeader";
 import PeriodDropdown from "@/shared/components/PeriodDropdown";
-import SectionLabel from "@/shared/components/SectionLabel";
 import StatTile from "@/shared/components/StatTile";
-import { USAGE_PERIODS, getUsagePeriodLabel } from "@/shared/constants/usagePeriods";
+import ChartTooltip, { CHART_CURSOR_LINE } from "@/shared/components/ChartTooltip";
+import { Button } from "@/shared/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card";
+import { Progress } from "@/shared/components/ui/progress";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shared/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
+import { getUsagePeriodLabel } from "@/shared/constants/usagePeriods";
 import { cn } from "@/shared/utils/cn";
 import { normalizeUsageChartPoints } from "@/shared/utils/usageChart";
-import {
-  CHART_COLORS,
-  CHART_GRID,
-  CHART_TICK,
-  CHART_TOOLTIP_LABEL,
-  CHART_TOOLTIP_STYLE,
-} from "@/shared/utils/chartTheme";
-import { Icon } from "@/shared/components/ui/icon";
+import { summarizeProviderHealth } from "@/shared/utils/providerHealth";
+import { CHART_COLORS, CHART_GRID, CHART_TICK } from "@/shared/utils/chartTheme";
 
 const COLOR_INPUT = CHART_COLORS.input;
 const COLOR_OUTPUT = CHART_COLORS.output;
 const COLOR_COST = CHART_COLORS.cost;
 
 const DEFAULT_PERIOD = "24h";
-
-const RANGE_META = {
-  today: { days: null, costNote: "Today so far", compare: null },
-  "1h": { days: null, costNote: "Over the last hour", compare: { period: "6h", buckets: 4 } },
-  "6h": { days: null, costNote: "Over the last 6 hours", compare: { period: "12h", buckets: 12 } },
-  "24h": { days: 1, costNote: null, compare: { period: "3d", buckets: 24 } },
-  "7d": { days: 7, costNote: null, compare: { period: "14d", buckets: 7 } },
-  "30d": { days: 30, costNote: null, compare: { period: "60d", buckets: 30 } },
-  all: { days: null, costNote: "Across all recorded usage", compare: null },
-};
-
-const RANGES = USAGE_PERIODS.map((period) => ({
-  value: period.value,
-  label: period.label,
-  ...(RANGE_META[period.value] || { days: null, costNote: null, compare: null }),
-}));
-
-function findRange(value) {
-  return RANGES.find((item) => item.value === value)
-    || RANGES.find((item) => item.value === DEFAULT_PERIOD);
-}
+const CHART_HEIGHT = 280;
 
 const compactNumber = new Intl.NumberFormat("en", {
   notation: "compact",
@@ -82,8 +77,10 @@ function formatPercent(value) {
   return `${value.toFixed(value >= 10 ? 0 : 1)}%`;
 }
 
-function sumPoints(points, key) {
-  return points.reduce((total, point) => total + (Number(point[key]) || 0), 0);
+function formatLatency(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}s`;
+  return `${Math.round(value)}ms`;
 }
 
 async function fetchJson(path, signal) {
@@ -92,12 +89,65 @@ async function fetchJson(path, signal) {
   return response.json();
 }
 
+/** Card header with a bottom hairline; title is Inter `text-sm font-semibold`. */
+function SectionHeader({ title, description, action }) {
+  return (
+    <CardHeader className="border-b py-3 [.border-b]:pb-3">
+      <CardTitle>{title}</CardTitle>
+      {description ? <CardDescription className="text-xs">{description}</CardDescription> : null}
+      {action ? <CardAction className="flex-wrap justify-end">{action}</CardAction> : null}
+    </CardHeader>
+  );
+}
+
+SectionHeader.propTypes = {
+  title: PropTypes.node,
+  description: PropTypes.node,
+  action: PropTypes.node,
+};
+
+/** Geometry-matched loading state: toolbar, 4 tiles, chart card, 2×2 tables, actions. */
 function AdminDashboardSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-label="Loading admin dashboard">
-      <div className="h-40 animate-pulse border border-border bg-surface-2" />
-      <div className="h-32 animate-pulse border border-border bg-surface-2" />
-      <div className="h-[320px] animate-pulse border border-border bg-surface-2" />
+    <div className="flex min-w-0 flex-col gap-6 pb-8" aria-busy="true" aria-label="Loading admin dashboard">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-52" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-28" />
+          <Skeleton className="size-8" />
+        </div>
+      </div>
+      <div className="tile-grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="flex flex-col gap-2 p-4 sm:p-5">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-3 w-36" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border bg-card">
+        <div className="flex items-center justify-between border-b px-4 py-3 sm:px-5">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-6 w-64" />
+        </div>
+        <div className="px-4 py-4 sm:px-5">
+          <Skeleton className="w-full" style={{ height: CHART_HEIGHT }} />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-64 w-full rounded-lg" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-[68px] w-full rounded-lg" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -107,7 +157,7 @@ function LegendChip({ color, label, line = false }) {
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
       <span
         aria-hidden
-        className={cn("shrink-0", line ? "h-0.5 w-3.5" : "size-2")}
+        className={cn("shrink-0 rounded-[2px]", line ? "h-0.5 w-3.5" : "size-2")}
         style={{ backgroundColor: color }}
       />
       {label}
@@ -115,48 +165,70 @@ function LegendChip({ color, label, line = false }) {
   );
 }
 
-function CardHead({ title, children }) {
+LegendChip.propTypes = { color: PropTypes.string, label: PropTypes.string, line: PropTypes.bool };
+
+/** p50 / p95 / avg strip shown in the System Usage header. */
+function LatencyStrip({ latency }) {
+  const hasLatency = Boolean(latency && latency.count > 0);
+  const items = [
+    { label: "p50", value: latency?.p50 },
+    { label: "p95", value: latency?.p95 },
+    { label: "avg", value: latency?.avg },
+  ];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-      <h2 className="font-mono text-sm font-semibold text-foreground">{title}</h2>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
-    </div>
+    <dl
+      className="flex items-center divide-x divide-border rounded-md border bg-muted/40"
+      aria-label="Request latency"
+      title={hasLatency ? `Latency over ${formatExact(latency.count)} recorded requests` : "No latency recorded"}
+    >
+      {items.map((item) => (
+        <div key={item.label} className="flex items-baseline gap-1.5 px-2.5 py-1">
+          <dt className="text-[11px] font-medium text-muted-foreground">{item.label}</dt>
+          <dd className="font-mono text-xs font-semibold text-foreground">
+            {hasLatency ? formatLatency(item.value) : "—"}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-function EmptyState({ title, hint, className }) {
-  return (
-    <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
-      <p className="font-mono text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 max-w-xs text-xs text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
+LatencyStrip.propTypes = {
+  latency: PropTypes.shape({
+    count: PropTypes.number,
+    p50: PropTypes.number,
+    p95: PropTypes.number,
+    avg: PropTypes.number,
+  }),
+};
 
 const BREAKDOWN_LIMIT = 8;
 const HIDDEN_ACCOUNT_IDS = new Set(["__local__", "__unassigned__"]);
+
+const SORT_METRICS = [
+  { value: "requests", label: "Requests" },
+  { value: "cost", label: "Cost" },
+  { value: "tokens", label: "Tokens" },
+];
 
 function tokenTotal(row) {
   return (Number(row?.promptTokens) || 0) + (Number(row?.completionTokens) || 0);
 }
 
-function byRequests(rows) {
-  return rows
-    .filter((row) => (Number(row?.requests) || 0) > 0)
-    .sort((a, b) => (Number(b.requests) || 0) - (Number(a.requests) || 0));
+function metricValue(row, metric) {
+  return Number(row?.[metric]) || 0;
 }
 
-function splitRanking(rows) {
+/** Rows with traffic, sorted by the chosen metric, capped to the top N. */
+function rankRows(rows, metric) {
+  const active = rows
+    .filter((row) => (Number(row.requests) || 0) > 0)
+    .sort((a, b) => metricValue(b, metric) - metricValue(a, metric) || (b.requests - a.requests));
   return {
-    rows: rows.slice(0, BREAKDOWN_LIMIT),
-    extra: Math.max(0, rows.length - BREAKDOWN_LIMIT),
+    rows: active.slice(0, BREAKDOWN_LIMIT),
+    extra: Math.max(0, active.length - BREAKDOWN_LIMIT),
+    total: active.reduce((sum, row) => sum + metricValue(row, metric), 0),
   };
-}
-
-function formatLatency(value) {
-  if (!Number.isFinite(value)) return "-";
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}s`;
-  return `${Math.round(value)}ms`;
 }
 
 function ShareCell({ value, max, total }) {
@@ -177,76 +249,154 @@ function ShareCell({ value, max, total }) {
   );
 }
 
-function BreakdownTable({ title, href, hrefLabel, rows, extra, emptyHint, totalRequests }) {
-  const maxRequests = rows.reduce((max, row) => Math.max(max, Number(row.requests) || 0), 0);
+ShareCell.propTypes = { value: PropTypes.number, max: PropTypes.number, total: PropTypes.number };
+
+const METRIC_FORMAT = {
+  requests: formatExact,
+  tokens: formatNumber,
+  cost: formatCurrency,
+};
+
+function BreakdownTable({ title, href, hrefLabel, ranking, metric, emptyHint, nameLabel = "Name" }) {
+  const { rows, extra, total } = ranking;
+  const max = rows.reduce((value, row) => Math.max(value, metricValue(row, metric)), 0);
+  const metricLabel = SORT_METRICS.find((item) => item.value === metric)?.label || "Requests";
+  const columns = [
+    { key: "requests", label: "Requests" },
+    { key: "tokens", label: "Tokens" },
+    { key: "cost", label: "Cost" },
+  ];
+
   return (
-    <Card padding="none" className="min-w-0 overflow-hidden">
-      <CardHead title={title}>
-        {href ? (
-          <Link
-            href={href}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-          >
-            {hrefLabel}
-            <ArrowRight aria-hidden size={12} strokeWidth={2.5} />
-          </Link>
-        ) : null}
-      </CardHead>
+    <Card className="min-w-0 gap-0 overflow-hidden py-0">
+      <SectionHeader
+        title={title}
+        description={`Top ${BREAKDOWN_LIMIT} by ${metricLabel.toLowerCase()}`}
+        action={
+          href ? (
+            <Button asChild variant="ghost" size="xs" className="gap-1">
+              <Link href={href}>
+                {hrefLabel}
+                <ArrowRight />
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
       {rows.length === 0 ? (
-        <EmptyState title="No traffic in this period" hint={emptyHint} />
+        <EmptyState compact icon="bar_chart" title="No traffic in this period" description={emptyHint} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-xs">
-            <caption className="sr-only">{title}</caption>
-            <thead className="thead-data">
-              <tr>
-                <th scope="col" className="px-5 py-3">#</th>
-                <th scope="col" className="px-4 py-3">Name</th>
-                <th scope="col" className="px-4 py-3 text-right">Requests</th>
-                <th scope="col" className="px-4 py-3 text-right">Tokens</th>
-                <th scope="col" className="px-4 py-3 text-right">Cost</th>
-                <th scope="col" className="px-5 py-3 text-right">Share</th>
-              </tr>
-            </thead>
-            <tbody className="tbody-data">
-              {rows.map((row, index) => (
-                <tr key={row.id}>
-                  <td className="px-5 py-3 font-mono tabular-nums text-muted-foreground">{index + 1}</td>
-                  <td className="max-w-64 px-4 py-3">
-                    {row.href ? (
-                      <Link
-                        href={row.href}
-                        className="block truncate font-mono font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-                      >
-                        {row.primary}
-                      </Link>
-                    ) : (
-                      <p className="truncate font-mono font-medium text-foreground">{row.primary}</p>
-                    )}
-                    {row.secondary ? (
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{row.secondary}</p>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{formatExact(row.requests)}</td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground">{formatNumber(row.tokens)}</td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground">{formatCurrency(row.cost)}</td>
-                  <td className="px-5 py-3">
-                    <ShareCell value={Number(row.requests) || 0} max={maxRequests} total={totalRequests} />
-                  </td>
-                </tr>
+        <Table className="min-w-[36rem] text-xs">
+          <TableCaption className="sr-only">{`${title}, sorted by ${metricLabel.toLowerCase()}`}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10 pl-4 sm:pl-5">#</TableHead>
+              <TableHead>{nameLabel}</TableHead>
+              {columns.map((column) => (
+                <TableHead
+                  key={column.key}
+                  numeric
+                  aria-sort={column.key === metric ? "descending" : undefined}
+                  className={cn(column.key === metric && "text-foreground")}
+                >
+                  {column.label}
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
+              <TableHead numeric className="pr-4 sm:pr-5">Share</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row, index) => (
+              <TableRow key={row.id}>
+                <TableCell numeric className="pl-4 text-left text-muted-foreground sm:pl-5">
+                  {index + 1}
+                </TableCell>
+                <TableCell className="max-w-64">
+                  {row.href ? (
+                    <Link
+                      href={row.href}
+                      className="block truncate rounded-sm font-mono font-medium text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      {row.primary}
+                    </Link>
+                  ) : (
+                    <p className="truncate font-mono font-medium text-foreground">{row.primary}</p>
+                  )}
+                  {row.secondary ? (
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{row.secondary}</p>
+                  ) : null}
+                </TableCell>
+                {columns.map((column) => (
+                  <TableCell
+                    key={column.key}
+                    numeric
+                    className={column.key === metric ? "font-medium text-foreground" : "text-muted-foreground"}
+                  >
+                    {METRIC_FORMAT[column.key](row[column.key])}
+                  </TableCell>
+                ))}
+                <TableCell className="pr-4 sm:pr-5">
+                  <ShareCell value={metricValue(row, metric)} max={max} total={total} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {rows.length > 0 && extra > 0 ? (
-        <p className="border-t border-border-subtle px-5 py-2.5 text-xs text-muted-foreground">
+        <p className="border-t px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
           {extra} more in this period
         </p>
       ) : null}
     </Card>
   );
 }
+
+BreakdownTable.propTypes = {
+  title: PropTypes.string.isRequired,
+  href: PropTypes.string,
+  hrefLabel: PropTypes.string,
+  ranking: PropTypes.shape({
+    rows: PropTypes.array,
+    extra: PropTypes.number,
+    total: PropTypes.number,
+  }).isRequired,
+  metric: PropTypes.oneOf(["requests", "cost", "tokens"]).isRequired,
+  emptyHint: PropTypes.string,
+  nameLabel: PropTypes.string,
+};
+
+function QuickAction({ href, icon: ActionIcon, title, description }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group flex items-center gap-3 rounded-lg border bg-card px-4 py-3.5 outline-none",
+        "transition-colors duration-150 ease-snappy hover:border-foreground/25",
+        "focus-visible:ring-[3px] focus-visible:ring-ring/50",
+      )}
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground transition-colors group-hover:text-foreground">
+        <ActionIcon aria-hidden className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold tracking-tight text-foreground">{title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{description}</span>
+      </span>
+      <ArrowRight
+        aria-hidden
+        className="size-4 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-all duration-150 ease-snappy group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+      />
+    </Link>
+  );
+}
+
+QuickAction.propTypes = {
+  href: PropTypes.string.isRequired,
+  icon: PropTypes.elementType.isRequired,
+  title: PropTypes.string.isRequired,
+  description: PropTypes.string,
+};
 
 export default function AdminDashboardClient() {
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
@@ -256,9 +406,8 @@ export default function AdminDashboardClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [users, setUsers] = useState([]);
-  const [providers, setProviders] = useState([]);
-
-  const range = useMemo(() => findRange(period), [period]);
+  const [connections, setConnections] = useState(null);
+  const [sortMetric, setSortMetric] = useState("requests");
 
   const fetchDashboardData = useCallback(async (signal) => {
     const results = await Promise.allSettled([
@@ -279,7 +428,11 @@ export default function AdminDashboardClient() {
       setUsers(Array.isArray(usersResult.value?.users) ? usersResult.value.users : []);
     }
     if (providersResult.status === "fulfilled") {
-      setProviders(Array.isArray(providersResult.value?.providers) ? providersResult.value.providers : []);
+      // GET /api/providers returns `{ connections }` (credentials stripped
+      // server-side). This used to read `.providers`, which never existed, so
+      // "Active Providers" always showed 0.
+      const list = providersResult.value?.connections;
+      setConnections(Array.isArray(list) ? list : []);
     }
 
     const usageFailed = statsResult.status === "rejected" || chartResult.status === "rejected";
@@ -307,42 +460,46 @@ export default function AdminDashboardClient() {
 
   const promptTokens = Number(stats?.totalPromptTokens || 0);
   const completionTokens = Number(stats?.totalCompletionTokens || 0);
+  const cachedTokens = Number(stats?.totalCachedTokens || 0);
   const totalTokens = promptTokens + completionTokens;
   const totalCost = Number(stats?.totalCost || 0);
   const totalRequests = Number(stats?.totalRequests || 0);
+  const cacheRate = promptTokens ? cachedTokens / promptTokens : 0;
 
-  const chartHasData = chartData.some((point) => Number(point.tokens) > 0);
+  const chartHasData = chartData.some(
+    (point) => Number(point.tokens) > 0 || Number(point.cost) > 0 || Number(point.requests) > 0,
+  );
   const activeUsers = users.filter((u) => u.isActive).length;
-  const activeProviders = providers.filter((p) => p.connected > 0).length;
+  const health = useMemo(() => summarizeProviderHealth(connections || []), [connections]);
   const periodLabel = getUsagePeriodLabel(period);
 
-  const accountRanking = useMemo(() => splitRanking(byRequests(Object.values(stats?.byUser || {})).map((user) => ({
+  const accountRanking = useMemo(() => rankRows(Object.values(stats?.byUser || {}).map((user) => ({
     id: user.userId || user.username,
     primary: user.username || "Unknown",
     secondary: user.email || "",
-    requests: user.requests,
+    requests: Number(user.requests) || 0,
     tokens: tokenTotal(user),
-    cost: user.cost,
+    cost: Number(user.cost) || 0,
     href: user.userId && !HIDDEN_ACCOUNT_IDS.has(user.userId) ? `/admin/users/${user.userId}` : "",
-  }))), [stats]);
+  })), sortMetric), [stats, sortMetric]);
 
-  const modelRanking = useMemo(() => splitRanking(byRequests(Object.values(stats?.byModel || {})).map((model) => ({
+  const modelRanking = useMemo(() => rankRows(Object.values(stats?.byModel || {}).map((model) => ({
     id: `${model.rawModel || ""}|${model.provider || ""}`,
     primary: model.rawModel || "Unknown",
     secondary: model.provider || "",
-    requests: model.requests,
+    requests: Number(model.requests) || 0,
     tokens: tokenTotal(model),
-    cost: model.cost,
-  }))), [stats]);
+    cost: Number(model.cost) || 0,
+  })), sortMetric), [stats, sortMetric]);
 
-  const providerRanking = useMemo(() => splitRanking(byRequests(Object.values(stats?.byProvider || {})).map((provider) => ({
+  const providerRanking = useMemo(() => rankRows(Object.values(stats?.byProvider || {}).map((provider) => ({
     id: provider.providerId || provider.provider,
     primary: provider.provider || provider.providerId || "Unknown",
     secondary: "",
-    requests: provider.requests,
+    requests: Number(provider.requests) || 0,
     tokens: tokenTotal(provider),
-    cost: provider.cost,
-  }))), [stats]);
+    cost: Number(provider.cost) || 0,
+  })), sortMetric), [stats, sortMetric]);
 
   const statusRows = useMemo(() => {
     const byStatus = stats?.byStatus || {};
@@ -356,32 +513,34 @@ export default function AdminDashboardClient() {
     return { rows, total, byStatus };
   }, [stats]);
 
-  const requestTotals = useMemo(() => {
-    const sumOf = (rows) => rows.reduce((sum, row) => sum + (Number(row.requests) || 0), 0);
-    return {
-      accounts: sumOf(Object.values(stats?.byUser || {})),
-      models: sumOf(Object.values(stats?.byModel || {})),
-      providers: sumOf(Object.values(stats?.byProvider || {})),
-    };
-  }, [stats]);
+  const successCount = Number(statusRows.byStatus.success) || 0;
+  const successRate = statusRows.total ? successCount / statusRows.total : 0;
   const latency = stats?.latency?.all;
-  const hasLatency = Boolean(latency && latency.count > 0);
 
   if (loading && !stats) return <AdminDashboardSkeleton />;
 
+  const providersLoaded = connections !== null;
+  const providerTileSub = !providersLoaded
+    ? "Provider status unavailable"
+    : health.total === 0
+      ? "No provider connections yet"
+      : `${formatExact(health.connected)} connected · ${formatExact(health.errors)} error${health.errors === 1 ? "" : "s"}${health.disabled ? ` · ${formatExact(health.disabled)} off` : ""}`;
+
   return (
     <div className="flex min-w-0 flex-col gap-6 pb-8">
-      {error && (
-        <div className="border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground" role="status">
+      {error ? (
+        <div className="rounded-lg border border-warning/25 bg-warning/10 px-4 py-3 text-sm text-foreground" role="status">
           {error}
         </div>
-      )}
+      ) : null}
 
-      {/* System Overview Stats */}
-      <section className="min-w-0">
-        <SectionLabel
-          action={
-            <div className="flex shrink-0 items-center gap-2">
+      <section aria-labelledby="admin-overview" className="flex min-w-0 flex-col gap-4">
+        <PageHeader
+          id="admin-overview"
+          title="System overview"
+          description={`All accounts · ${periodLabel}`}
+          actions={
+            <>
               <PeriodDropdown value={period} onChange={setPeriod} disabled={refreshing} />
               <Button
                 type="button"
@@ -392,294 +551,311 @@ export default function AdminDashboardClient() {
                 aria-label="Refresh dashboard"
                 title="Refresh dashboard"
               >
-                <RefreshCw aria-hidden size={13} strokeWidth={2.25} className={refreshing ? "animate-spin" : ""} />
+                <RefreshCw className={refreshing ? "animate-spin" : ""} />
               </Button>
-            </div>
+            </>
           }
-        >
-          System Overview
-        </SectionLabel>
+        />
 
         <div className="tile-grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile
             chip="requests"
-            label="Total Requests"
+            label="Total requests"
             value={formatExact(totalRequests)}
-            sub={`${formatNumber(totalTokens)} total tokens`}
+            href="/admin/activity"
+            sub={
+              statusRows.total
+                ? `${formatPercent(successRate * 100)} ok · ${formatExact(statusRows.total - successCount)} not ok`
+                : "No requests in this period"
+            }
           />
           <StatTile
             chip="tokens"
-            label="Total Tokens"
+            label="Total tokens"
             value={formatNumber(totalTokens)}
-            sub={`${formatNumber(promptTokens)} in · ${formatNumber(completionTokens)} out`}
+            sub={`${formatNumber(promptTokens)} in · ${formatNumber(completionTokens)} out · ${formatPercent(cacheRate * 100)} cached`}
           />
           <StatTile
             chip="cost"
-            label="System Cost"
+            label="System spend"
             value={formatCurrency(totalCost)}
-            sub={`${formatNumber(activeUsers)} active users`}
+            sub={`Estimated · ${formatExact(activeUsers)} active account${activeUsers === 1 ? "" : "s"}`}
           />
           <StatTile
-            chip="info"
-            label="Active Providers"
-            value={formatExact(activeProviders)}
-            sub={`${providers.length} total providers`}
+            chip={health.errors > 0 ? "danger" : "success"}
+            label="Provider health"
+            value={
+              providersLoaded ? (
+                <span className="flex items-baseline gap-1">
+                  {formatExact(health.connectedProviderCount)}
+                  <span className="text-sm font-medium text-muted-foreground">
+                    / {formatExact(health.providerCount)} providers
+                  </span>
+                </span>
+              ) : (
+                "—"
+              )
+            }
+            href="/admin/providers"
+            sub={
+              health.errors > 0 ? (
+                <span className="text-destructive">{providerTileSub}</span>
+              ) : (
+                providerTileSub
+              )
+            }
           />
         </div>
       </section>
 
-      {/* Usage Chart */}
-      <Card padding="none" className="min-w-0 overflow-hidden">
-        <CardHead title="System Usage">
-          <div className="flex flex-wrap items-center gap-3">
-            <LegendChip color={COLOR_INPUT} label="Input" />
-            <LegendChip color={COLOR_OUTPUT} label="Output" />
-            <LegendChip color={COLOR_COST} label="Cost" line />
-          </div>
-          <Link
-            href="/admin/activity"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Activity
-            <ArrowRight aria-hidden size={12} strokeWidth={2.5} />
-          </Link>
-        </CardHead>
+      <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        <SectionHeader
+          title="System usage"
+          description={periodLabel}
+          action={
+            <>
+              <LatencyStrip latency={latency} />
+              <Button asChild variant="ghost" size="xs" className="gap-1">
+                <Link href="/admin/activity">
+                  Activity
+                  <ArrowRight />
+                </Link>
+              </Button>
+            </>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-3 px-4 pt-3 sm:px-5">
+          <LegendChip color={COLOR_INPUT} label="Input tokens" />
+          <LegendChip color={COLOR_OUTPUT} label="Output tokens" />
+          <LegendChip color={COLOR_COST} label="Cost" line />
+        </div>
         <div
-          className="h-[300px] min-w-0 px-2 pb-3 pt-5 sm:px-4"
+          className="min-w-0 px-2 pb-3 pt-2 sm:px-4"
           role="img"
           aria-label="System-wide token usage and cost over the selected period"
         >
           {chartHasData ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
-                <CartesianGrid vertical={false} {...CHART_GRID} />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  tickMargin={10}
-                  minTickGap={16}
-                />
-                <YAxis
-                  yAxisId="tokens"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  tickFormatter={formatNumber}
-                  width={54}
-                />
-                {/* Cost gets its own visible scale: on a hidden axis the line's height meant nothing. */}
-                <YAxis
-                  yAxisId="cost"
-                  orientation="right"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  tickFormatter={formatCurrency}
-                  width={60}
-                />
-                <Tooltip
-                  cursor={{ stroke: "var(--color-border)", strokeWidth: 1 }}
-                  contentStyle={CHART_TOOLTIP_STYLE}
-                  labelStyle={CHART_TOOLTIP_LABEL}
-                  formatter={(value, name) => [
-                    name === "Cost" ? formatCurrency(value) : formatNumber(value),
-                    name,
-                  ]}
-                />
-                <Area
-                  yAxisId="tokens"
-                  type="monotone"
-                  dataKey="promptTokens"
-                  name="Input"
-                  stackId="tokens"
-                  stroke={COLOR_INPUT}
-                  fill={COLOR_INPUT}
-                  fillOpacity={0.28}
-                  strokeWidth={1.5}
-                  isAnimationActive={false}
-                />
-                <Area
-                  yAxisId="tokens"
-                  type="monotone"
-                  dataKey="completionTokens"
-                  name="Output"
-                  stackId="tokens"
-                  stroke={COLOR_OUTPUT}
-                  fill={COLOR_OUTPUT}
-                  fillOpacity={0.28}
-                  strokeWidth={1.5}
-                  isAnimationActive={false}
-                />
-                <Line
-                  yAxisId="cost"
-                  type="monotone"
-                  dataKey="cost"
-                  name="Cost"
-                  stroke={COLOR_COST}
-                  strokeWidth={1.75}
-                  dot={false}
-                  activeDot={{ r: 3 }}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
+            <div style={{ height: CHART_HEIGHT }} className="w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={chartData} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+                  <CartesianGrid vertical={false} {...CHART_GRID} />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={CHART_TICK}
+                    tickMargin={10}
+                    minTickGap={16}
+                  />
+                  <YAxis
+                    yAxisId="tokens"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={CHART_TICK}
+                    tickFormatter={formatNumber}
+                    width={54}
+                  />
+                  {/* Cost gets its own visible scale: on a hidden axis the line's height meant nothing. */}
+                  <YAxis
+                    yAxisId="cost"
+                    orientation="right"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={CHART_TICK}
+                    tickFormatter={formatCurrency}
+                    width={60}
+                  />
+                  <Tooltip
+                    cursor={CHART_CURSOR_LINE}
+                    content={
+                      <ChartTooltip
+                        valueFormatter={(value, name) =>
+                          name === "Cost" ? formatCurrency(value) : formatNumber(value)
+                        }
+                      />
+                    }
+                  />
+                  <Area
+                    yAxisId="tokens"
+                    type="monotone"
+                    dataKey="promptTokens"
+                    name="Input"
+                    stackId="tokens"
+                    stroke={COLOR_INPUT}
+                    fill={COLOR_INPUT}
+                    fillOpacity={0.22}
+                    strokeWidth={1.5}
+                    isAnimationActive={false}
+                  />
+                  <Area
+                    yAxisId="tokens"
+                    type="monotone"
+                    dataKey="completionTokens"
+                    name="Output"
+                    stackId="tokens"
+                    stroke={COLOR_OUTPUT}
+                    fill={COLOR_OUTPUT}
+                    fillOpacity={0.22}
+                    strokeWidth={1.5}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    yAxisId="cost"
+                    type="monotone"
+                    dataKey="cost"
+                    name="Cost"
+                    stroke={COLOR_COST}
+                    strokeWidth={1.75}
+                    dot={false}
+                    activeDot={{ r: 3 }}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
           ) : (
             <EmptyState
-              className="h-full"
+              compact
+              icon="monitoring"
+              className="min-h-[280px]"
               title="No traffic in this period"
-              hint="System-wide usage data appears here as requests flow through the gateway."
+              description="System-wide usage appears here as requests flow through the gateway."
             />
           )}
         </div>
       </Card>
 
-      <section className="min-w-0">
-        <SectionLabel>Breakdown, {periodLabel}</SectionLabel>
+      <section aria-labelledby="admin-breakdown" className="flex min-w-0 flex-col gap-4">
+        <PageHeader
+          id="admin-breakdown"
+          title="Breakdown"
+          description={periodLabel}
+          actions={
+            <Tabs value={sortMetric} onValueChange={setSortMetric} className="gap-0">
+              <TabsList className="h-8" aria-label="Sort breakdown tables by">
+                {SORT_METRICS.map((item) => (
+                  <TabsTrigger key={item.value} value={item.value} className="px-2.5 text-xs">
+                    By {item.label.toLowerCase()}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          }
+        />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <BreakdownTable
             title="Top accounts"
-            href="/admin/activity"
-            hrefLabel="Activity"
-            rows={accountRanking.rows}
-            extra={accountRanking.extra}
-            totalRequests={requestTotals.accounts}
+            nameLabel="Account"
+            href="/admin/users"
+            hrefLabel="Accounts"
+            ranking={accountRanking}
+            metric={sortMetric}
             emptyHint="Account traffic shows up here once requests are made with an API key."
           />
           <BreakdownTable
             title="Top models"
-            rows={modelRanking.rows}
-            extra={modelRanking.extra}
-            totalRequests={requestTotals.models}
+            nameLabel="Model"
+            href="/admin/models"
+            hrefLabel="Models"
+            ranking={modelRanking}
+            metric={sortMetric}
             emptyHint="Model traffic shows up here as requests flow through the gateway."
           />
           <BreakdownTable
             title="Top providers"
+            nameLabel="Provider"
             href="/admin/providers"
             hrefLabel="Providers"
-            rows={providerRanking.rows}
-            extra={providerRanking.extra}
-            totalRequests={requestTotals.providers}
+            ranking={providerRanking}
+            metric={sortMetric}
             emptyHint="Provider traffic shows up here once a connection serves a request."
           />
-          <Card padding="none" className="min-w-0 overflow-hidden">
-            <CardHead title="Request outcomes" />
+          <Card className="min-w-0 gap-0 overflow-hidden py-0">
+            <SectionHeader title="Request outcomes" description="Share of all requests" />
             {statusRows.total === 0 ? (
               <EmptyState
+                compact
+                icon="check_circle"
                 title="No traffic in this period"
-                hint="Succeeded, failed, and rate-limited requests are counted here."
+                description="Succeeded, failed, and rate-limited requests are counted here."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[20rem] text-left text-xs">
-                  <caption className="sr-only">Request outcomes for {periodLabel}</caption>
-                  <thead className="thead-data">
-                    <tr>
-                      <th scope="col" className="px-5 py-3">Outcome</th>
-                      <th scope="col" className="px-4 py-3 text-right">Requests</th>
-                      <th scope="col" className="px-5 py-3 text-right">Share</th>
-                    </tr>
-                  </thead>
-                  <tbody className="tbody-data">
-                    {statusRows.rows.map((row) => {
-                      const count = Number(statusRows.byStatus[row.key]) || 0;
-                      const sharePct = statusRows.total > 0 ? (count / statusRows.total) * 100 : 0;
-                      return (
-                        <tr key={row.key}>
-                          <td className="px-5 py-3">
-                            <span className="inline-flex items-center gap-2 font-mono font-medium text-foreground">
-                              <span aria-hidden className={cn("size-2 shrink-0 rounded-sm", row.dot)} />
-                              {row.label}
+              <Table className="min-w-[20rem] text-xs">
+                <TableCaption className="sr-only">{`Request outcomes for ${periodLabel}`}</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-4 sm:pl-5">Outcome</TableHead>
+                    <TableHead numeric>Requests</TableHead>
+                    <TableHead numeric className="pr-4 sm:pr-5">Share</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {statusRows.rows.map((row) => {
+                    const count = Number(statusRows.byStatus[row.key]) || 0;
+                    const sharePct = statusRows.total > 0 ? (count / statusRows.total) * 100 : 0;
+                    return (
+                      <TableRow key={row.key}>
+                        <TableCell className="pl-4 sm:pl-5">
+                          <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                            <span aria-hidden className={cn("size-2 shrink-0 rounded-[2px]", row.dot)} />
+                            {row.label}
+                          </span>
+                        </TableCell>
+                        <TableCell numeric className="text-foreground">{formatExact(count)}</TableCell>
+                        <TableCell className="pr-4 sm:pr-5">
+                          <span className="flex items-center justify-end gap-2">
+                            <Progress
+                              value={sharePct}
+                              className="h-1 w-14 bg-muted"
+                              indicatorClassName={row.dot}
+                              aria-hidden
+                            />
+                            <span className="w-10 shrink-0 text-right font-mono tabular-nums text-muted-foreground">
+                              {formatPercent(sharePct)}
                             </span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{formatExact(count)}</td>
-                          <td className="px-5 py-3">
-                            <span className="flex items-center justify-end gap-2">
-                              <Progress
-                                value={sharePct}
-                                className="h-1 w-14 bg-muted"
-                                indicatorClassName={row.dot}
-                                aria-hidden
-                              />
-                              <span className="w-10 shrink-0 text-right font-mono tabular-nums text-muted-foreground">
-                                {formatPercent(sharePct)}
-                              </span>
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             )}
-            {statusRows.total > 0 && hasLatency ? (
-              <p className="border-t border-border-subtle px-5 py-2.5 font-mono text-xs text-muted-foreground">
-                Latency p50 {formatLatency(latency.p50)} · p95 {formatLatency(latency.p95)}
-                {Number.isFinite(latency.avg) ? ` · avg ${formatLatency(latency.avg)}` : ""}
-              </p>
-            ) : null}
           </Card>
         </div>
       </section>
 
-      {/* Quick Links */}
-      <section className="min-w-0">
-        <SectionLabel>Quick Actions</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link href="/admin/users" className="group">
-            <Card padding="md" className="transition-colors group-hover:border-primary/30">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center border border-border bg-surface-2">
-                  <Users aria-hidden size={16} strokeWidth={2.25} className="text-muted-foreground" />
-                </span>
-                <div>
-                  <p className="font-mono text-sm font-semibold text-foreground">Manage Accounts</p>
-                  <p className="text-xs text-muted-foreground">{activeUsers} active users</p>
-                </div>
-              </div>
-            </Card>
-          </Link>
-          <Link href="/admin/providers" className="group">
-            <Card padding="md" className="transition-colors group-hover:border-primary/30">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center border border-border bg-surface-2">
-                  <Server aria-hidden size={16} strokeWidth={2.25} className="text-muted-foreground" />
-                </span>
-                <div>
-                  <p className="font-mono text-sm font-semibold text-foreground">Providers</p>
-                  <p className="text-xs text-muted-foreground">{activeProviders} connected</p>
-                </div>
-              </div>
-            </Card>
-          </Link>
-          <Link href="/admin/activity" className="group">
-            <Card padding="md" className="transition-colors group-hover:border-primary/30">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center border border-border bg-surface-2">
-                  <Activity aria-hidden size={16} strokeWidth={2.25} className="text-muted-foreground" />
-                </span>
-                <div>
-                  <p className="font-mono text-sm font-semibold text-foreground">Activity</p>
-                  <p className="text-xs text-muted-foreground">System logs</p>
-                </div>
-              </div>
-            </Card>
-          </Link>
-          <Link href="/admin/settings" className="group">
-            <Card padding="md" className="transition-colors group-hover:border-primary/30">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center border border-border bg-surface-2">
-                  <Settings aria-hidden size={16} strokeWidth={2.25} className="text-muted-foreground" />
-                </span>
-                <div>
-                  <p className="font-mono text-sm font-semibold text-foreground">Settings</p>
-                  <p className="text-xs text-muted-foreground">System config</p>
-                </div>
-              </div>
-            </Card>
-          </Link>
+      <section aria-labelledby="admin-quick-actions" className="flex min-w-0 flex-col gap-4">
+        <PageHeader id="admin-quick-actions" title="Quick actions" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <QuickAction
+            href="/admin/users"
+            icon={Users}
+            title="Manage accounts"
+            description={`${formatExact(activeUsers)} active account${activeUsers === 1 ? "" : "s"}`}
+          />
+          <QuickAction
+            href="/admin/providers"
+            icon={Server}
+            title="Providers"
+            description={
+              providersLoaded
+                ? `${formatExact(health.connected)} connected${health.errors ? ` · ${formatExact(health.errors)} errors` : ""}`
+                : "Connections and credentials"
+            }
+          />
+          <QuickAction
+            href="/admin/activity"
+            icon={Activity}
+            title="Activity"
+            description="System, provider, and request logs"
+          />
+          <QuickAction
+            href="/admin/settings"
+            icon={Settings}
+            title="Settings"
+            description="Routing, auth, and network"
+          />
         </div>
       </section>
     </div>

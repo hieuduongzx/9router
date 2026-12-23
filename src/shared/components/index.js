@@ -69,10 +69,13 @@ export { default as SegmentedControl } from "./SegmentedControl";
 export { default as ProviderInfoCard } from "./ProviderInfoCard";
 export { default as CapacityBadges } from "./CapacityBadges";
 export { default as SectionLabel } from "./SectionLabel";
+// Deprecated: retired with the Landing/Login redesign (phase 6). Don't add usages.
 export { default as CropFrame } from "./CropFrame";
 export { default as TerminalBlock } from "./TerminalBlock";
 export { default as StatTile } from "./StatTile";
 export { default as StatusPill } from "./StatusPill";
+export { default as PageHeader } from "./PageHeader";
+export { default as ChartTooltip, CHART_CURSOR_LINE } from "./ChartTooltip";
 export { default as MiniSparkline } from "./MiniSparkline";
 export { default as MiniRing } from "./MiniRing";
 export { default as PeriodDropdown } from "./PeriodDropdown";

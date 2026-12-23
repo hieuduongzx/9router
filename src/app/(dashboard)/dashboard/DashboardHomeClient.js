@@ -2,33 +2,37 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Plus, RefreshCw } from "lucide-react";
 
-import { EmptyState, MiniRing, MiniSparkline, StatTile } from "@/shared/components";
+import { EmptyState, MiniSparkline, PageHeader, PeriodDropdown, StatTile, StatusPill } from "@/shared/components";
 import {
   Card,
-  CardContent,
+  CardAction,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
-import { PeriodDropdown } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/shared/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 
 import { USAGE_PERIODS } from "@/shared/constants/usagePeriods";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 import { cn } from "@/shared/utils/cn";
-import { normalizeUsageChartPoints } from "@/shared/utils/usageChart";
-import {
-  CHART_COLORS,
-  CHART_RAMP,
-} from "@/shared/utils/chartTheme";
+import { normalizeUsageChartPoints, usageChartHasData } from "@/shared/utils/usageChart";
+import { CHART_COLORS, CHART_RAMP } from "@/shared/utils/chartTheme";
 import QuickStartPanel from "./components/QuickStartPanel";
-
-const COLOR_INPUT = CHART_COLORS.input;
-const COLOR_OUTPUT = CHART_COLORS.output;
-const COLOR_COST = CHART_COLORS.cost;
-const COLOR_REQUESTS = CHART_COLORS.requests;
-const COLOR_TOKENS = CHART_COLORS.tokens;
+import TrafficTrendChart, { TREND_METRICS } from "./components/TrafficTrendChart";
 
 const STATUS_META = {
   success: { label: "Successful", color: CHART_COLORS.cost },
@@ -38,6 +42,7 @@ const STATUS_META = {
 };
 
 const DEFAULT_PERIOD = "24h";
+const CHART_HEIGHT = 260;
 
 const compactNumber = new Intl.NumberFormat("en", {
   notation: "compact",
@@ -71,10 +76,6 @@ function formatTimeAgo(timestamp) {
   return `${Math.floor(hours / 24)}d`;
 }
 
-function sumPoints(points, key) {
-  return points.reduce((total, point) => total + (Number(point[key]) || 0), 0);
-}
-
 async function fetchJson(path, signal) {
   const response = await fetch(path, { cache: "no-store", signal });
   if (!response.ok) throw new Error(`Request failed: ${response.status}`);
@@ -86,26 +87,78 @@ function isRequestOk(status) {
   return value === "" || value === "ok" || value === "200" || value.includes("success");
 }
 
-function DashboardSkeleton() {
+/** Card header with a bottom hairline; title is Inter `text-sm font-semibold`. */
+function SectionHeader({ title, description, action }) {
   return (
-    <div className="flex flex-col gap-6" aria-label="Loading dashboard">
-      <div className="h-40 animate-pulse rounded-xl border bg-muted/40" />
-      <div className="h-32 animate-pulse rounded-xl border bg-muted/40" />
-      <div className="h-[320px] animate-pulse rounded-xl border bg-muted/40" />
-    </div>
-  );
-}
-
-function CardSectionTitle({ title, action }) {
-  return (
-    <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 border-b border-border px-5 py-3.5">
-      <CardTitle className="text-sm font-mono font-semibold">{title}</CardTitle>
-      {action ? <div className="flex shrink-0 items-center gap-3">{action}</div> : null}
+    <CardHeader className="border-b py-3 [.border-b]:pb-3">
+      <CardTitle>{title}</CardTitle>
+      {description ? <CardDescription className="text-xs">{description}</CardDescription> : null}
+      {action ? <CardAction>{action}</CardAction> : null}
     </CardHeader>
   );
 }
 
+/** Geometry-matched loading state: quick-start bar, toolbar, tiles, chart, bottom grid. */
+function DashboardSkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col gap-6 pb-8" aria-busy="true" aria-label="Loading dashboard">
+      <Skeleton className="h-[46px] w-full rounded-lg" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-32" />
+          <Skeleton className="h-8 w-28" />
+          <Skeleton className="size-8" />
+        </div>
+      </div>
+      <div className="tile-grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className={cn("flex flex-col gap-2 p-4 sm:p-5", index === 4 && "sm:col-span-2 xl:col-span-1")}
+          >
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="mt-1 h-10 w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-lg border bg-card">
+        <div className="flex items-center justify-between border-b px-4 py-3 sm:px-5">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-8 w-56" />
+        </div>
+        <div className="px-4 py-4 sm:px-5">
+          <Skeleton className="w-full" style={{ height: CHART_HEIGHT }} />
+        </div>
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+        <div className="rounded-lg border bg-card">
+          <div className="border-b px-4 py-3 sm:px-5">
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <div className="flex flex-col gap-3 p-4 sm:px-5">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-6 w-full" />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-5">
+          <Skeleton className="h-56 w-full rounded-lg" />
+          <Skeleton className="h-40 w-full rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardHomeClient() {
+  const router = useRouter();
+  const shellPath = useShellPath();
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [stats, setStats] = useState(null);
   const [chartData, setChartData] = useState([]);
@@ -113,7 +166,10 @@ export default function DashboardHomeClient() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [balanceCents, setBalanceCents] = useState(0);
+  // `null` = wallet not available for this account (request failed), so the
+  // balance tile is hidden rather than showing a made-up $0.00.
+  const [balanceCents, setBalanceCents] = useState(null);
+  const [trendMetric, setTrendMetric] = useState("tokens");
 
   // Always the signed-in account's own traffic. This used to read a view-mode
   // flag from /api/auth/status and silently switch to `scope=system` for an
@@ -139,7 +195,8 @@ export default function DashboardHomeClient() {
       setKeys(Array.isArray(keysResult.value?.keys) ? keysResult.value.keys : []);
     }
     if (walletResult.status === "fulfilled") {
-      setBalanceCents(walletResult.value?.balanceCents || 0);
+      const cents = Number(walletResult.value?.balanceCents);
+      setBalanceCents(Number.isFinite(cents) ? cents : 0);
     }
 
     const usageFailed =
@@ -167,40 +224,37 @@ export default function DashboardHomeClient() {
     };
   }, [fetchDashboardData]);
 
-  // ----- Derived values -----
-  const periodData = chartData;
-
-  // Every usage value below follows the selected period. Balance is the only
-  // account-level value that intentionally does not change with the filter.
+  // ----- Derived values (all follow the selected period except balance) -----
   const filteredRequests = Number(stats?.totalRequests || 0);
   const filteredPromptTokens = Number(stats?.totalPromptTokens || 0);
   const filteredCompletionTokens = Number(stats?.totalCompletionTokens || 0);
   const filteredCachedTokens = Number(stats?.totalCachedTokens || 0);
   const filteredTokens = filteredPromptTokens + filteredCompletionTokens;
   const filteredCost = Number(stats?.totalCost || 0);
-  const balance = balanceCents / 100;
+  const hasBalance = balanceCents !== null;
+  const balance = (balanceCents || 0) / 100;
 
   // `byModel` is keyed by model and provider; the headline counts each model once.
-  const activeModels = useMemo(
-    () => new Set(
-      Object.values(stats?.byModel || {})
-        .filter((model) => Number(model.requests) > 0)
-        .map((model) => String(model.rawModel || "").trim())
-        .filter(Boolean),
-    ).size,
-    [stats],
-  );
+  const modelsByRequests = useMemo(() => {
+    const totals = new Map();
+    for (const model of Object.values(stats?.byModel || {})) {
+      const name = String(model.rawModel || "").trim();
+      const requests = Number(model.requests) || 0;
+      if (!name || requests <= 0) continue;
+      totals.set(name, (totals.get(name) || 0) + requests);
+    }
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  }, [stats]);
+  const activeModels = modelsByRequests.length;
+  const topModelName = modelsByRequests[0]?.[0] || "";
 
-  const cacheRate = filteredPromptTokens
-    ? filteredCachedTokens / filteredPromptTokens
-    : 0;
+  const cacheRate = filteredPromptTokens ? filteredCachedTokens / filteredPromptTokens : 0;
 
-  // Sparkline points
-  const costSpark = periodData.map((p) => p.cost);
-  const requestsSpark = periodData.map((p) => p.requests);
-  const tokensSpark = periodData.map((p) => p.tokens);
-  const inputSpark = periodData.map((p) => p.promptTokens);
-  const outputSpark = periodData.map((p) => p.completionTokens);
+  // Sparkline points — real per-bucket series only.
+  const costSpark = chartData.map((p) => p.cost);
+  const requestsSpark = chartData.map((p) => p.requests);
+  const tokensSpark = chartData.map((p) => p.tokens);
+  const chartHasData = usageChartHasData(chartData);
 
   // Outcome
   const outcomeData = useMemo(
@@ -216,6 +270,7 @@ export default function DashboardHomeClient() {
   );
   const outcomeTotal = outcomeData.reduce((sum, entry) => sum + entry.value, 0);
   const successfulRequests = outcomeData.find((entry) => entry.id === "success")?.value || 0;
+  const failedRequests = outcomeTotal - successfulRequests;
   const successRate = outcomeTotal ? successfulRequests / outcomeTotal : 0;
 
   // Top models — ranked by spend, with request counts shown alongside. The bar
@@ -224,6 +279,7 @@ export default function DashboardHomeClient() {
     return Object.values(stats?.byModel || {})
       .map((model) => ({
         name: model.rawModel || "Unknown model",
+        provider: model.provider || "",
         requests: Number(model.requests) || 0,
         cost: Number(model.cost) || 0,
       }))
@@ -232,6 +288,7 @@ export default function DashboardHomeClient() {
       .slice(0, 6);
   }, [stats]);
   const modelTopCost = modelData.reduce((max, model) => Math.max(max, model.cost), 0);
+  const modelTopRequests = modelData.reduce((max, model) => Math.max(max, model.requests), 0);
 
   // Recent requests
   const recentRequests = useMemo(() => {
@@ -241,168 +298,196 @@ export default function DashboardHomeClient() {
 
   // Primary API key for the quick-start panel
   const primaryKey = keys.find((key) => key.isActive)?.key || keys[0]?.key || "";
+  const isNewUser = keys.length === 0 && filteredRequests === 0 && recentRequests.length === 0;
   const periodLabel = USAGE_PERIODS.find((item) => item.value === period)?.label || period;
+
+  const usageHref = shellPath("/dashboard/usage");
+  const historyHref = shellPath("/dashboard/usage?tab=details");
+  const walletHref = shellPath("/dashboard/account?tab=wallet");
+  const apiKeysHref = shellPath("/dashboard/api-keys");
 
   if (loading && !stats) return <DashboardSkeleton />;
 
   return (
     <div className="flex min-w-0 flex-col gap-6 pb-8">
-      <QuickStartPanel apiKey={primaryKey} />
+      <QuickStartPanel apiKey={primaryKey} isNewUser={isNewUser} />
 
       {error ? (
         <div
           role="status"
-          className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground"
+          className="rounded-lg border border-warning/25 bg-warning/10 px-4 py-3 text-sm text-foreground"
         >
           {error}
         </div>
       ) : null}
 
-      {/* Balance is fixed; all seven usage tiles follow the selected period. */}
-      <section aria-labelledby="dashboard-stats">
-        <h2 id="dashboard-stats" className="sr-only">Account and traffic overview</h2>
-        <div className="tile-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatTile
-            chip="info"
-            label="Account balance"
-            value={formatCurrency(balance)}
-            meta="Available"
-            chart={
-              <MiniSparkline
-                points={[balance, balance, balance]}
-                color={COLOR_TOKENS}
-                fill={COLOR_TOKENS}
-                fillOpacity={0.15}
-              />
-            }
-          />
-          <StatTile
-            chip="cost"
-            label="Usage cost"
-            value={formatCurrency(filteredCost)}
-            meta={periodLabel}
-            chart={
-              <MiniSparkline
-                points={costSpark}
-                color={COLOR_COST}
-                fill={COLOR_COST}
-                fillOpacity={0.18}
-              />
-            }
-          />
+      <section aria-labelledby="dashboard-stats" className="flex min-w-0 flex-col gap-4">
+        <PageHeader
+          id="dashboard-stats"
+          title="Overview"
+          description={`Your traffic · ${periodLabel}`}
+          actions={
+            <>
+              <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                <Link href={usageHref}>
+                  Usage analytics
+                  <ArrowRight />
+                </Link>
+              </Button>
+              <PeriodDropdown value={period} onChange={setPeriod} disabled={refreshing} />
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                aria-label="Refresh dashboard"
+                title="Refresh dashboard"
+              >
+                <RefreshCw className={refreshing ? "animate-spin" : ""} />
+              </Button>
+            </>
+          }
+        />
+
+        <div
+          className={cn(
+            "tile-grid grid-cols-1 sm:grid-cols-2",
+            hasBalance ? "xl:grid-cols-5" : "xl:grid-cols-4",
+          )}
+        >
           <StatTile
             chip="requests"
-            label="Request count"
+            label="Requests"
             value={formatExact(filteredRequests)}
-            meta={periodLabel}
+            href={historyHref}
+            sub={
+              outcomeTotal
+                ? `${formatPercent(successRate * 100)} ok · ${formatExact(failedRequests)} failed`
+                : "No requests in this period"
+            }
             chart={
               <MiniSparkline
                 points={requestsSpark}
-                color={COLOR_REQUESTS}
-                fill={COLOR_REQUESTS}
+                color={CHART_COLORS.requests}
+                fill={CHART_COLORS.requests}
                 fillOpacity={0.18}
               />
             }
           />
           <StatTile
             chip="tokens"
-            label="Token usage"
+            label="Tokens"
             value={formatNumber(filteredTokens)}
-            meta={periodLabel}
+            sub={`${formatNumber(filteredPromptTokens)} in · ${formatNumber(filteredCompletionTokens)} out · ${formatPercent(cacheRate * 100)} cached`}
             chart={
               <MiniSparkline
                 points={tokensSpark}
-                color={COLOR_TOKENS}
-                fill={COLOR_TOKENS}
-                fillOpacity={0.18}
-              />
-            }
-          />
-
-          <StatTile
-            chip="success"
-            label="Success rate"
-            value={formatPercent(successRate * 100)}
-            meta={periodLabel}
-            chart={<MiniRing value={successRate} color="var(--success)" />}
-          />
-          <StatTile
-            chip="info"
-            label="Active models"
-            value={formatExact(activeModels)}
-            meta={periodLabel}
-            chart={
-              <MiniSparkline
-                points={requestsSpark}
-                color={COLOR_INPUT}
-                fill={COLOR_INPUT}
+                color={CHART_COLORS.tokens}
+                fill={CHART_COLORS.tokens}
                 fillOpacity={0.18}
               />
             }
           />
           <StatTile
             chip="cost"
-            label="Input tokens"
-            value={formatNumber(filteredPromptTokens)}
-            meta={periodLabel}
+            label="Est. spend"
+            value={formatCurrency(filteredCost)}
+            sub="Estimated from model pricing"
             chart={
               <MiniSparkline
-                points={inputSpark}
-                color={COLOR_INPUT}
-                fill={COLOR_INPUT}
+                points={costSpark}
+                color={CHART_COLORS.cost}
+                fill={CHART_COLORS.cost}
                 fillOpacity={0.18}
               />
             }
           />
           <StatTile
-            chip="requests"
-            label="Output tokens"
-            value={formatNumber(filteredCompletionTokens)}
-            meta={periodLabel}
-            chart={
-              <MiniSparkline
-                points={outputSpark}
-                color={COLOR_OUTPUT}
-                fill={COLOR_OUTPUT}
-                fillOpacity={0.18}
-              />
+            chip="info"
+            label="Active models"
+            value={formatExact(activeModels)}
+            sub={
+              topModelName ? (
+                <span className="flex min-w-0 items-center gap-1">
+                  Top:
+                  <span className="truncate font-mono text-foreground" title={topModelName}>
+                    {topModelName}
+                  </span>
+                </span>
+              ) : (
+                "No model traffic yet"
+              )
             }
           />
-        </div>
-
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">
-            All usage metrics reflect {periodLabel.toLowerCase()}; account balance is current.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link href="/dashboard/usage">
-                Usage analytics
-                <ArrowRight />
-              </Link>
-            </Button>
-            <PeriodDropdown value={period} onChange={setPeriod} disabled={refreshing} />
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              aria-label="Refresh dashboard"
-              title="Refresh dashboard"
-            >
-              <RefreshCw className={refreshing ? "animate-spin" : ""} />
-            </Button>
-          </div>
+          {hasBalance ? (
+            <StatTile
+              chip="cost"
+              label="Balance"
+              value={formatCurrency(balance)}
+              meta="Current"
+              sub="Available account credit"
+              className="sm:col-span-2 xl:col-span-1"
+              action={
+                <Button asChild variant="outline" size="xs" className="-my-1">
+                  <Link href={walletHref}>
+                    <Plus />
+                    Add credit
+                  </Link>
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </section>
 
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)]">
+      <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        <SectionHeader
+          title="Traffic trend"
+          description={periodLabel}
+          action={
+            <Tabs value={trendMetric} onValueChange={setTrendMetric} className="gap-0">
+              <TabsList className="h-8" aria-label="Chart metric">
+                {TREND_METRICS.map((item) => (
+                  <TabsTrigger key={item.value} value={item.value} className="px-2.5 text-xs">
+                    {item.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          }
+        />
+        <div
+          className="min-w-0 px-2 pb-3 pt-4 sm:px-4"
+          role="img"
+          aria-label={`${TREND_METRICS.find((m) => m.value === trendMetric)?.label} over ${periodLabel.toLowerCase()}`}
+        >
+          {chartHasData ? (
+            <TrafficTrendChart data={chartData} metric={trendMetric} height={CHART_HEIGHT} />
+          ) : (
+            <EmptyState
+              compact
+              icon="monitoring"
+              title="No traffic in this period"
+              description="Send a request to your gateway endpoint and the trend appears here."
+              className="min-h-[260px]"
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link href={apiKeysHref}>Manage API keys</Link>
+                </Button>
+              }
+            />
+          )}
+        </div>
+      </Card>
+
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
-          <CardSectionTitle
+          <SectionHeader
             title="Live requests"
+            description="Most recent requests through your keys"
             action={
               <Button asChild variant="ghost" size="sm" className="gap-1.5">
-                <Link href="/dashboard/usage">
+                <Link href={historyHref}>
                   History
                   <ArrowRight />
                 </Link>
@@ -410,91 +495,103 @@ export default function DashboardHomeClient() {
             }
           />
           {recentRequests.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-left text-xs">
-                <thead className="thead-data">
-                  <tr>
-                    <th scope="col" className="px-5 py-3">Model</th>
-                    <th scope="col" className="px-4 py-3">Route</th>
-                    <th scope="col" className="px-4 py-3 text-right">Tokens</th>
-                    <th scope="col" className="px-5 py-3 text-right">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="tbody-data">
-                  {recentRequests.map((request, index) => {
-                    const ok = isRequestOk(request.status);
-                    return (
-                      <tr
-                        key={`${request.timestamp}-${request.model}-${index}`}
-                        className={cn(!ok && "bg-destructive/[0.04]")}
-                      >
-                        <td className="max-w-[220px] px-5 py-3 text-foreground">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span
-                              aria-hidden
-                              className={cn(
-                                "size-1.5 shrink-0 rounded-sm",
-                                ok ? "bg-success" : "bg-destructive",
-                              )}
-                            />
-                            <span className="truncate" title={request.model}>
-                              {request.model || "Unknown"}
-                            </span>
-                            <span className="sr-only">{ok ? "Completed" : "Failed"}</span>
-                          </span>
-                        </td>
-                        <td
-                          className={cn(
-                            "max-w-[160px] truncate px-4 py-3",
-                            ok ? "text-muted-foreground" : "text-destructive",
-                          )}
+            <Table className="min-w-[600px] text-xs">
+              <TableCaption className="sr-only">Most recent requests</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4 sm:pl-5">Model</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead numeric>Tokens in / out</TableHead>
+                  <TableHead numeric className="pr-4 sm:pr-5">Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentRequests.map((request, index) => {
+                  const ok = isRequestOk(request.status);
+                  return (
+                    <TableRow
+                      key={`${request.timestamp}-${request.model}-${index}`}
+                      interactive
+                      onClick={() => router.push(historyHref)}
+                      className={cn(!ok && "bg-destructive/[0.04]")}
+                    >
+                      <TableCell className="max-w-[240px] pl-4 sm:pl-5">
+                        <Link
+                          href={historyHref}
+                          onClick={(event) => event.stopPropagation()}
+                          className="block truncate rounded-sm font-mono text-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          title={request.model}
                         >
-                          {request.provider || "—"}
-                        </td>
-                        <td className="px-4 py-3 text-right tabular-nums text-foreground">
-                          {formatNumber(Number(request.promptTokens || 0) + Number(request.completionTokens || 0))}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums text-muted-foreground">
+                          {request.model || "Unknown"}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="max-w-[160px] truncate text-muted-foreground">
+                        {request.provider || "—"}
+                      </TableCell>
+                      <TableCell>
+                        <StatusPill status={request.status} />
+                      </TableCell>
+                      <TableCell numeric className="text-foreground">
+                        {formatNumber(request.promptTokens)}
+                        <span className="text-muted-foreground"> / </span>
+                        {formatNumber(request.completionTokens)}
+                      </TableCell>
+                      <TableCell numeric className="pr-4 text-muted-foreground sm:pr-5">
+                        <time dateTime={request.timestamp} title={request.timestamp}>
                           {formatTimeAgo(request.timestamp)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </time>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           ) : (
             <EmptyState
+              compact
+              icon="send"
               title="No recent requests"
-              description="Send a request to your local endpoint to begin."
+              description="Point a client at your gateway base URL with one of your API keys."
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link href={apiKeysHref}>
+                    {keys.length ? "View API keys" : "Create an API key"}
+                  </Link>
+                </Button>
+              }
             />
           )}
         </Card>
 
         <div className="flex min-w-0 flex-col gap-5">
           <Card className="min-w-0 gap-0 overflow-hidden py-0">
-            <CardSectionTitle title="Top models" />
+            <SectionHeader title="Top models" description="Ranked by estimated spend" />
             {modelData.length ? (
-              <div className="flex flex-col gap-3.5 px-5 py-4">
+              <ul className="flex flex-col gap-3.5 px-4 py-4 sm:px-5">
                 {modelData.map((model, index) => {
-                  const share = modelTopCost ? (model.cost / modelTopCost) * 100 : 0;
+                  const share = modelTopCost
+                    ? (model.cost / modelTopCost) * 100
+                    : modelTopRequests
+                      ? (model.requests / modelTopRequests) * 100
+                      : 0;
                   const color = CHART_RAMP[index % CHART_RAMP.length];
 
                   return (
-                    <div key={model.name} className="min-w-0">
+                    <li key={`${model.name}|${model.provider}`} className="min-w-0">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="flex min-w-0 items-baseline gap-2">
                           <span
-                            className="min-w-0 truncate text-sm text-foreground"
-                            title={model.name}
+                            className="min-w-0 truncate font-mono text-xs text-foreground"
+                            title={model.provider ? `${model.name} · ${model.provider}` : model.name}
                           >
                             {model.name}
                           </span>
-                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
-                            {formatExact(model.requests)}
+                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                            {formatExact(model.requests)} req
                           </span>
                         </span>
-                        <span className="shrink-0 font-mono text-xs tabular-nums text-success">
+                        <span className="shrink-0 font-mono text-xs font-medium text-foreground">
                           {formatCurrency(model.cost)}
                         </span>
                       </div>
@@ -505,12 +602,14 @@ export default function DashboardHomeClient() {
                           aria-hidden
                         />
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             ) : (
               <EmptyState
+                compact
+                icon="bar_chart"
                 title="No model activity yet"
                 description="Model distribution appears after the first request."
               />
@@ -518,18 +617,18 @@ export default function DashboardHomeClient() {
           </Card>
 
           <Card className="min-w-0 gap-0 overflow-hidden py-0">
-            <CardSectionTitle title="Outcomes" />
+            <SectionHeader title="Outcomes" description={periodLabel} />
             {outcomeTotal ? (
-              <div className="px-5 py-4">
+              <div className="px-4 py-4 sm:px-5">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-semibold tabular-nums tracking-tight">
+                  <span className="font-mono text-2xl font-semibold tracking-tight">
                     {formatPercent(successRate * 100)}
                   </span>
                   <span className="min-w-0 truncate text-xs text-muted-foreground">
                     success over {formatExact(outcomeTotal)} requests
                   </span>
                 </div>
-                <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="mt-3 flex h-2 w-full gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
                   {outcomeData.map((outcome) => (
                     <span
                       key={outcome.id}
@@ -541,27 +640,28 @@ export default function DashboardHomeClient() {
                     />
                   ))}
                 </div>
-                <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2">
+                <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2">
                   {outcomeData.map((outcome) => (
-                    <div key={outcome.id} className="flex min-w-0 items-center gap-2">
+                    <li key={outcome.id} className="flex min-w-0 items-center gap-2">
                       <span
                         aria-hidden
-                        className="size-2 shrink-0 rounded-sm"
+                        className="size-2 shrink-0 rounded-[2px]"
                         style={{ backgroundColor: outcome.color }}
                       />
                       <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                         {outcome.name}
                       </span>
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
                         {formatExact(outcome.value)}
                       </span>
-                    </div>
+                    </li>
                   ))}
-                </div>
-
+                </ul>
               </div>
             ) : (
               <EmptyState
+                compact
+                icon="check_circle"
                 title="No outcomes recorded"
                 description="Success and failure counts appear after request details are stored."
               />

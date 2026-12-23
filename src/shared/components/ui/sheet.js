@@ -26,7 +26,7 @@ function SheetOverlay({ className, ...props }) {
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50",
+        "fixed inset-0 z-50 bg-black/55",
         "data-[state=open]:animate-in data-[state=open]:fade-in-0",
         "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
         className,
@@ -43,7 +43,7 @@ function SheetContent({ className, children, side = "right", showCloseButton = t
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out",
+          "fixed z-50 flex flex-col gap-4 border-border bg-background text-foreground shadow-lg outline-none transition ease-in-out",
           "data-[state=open]:animate-in data-[state=open]:duration-300",
           "data-[state=closed]:animate-out data-[state=closed]:duration-200",
           side === "right" &&
@@ -62,8 +62,8 @@ function SheetContent({ className, children, side = "right", showCloseButton = t
         {showCloseButton ? (
           <SheetPrimitive.Close
             className={cn(
-              "absolute right-4 top-4 rounded-xs opacity-70 outline-none transition-opacity",
-              "hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "absolute right-3.5 top-3.5 flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors",
+              "hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
               "disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
             )}
           >

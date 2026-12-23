@@ -779,7 +779,7 @@ export default function BasicChatPageClient() {
                               key={model.id}
                               type="button"
                               onClick={() => handleSelectModel(model.id)}
-                              className={`rounded-sm border px-3 py-3 text-left transition ${isActive ? "border-info/30/40 bg-info/15" : "border-white/10 bg-white/5 hover:bg-white/8"}`}
+                              className={`rounded-sm border px-3 py-3 text-left transition ${isActive ? "border-info/40 bg-info/15" : "border-white/10 bg-white/5 hover:bg-white/8"}`}
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
@@ -831,7 +831,7 @@ export default function BasicChatPageClient() {
                     key={session.id}
                     type="button"
                     onClick={() => handleSelectSession(session.id)}
-                    className={`w-full rounded-sm border px-3 py-3 text-left transition ${isActive ? "border-info/30/40 bg-info/15" : "border-white/10 bg-white/5 hover:bg-white/8"}`}
+                    className={`w-full rounded-sm border px-3 py-3 text-left transition ${isActive ? "border-info/40 bg-info/15" : "border-white/10 bg-white/5 hover:bg-white/8"}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">

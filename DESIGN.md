@@ -1,94 +1,167 @@
 ---
 name: Router2k
-description: A local AI routing gateway built on shadcn/ui + Radix, with custom tokens for the dashboard's data-heavy reading surface.
+description: Precision Telemetry Control Plane — a flat, hairline, high-contrast developer dashboard for a local AI routing gateway, built on shadcn/ui + Radix with OKLCH tokens.
 ---
 
 # Design System: Router2k
 
 ## Overview
 
-Router2k is a local AI routing gateway. The dashboard is dense with numbers, status and structured tables — a routing-inspection surface, not a marketing site. The visual system is built on **shadcn/ui + Radix** primitives restyled onto shadcn's token set, so the product has:
+Router2k is a local AI routing gateway. The dashboard is dense with numbers, status and structured tables — a routing-inspection surface, not a marketing site. The direction is a **Precision Telemetry Control Plane**: calm, crisp and high-signal, in the family of Linear, Vercel's dashboard, Raycast and OpenRouter. Every pixel helps an engineer read routing health, latency, token spend and credential state at a glance; nothing is there to decorate.
 
-- a real primitive layer (focus traps, listbox/tab/dialog semantics, proper keyboard support) that the previous hand-rolled `Modal`/`Drawer`/`Tooltip` did not have
-- one icon system (lucide) instead of two parallel ones
-- route boundaries, a unified sidebar, and a single nav config that the rail and the ⌘K palette both read
-- tokens that match the shadcn contract (`--background`, `--primary`, `--radius`, …) so any future shadcn block can be dropped in unchanged
+The system is built on **shadcn/ui + Radix** primitives restyled onto shadcn's token set, so the product has:
 
-Confirmed rejections, kept from the previous design: no drop shadows on surfaces, no gradients-as-decoration, no glassmorphism/blur chrome, no colorful icon-tile decoration, no pill buttons. A control may be radius 3–4px to read as a control, but containers stay square.
+- a real primitive layer (focus traps, listbox/tab/dialog semantics, keyboard support, return focus, scroll lock)
+- one icon system (lucide)
+- one sidebar, one nav config that the rail and the ⌘K palette both read
+- tokens that match the shadcn contract (`--background`, `--primary`, `--radius`, …) so any shadcn block drops in unchanged
+
+This document is the single source of truth. Where older notes, comments or markup disagree with it, this document wins and the markup is debt.
+
+## The rules (non-negotiable)
+
+1. **Flat + hairline elevation. Zero glassmorphism.**
+   - No `backdrop-blur` on headers, navbars, sheets or modals. Chrome is a solid `bg-background` / `bg-card` with a 1px `border-border` hairline.
+   - **Static cards have no drop shadow.** They separate from the page by surface contrast — the off-white `--background` canvas against the white `--card` plane — plus a 1px border.
+   - **Floating layers** (dialog, sheet, popover, dropdown, command palette, chart tooltip) get exactly one subtle elevation shadow (`shadow-md` / `shadow-lg`) so layers separate cleanly.
+   - No gradients-as-decoration, no colourful icon tiles, no pill-shaped buttons.
+2. **Colour means data or status — never decoration.** The primary action is monochrome (near-black in light mode, near-white in dark). Saturated colour is reserved for data-role chips, chart series and semantic status.
+3. **Contrast is a contract.** Every text/background token pair meets WCAG AA (≥ 4.5:1) in both themes. Never fade `text-muted-foreground` with `/70` or `/80` opacity — pick a token instead.
+4. **Inter for UI, Plex Mono for data.** Mono is never a heading face.
+5. **Shell isolation is sacred.** `/dashboard/*` is the user shell, `/admin/*` the admin shell, and the avatar menu is the only switch (see *Layout shell*).
 
 ## Tokens
 
 Two layers, both in `src/app/globals.css`:
 
-1. **shadcn contract** (`--background`, `--card`, `--primary`, `--ring`, `--radius`, …). All values are OKLCH with full HSL-style alpha. This is the layer the primitive components read.
-2. **Compatibility aliases** (`--color-surface`, `--color-text-muted`, …). The codebase has 35k lines of pre-existing markup that reads the old names. The aliases point those at the new layer so the visual change reaches the whole app without a 35k-line rewrite. New code should use the shadcn names; the aliases are an adapter, not a second palette.
+1. **shadcn contract** (`--background`, `--card`, `--primary`, `--ring`, `--radius`, …). All values are OKLCH on a cool graphite hue (260). This is the only layer primitives and new code read.
+2. **Compatibility aliases** (`--color-surface`, `--color-text-muted`, `--color-bg`, …) declared in `@theme inline`. They point the codebase's older markup at layer 1 so it inherits the theme. They are an adapter, not a second palette, and **must not appear in new code**. They are removed once the page sweeps (redesign phases 3–6) stop reading them.
 
-A `--radius` token drives the rest of the radius scale via `@theme inline`. Buttons, inputs and select are 0.625rem; cards, dialogs and dropdowns are 0.75rem; badges are 0.5rem. The previous "0px containers, 3px controls, 4px sheets" rule is gone — there's one system now, and it's recognizable from the rest of the shadcn ecosystem.
+### Surfaces
 
-## Color
+| Token | Light | Dark |
+| --- | --- | --- |
+| `--background` (app canvas) | `oklch(0.985 0.002 260)` soft off-white | `oklch(0.13 0.004 260)` obsidian |
+| `--card` (elevated plane) | `oklch(1 0 0)` pure white | `oklch(0.175 0.005 260)` graphite |
+| `--popover` (floating) | `oklch(1 0 0)` | `oklch(0.195 0.005 260)` |
+| `--sidebar` | `oklch(0.975 0.002 260)` | `oklch(0.15 0.004 260)` |
+| `--muted` / `--secondary` | `oklch(0.955 0.003 260)` | `oklch(0.23 0.005 260)` |
+| `--accent` (hover / active row) | `oklch(0.945 0.003 260)` | `oklch(0.245 0.006 260)` |
+| `--border` (hairline) | `oklch(0.915 0.004 260)` | `oklch(1 0 0 / 10%)` |
+| `--input` (interactive border) | `oklch(0.885 0.005 260)` | `oklch(1 0 0 / 14%)` |
 
-Near-monochrome with a **near-black** accent for primary actions (buttons, icons, toggles, links, focus rings). In dark mode the accent inverts to near-white so controls stay visible on the dark ground. The accent is a token (`--primary` / `--info` / `--ring`), so the whole app recolors from one place. Data-role chips on stat tiles are the only saturated colour on screen, in the same palette as before:
+### Text
 
-- **Tokens** — violet
-- **Requests** — amber
-- **Cost** — green
-- **Errors / danger** — red
-- **Info / neutral counts** — blue
+| Token | Light | Dark | Floor |
+| --- | --- | --- | --- |
+| `--foreground` | `oklch(0.16 0.005 260)` ≈ `#111214` | `oklch(0.96 0.002 260)` ≈ `#f4f4f6` | — |
+| `--muted-foreground` | `oklch(0.46 0.008 260)` ≈ `#585c65` | `oklch(0.68 0.01 260)` ≈ `#9a9ea8` | ≥ 5.5:1 on `--muted`, ≥ 6:1 on `--card` |
+
+### Semantic status
+
+`--success`, `--warning`, `--destructive`, `--info` are tuned to be readable as text on a card (≥ 4.5:1) in light mode and glare-free in dark mode. They are always used as a **subtle surface + border + text triple**:
+
+```
+bg-success/10 border-success/25 text-success
+```
+
+— the same shape `ui/badge` (`success` / `warning` / `info` / `error` variants) and `StatusPill` use. Solid fills (`bg-success`) are for dots, bars and progress only.
+
+### Data-role chips
+
+Which metric a number *is*, consistent across every stat tile, chart and legend. Used as fills (dots, bars, series), never as body text:
+
+- **Tokens** — violet (`--chip-tokens`)
+- **Requests** — amber (`--chip-requests`)
+- **Cost** — emerald (`--chip-cost`)
+- **Errors / danger** — red (`--chip-danger`)
+- **Info / latency / neutral counts** — blue (`--chip-info`)
+
+Categorical breakdowns (by model, by provider) use the fixed `--chart-1…5` ramp.
+
+## Shape
+
+One radius token, `--radius: 0.5rem` (8px), drives the whole scale via `@theme inline`:
+
+| Element | Class | Size |
+| --- | --- | --- |
+| Controls — `Button`, `Input`, `Select`, `TabsList`, nav rows | `rounded-md` | 6px |
+| Containers — `Card`, `.tile-grid`, table frame, `Alert` | `rounded-lg` | 8px |
+| Floating layers — `Dialog`, `Popover`, `Command`, `DropdownMenu` | `rounded-xl` | 12px |
+| Badges, status pills, technical tags | `rounded-md` | 6px |
+| Status dots (6px) and avatars only | `rounded-full` | — |
+
+The old brutalist "square containers + corner brackets" language (`CropFrame`, `.crop-frame`) is **retired**. It survives only on Landing and Login until phase 6 rebuilds them; do not add usages.
 
 ## Typography
 
 Two faces, loaded via `next/font`:
 
-- **Inter** — body paragraphs, descriptions, helper text, empty states
-- **IBM Plex Mono** — for code, terminal blocks, stat numbers, and `tabular-nums` content (request IDs, costs, token counts)
+- **Inter (`font-sans`)** — *all* UI copy: page and section headings, card titles, nav labels, buttons, form labels, table headers, body, descriptions, empty states. Display and page headings use `tracking-tight`. Card titles are `text-sm font-semibold`.
+- **IBM Plex Mono (`font-mono`)** — *strictly* data and code: model IDs (`claude-opus-5-5`), URLs and endpoints (`/v1/chat/completions`), API keys, request/trace IDs, terminal snippets, HTTP status codes, and numeric metrics. Mono numbers are always `tabular-nums` (applied globally to `.font-mono`, `code`, `kbd`).
 
-The previous "uppercase tracked mono caption" treatment on every section label is gone. Section headings are now `font-semibold` Inter at base size — uppercase tracked mono at 11px measurably slowed scanning, especially in long lists.
+Mono is never a heading face — no `font-mono` on section, card or marketing headings. Uppercase tracked captions are used in exactly one place: the tiny group labels in the sidebar and command palette (`text-[11px] font-semibold uppercase tracking-wider text-muted-foreground`, full-strength colour).
+
+## Motion
+
+- Hover, focus and press transitions are `150ms` on `cubic-bezier(0.16, 1, 0.3, 1)` (the `ease-snappy` utility).
+- `@media (prefers-reduced-motion: reduce)` collapses all non-essential animation and transitions globally; loading spinners keep spinning.
+- Skeletons match the exact geometry of the loaded view (toolbar, tile grid, chart, table) — never a stack of generic grey rectangles — so content lands without layout shift.
 
 ## Icon system
 
-One source of truth: `src/shared/components/ui/icon.js` exports `<Icon name="…" />` and maps the codebase's old Material Symbols ligature names to lucide components (`add` → `Plus`, `close` → `X`, …). An unmapped name renders nothing — `scripts/check-icon-map.mjs` fails the build on any unrecognised name, so an unmapped icon never silently produces blank space.
-
-The `material-symbols` font and its 606 ligature usages are gone.
+One source of truth: `src/shared/components/ui/icon.js` exports `<Icon name="…" />` and maps the codebase's old Material Symbols ligature names to lucide components (`add` → `Plus`, `close` → `X`, …). An unmapped name renders nothing — `scripts/check-icon-map.mjs` reports any unrecognised name, so an unmapped icon never silently produces blank space. New code imports lucide icons directly.
 
 ## Layout shell
 
 A single `<DashboardLayout variant="user|admin">` mounts:
 
-- the **sidebar** (a single component, one nav config in `src/shared/constants/dashboardNav.js` — previously there were two ~600-line near-duplicates and a dead third copy)
-- the **header** (title, breadcrumbs, identity menu, optional per-page search)
-- a **content scroll region** with consistent page padding
+- the **sidebar** (one component, one nav config in `src/shared/constants/dashboardNav.js`). On `lg+` it is a rail that collapses to 64px; below `lg` it is a Radix `Sheet` drawer with a real focus trap, Escape, scroll lock and return focus.
+- the **header** — a solid bar (no blur) with title/breadcrumbs, an optional per-page search, a gateway endpoint pill (`/v1` base URL, one-click copy) on desktop, and the identity menu. While `/api/auth/status` loads, a skeleton holds the identity slot so nothing shifts.
+- a **content scroll region** with consistent page padding, capped at `max-w-[1440px]` so wide monitors get room for dense tables and charts without stretching prose.
 
-Both sidebars used to be a copy-pasted pair. They are now one component, `variant` is the only difference that matters, and the admin rail's submenu logic (Media Providers) is in the same component as the user rail's tabs.
+The admin shell is unmistakable: the rail shows an `Admin` badge beside the `Router2k` wordmark, and the collapsed rail keeps a shield badge on the brand mark. Active nav rows carry a 2px left indicator bar plus the accent fill.
 
 ### One switch between the two shells
 
-Which shell you are in *is* which route group you are in: `/dashboard/*` is the user shell, `/admin/*` is the admin shell. The only control that changes it is the avatar dropdown — "Admin panel" from the user side, "My dashboard" from the admin side.
+Which shell you are in *is* which route group you are in: `/dashboard/*` is the user shell, `/admin/*` is the admin shell. The only control that changes it is the avatar dropdown — "Admin panel" from the user side, "My dashboard" from the admin side. The ⌘K palette exposes the same navigation as a convenience action; it does not hold any state of its own.
 
-There used to be a second, persistent notion of the same thing: a quick toggle in the header wrote a `dashboard_view_mode` cookie, while the avatar menu and the admin rail switched shells by plain navigation without touching it. With three switches and only one of them writing state, the URL and the cookie desynchronised routinely, and the mismatch was silent but load-bearing — an administrator standing in `/admin` could be bounced out of Activity, lose pricing controls, and have nav rows disappear.
+There used to be a second, persistent notion of the same thing: a header toggle wrote a `dashboard_view_mode` cookie while the avatar menu and the admin rail switched shells by plain navigation. With three switches and only one writing state, the URL and the cookie desynchronised silently. The cookie, the `POST /api/auth/view-mode` route and the header toggle are gone. `dashboardGuard` redirects admin-only dashboard paths to their `/admin` twin, and `useShellPath` prefixes links on pages reachable under both.
 
-The cookie, the `POST /api/auth/view-mode` route and the header toggle are gone. `dashboardGuard` redirects admin-only dashboard paths to their `/admin` twin so a shared page's `/dashboard/...` link can't walk you out of the shell, and `useShellPath` prefixes links on the pages that are legitimately reachable under both.
+Routes that manage their own scrolling (`/dashboard/basic-chat`, `/dashboard/console-log`, …) opt out of the padded, width-capped region via a `FULL_BLEED_ROUTES` set in the layout.
 
-Routes that manage their own scrolling (`/dashboard/basic-chat`, `/dashboard/console-log`, …) opt out via a `FULL_BLEED_ROUTES` set in the layout, instead of every page re-discovering the same workaround.
+## Command palette
+
+⌘K / Ctrl+K opens `JumpToPalette`, built on `ui/command.js` (`cmdk` inside the Radix dialog). It lists **Navigation** (every visible rail route, grouped like the rail) and **Quick actions** (copy gateway base URL, theme light/dark/system, switch shell for admins, create API key). A footer shows `↑↓ Navigate · ↵ Open · Esc Close`.
 
 ## Route boundaries
 
-`src/app/loading.js`, `src/app/error.js`, `src/app/not-found.js`, and `src/app/global-error.js` exist for the first time. Before, every navigation was a brief blank surface; now there's a spinner, an empty state, and a real error page.
+`src/app/loading.js`, `src/app/error.js`, `src/app/not-found.js` and `src/app/global-error.js` give every navigation a spinner, an empty state, or a real error page instead of a blank surface.
 
 ## Components
 
 `src/shared/components/` is split in two:
 
-- **`ui/`** — the shadcn primitive layer. `Button`, `Card`, `Dialog`, `Sheet`, `Select`, `Tabs`, `Table`, `Tooltip`, `DropdownMenu`, `Popover`, `Command`, `Switch`, `Checkbox`, `Badge`, `Input`, `Label`, `Progress`, `Alert`, `Separator`, `Icon`, `Sonner`, `Skeleton`, `Avatar`, `Breadcrumb`. Each lives in its own file and is the shadcn component, not a wrapper.
-- **Top-level adapters** that translate the older prop shapes (`isOpen`, `variant="primary"`, `icon="add"`) so the existing ~300 call sites keep working. These are adapters, not a second design system: don't add features here, prefer `ui/*` in new code.
+- **`ui/`** — the shadcn primitive layer: `Button`, `Card`, `Dialog`, `Sheet`, `Select`, `Tabs`, `Table`, `Tooltip`, `DropdownMenu`, `Popover`, `Command`, `Switch`, `Checkbox`, `Badge`, `Input`, `Label`, `Progress`, `Alert`, `Separator`, `Icon`, `Sonner`, `Skeleton`, `Avatar`, `Breadcrumb`. Each is the shadcn component, not a wrapper.
+  - `Card` is flat (`rounded-lg border bg-card`, `py-4 gap-4`, `px-4 sm:px-5` slots, no shadow).
+  - `Table` takes `dense` and `stickyHeader`; `TableHead`/`TableCell` take `numeric` (right-aligned mono tabular); `TableSortButton` + `ariaSort()` give sortable headers.
+  - `Dialog`/`Sheet` overlays are a crisp `bg-black/55` with no blur; dialog content is `rounded-xl bg-popover shadow-lg`.
+- **App components** used across pages: `PageHeader` (the in-page toolbar: title/description left, actions right, optional filter row), `StatTile` (inside `.tile-grid`; mono `text-2xl` headline, optional `href`, `trend`/`delta` badge, sparkline slot), `StatusPill`, `ChartTooltip` (the one Recharts tooltip body), `EmptyState`.
+- **Legacy adapters** (`Card.js`, `Modal.js`, `Button.js`, `Badge.js`, …) translate older prop shapes (`isOpen`, `variant="primary"`, `icon="add"`) so existing call sites keep working. Don't add features to them; prefer `ui/*` in new code.
 
-The icon shim is one of the adapters' workhorses: `<Icon name="close" />` resolves to `X` from lucide, so call sites that passed a ligature string render lucide without ever knowing.
+### Patterns
+
+- **Stat rows** — a `.tile-grid` (flat, `rounded-lg`, 1px seams, no shadow) of 4–5 `StatTile`s. Only real series get a sparkline; a constant value (like a balance) never gets a fake flat one.
+- **Card headers** — `CardHeader` with `border-b`, a `text-sm font-semibold` Inter title, and actions in `CardAction` or a right-aligned flex slot.
+- **Period controls** sit *above* the data they filter, right-aligned in the page toolbar, with the refresh button beside them.
+- **Charts** — Recharts with `CHART_GRID`/`CHART_TICK` from `src/shared/utils/chartTheme.js`, data-role colours, and `ChartTooltip`; never an inline `contentStyle` box.
 
 ## Accessibility
 
-The shadcn primitives handle focus traps, roving focus, dialog/tab/listbox/separator semantics, keyboard return-focus, scroll lock, and outside-click dismissal. The previous hand-rolled modal/drawer/tooltip/select did not:
+The Radix-driven primitives handle focus traps, roving focus, dialog/tab/listbox/separator semantics, return focus, scroll lock and outside-click dismissal. On top of that:
 
-- `Modal` and `Drawer` had Escape and scroll-lock but no focus trap, no `role="dialog"`, no return-focus — a keyboard user could tab out of an open dialog into the page behind it.
-- `Tooltip` was CSS-hover-only, so it never appeared for keyboard users, and was clipped by ancestor `overflow: hidden` because it wasn't portalled.
-- The 20+ hand-rolled `<table>` instances used `.thead-data` inconsistently (14/20), with no caption, no scope, and no semantic row headers.
-
-The new `Dialog`, `Sheet`, `Tooltip`, `Select` and `Table` are all Radix-driven. Two of the long tables have been rewritten to use `<table>` with proper `<caption>` and `scope` attributes, and the rest of the app will follow in subsequent passes.
+- Text contrast meets WCAG AA in both themes (see *Tokens*).
+- Every interactive element shows a `focus-visible` ring (`ring-[3px] ring-ring/50`).
+- Tables use `<caption>` (visually hidden where redundant) and `scope="col"` headers; sortable headers set `aria-sort`.
+- Collapsed rail rows expose their label through a tooltip and an `sr-only` span.
+- Motion respects `prefers-reduced-motion`.

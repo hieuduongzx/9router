@@ -44,6 +44,11 @@ import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
  *   `match`              the `?tab=` value this row corresponds to
  *   `requiresTranslator` hide unless the translator setting is on
  *   `children`           renders as a collapsible submenu
+ *   `badge`              live status badge the rail renders on the row
+ *                        ("providerHealth": count of connections in error)
+ *
+ * Group `label`s render as small uppercase captions in the rail and as group
+ * headings in the palette, so keep them to one short word.
  */
 
 const MEDIA_ICONS = {
@@ -130,7 +135,7 @@ export const ADMIN_NAV_GROUPS = [
     id: "management",
     label: "Management",
     items: [
-      { href: "/admin/providers", label: "Providers", icon: Server },
+      { href: "/admin/providers", label: "Providers", icon: Server, badge: "providerHealth" },
       { href: "/admin/users", label: "Accounts", icon: Users },
       { href: "/admin/router", label: "Model Routes", icon: GitFork },
       { href: "/admin/models", label: "Models", icon: Boxes },
