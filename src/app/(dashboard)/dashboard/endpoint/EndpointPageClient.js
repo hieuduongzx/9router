@@ -1,31 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import QuickStartPanel from "../components/QuickStartPanel";
 
-/**
- * The standalone endpoint route shows exactly what the dashboard home shows —
- * same panel, same copy — so there is only one description of how to point a
- * client at the gateway.
- */
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import QuickStartPanel from "../components/QuickStartPanel";
+import { fetchJson } from "../components/format";
+
+/** The connect panel on a page of its own, for links that point straight at it. */
 export default function EndpointPageClient() {
-  const [apiKey, setApiKey] = useState("");
+  const [keys, setKeys] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/keys", { cache: "no-store", signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const keys = Array.isArray(data?.keys) ? data.keys : [];
-        setApiKey(keys.find((key) => key.isActive)?.key || keys[0]?.key || "");
-      })
-      .catch(() => {});
+    fetchJson("/api/keys", { signal: controller.signal })
+      .then((data) => setKeys(Array.isArray(data.keys) ? data.keys : []))
+      .catch((error) => {
+        // Without the list the panel still shows the URL and a placeholder key.
+        if (error?.name !== "AbortError") setKeys([]);
+      });
     return () => controller.abort();
   }, []);
 
+  if (!keys) return <Skeleton role="status" aria-label="Loading keys" className="h-96 max-w-3xl rounded-xl" />;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <QuickStartPanel apiKey={apiKey} />
+    <div className="max-w-3xl rounded-xl border bg-card p-5 sm:p-6">
+      <QuickStartPanel keys={keys} />
     </div>
   );
 }

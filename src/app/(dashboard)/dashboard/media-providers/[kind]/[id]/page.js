@@ -1,225 +1,213 @@
 "use client";
 
-import { useParams, notFound, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import { Card, Badge, Button, AddCustomEmbeddingModal, NoAuthProxyCard, ProviderInfoCard } from "@/shared/components";
-import ProviderIcon from "@/shared/components/ProviderIcon";
-import { useShellPath } from "@/shared/hooks/useShellPath";
-import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS, OAUTH_PROVIDERS, isCustomEmbeddingProvider } from "@/shared/constants/providers";
+import { notFound, useParams, useRouter } from "next/navigation";
+import { ExternalLink } from "lucide-react";
+
 import ConnectionsCard from "@/app/(dashboard)/dashboard/providers/components/ConnectionsCard";
-import { WEB_LOGIN_PROVIDERS } from "@/app/(dashboard)/dashboard/providers/components/WebLoginButton";
 import ModelsCard from "@/app/(dashboard)/dashboard/providers/components/ModelsCard";
-import { KIND_EXAMPLE_CONFIG } from "./components/exampleShared";
+import { WEB_LOGIN_PROVIDERS } from "@/app/(dashboard)/dashboard/providers/components/WebLoginButton";
+import { AddCustomEmbeddingModal, Card, ConfirmModal, NoAuthProxyCard, PageActions, ProviderInfoCard } from "@/shared/components";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
+import { AI_PROVIDERS, MEDIA_PROVIDER_KINDS, OAUTH_PROVIDERS, isCustomEmbeddingProvider } from "@/shared/constants/providers";
+import { useShellPath } from "@/shared/hooks/useShellPath";
+import { notify } from "@/store/notificationStore";
+import { ListingError, ListingSkeleton } from "../../components/ListingState";
 import { EmbeddingExampleCard } from "./components/EmbeddingExampleCard";
-import { TtsExampleCard } from "./components/TtsExampleCard";
+import { KIND_EXAMPLE_CONFIG } from "./components/exampleShared";
 import { GenericExampleCard } from "./components/GenericExampleCard";
 import { SttExampleCard } from "./components/SttExampleCard";
-import { Icon } from "@/shared/components/ui/icon";
+import { TtsExampleCard } from "./components/TtsExampleCard";
 
-// MediaProviderDetailPage
-export default function MediaProviderDetailPage() {
-  const { kind, id } = useParams();
-  const router = useRouter();
-  const shellPath = useShellPath();
-  const listingHref = `${shellPath("/dashboard/media-providers")}/${kind}`;
-  const kindConfig = MEDIA_PROVIDER_KINDS.find((k) => k.id === kind);
-  const isCustom = isCustomEmbeddingProvider(id) && kind === "embedding";
+// For these the provider is the model, so there is no list to manage.
+const KINDS_WITHOUT_MODELS = new Set(["tts", "webSearch", "webFetch"]);
 
-  const handleDeleteCustom = async () => {
-    if (!confirm("Delete this Custom Embedding node?")) return;
-    try {
-      const res = await fetch(`/api/provider-nodes/${id}`, { method: "DELETE" });
-      if (res.ok) router.push(listingHref);
-    } catch (error) {
-      console.log("Error deleting custom embedding node:", error);
-    }
+/** The registry entry that describes limits and pricing for one kind. */
+function infoConfig(provider, kind) {
+  const chat = provider.searchViaChat;
+  const byKind = {
+    webSearch:
+      provider.searchConfig ||
+      (chat ? { mode: "chat-completions", defaultModel: chat.defaultModel, pricingUrl: chat.pricingUrl, freeTier: chat.freeTier } : null),
+    webFetch: provider.fetchConfig,
+    tts: provider.ttsConfig,
+    stt: provider.sttConfig,
+    embedding: provider.embeddingConfig,
+    systemone: provider.systemoneConfig,
   };
+  return byKind[kind] || null;
+}
 
-  const [customNode, setCustomNode] = useState(null);
-  const [customLoading, setCustomLoading] = useState(isCustom);
-  const [showEditModal, setShowEditModal] = useState(false);
+function OtherKinds({ kinds, id }) {
+  const basePath = useShellPath()("/dashboard/media-providers");
+  const links = MEDIA_PROVIDER_KINDS.filter((item) => kinds.includes(item.id));
+  if (links.length === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <span>Also available for</span>
+      {links.map((item) => (
+        <Link key={item.id} href={`${basePath}/${item.id}/${id}`} className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
+          {item.label}
+        </Link>
+      ))}
+    </p>
+  );
+}
 
-  // Fetch custom node info from API for custom embedding nodes
-  useEffect(() => {
-    if (!isCustom) return;
-    let cancelled = false;
-    fetch("/api/provider-nodes", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
-        setCustomNode((d.nodes || []).find((n) => n.id === id) || null);
-        setCustomLoading(false);
-      })
-      .catch(() => { if (!cancelled) setCustomLoading(false); });
-    return () => { cancelled = true; };
-  }, [id, isCustom]);
-
-  if (!kindConfig) return notFound();
-
-  const builtInProvider = AI_PROVIDERS[id];
-
-  // For custom embedding nodes, build a synthetic provider object
-  const provider = isCustom
-    ? (customNode ? { id, name: customNode.name || "Custom Embedding", color: "#6366F1", textIcon: "CE" } : null)
-    : builtInProvider;
-
-  if (!isCustom && !builtInProvider) return notFound();
-  if (isCustom && !customLoading && !customNode) return notFound();
-  if (isCustom && customLoading) {
-    return <div className="text-muted-foreground text-sm py-12 text-center">Loading...</div>;
-  }
-
-  const kinds = isCustom ? ["embedding"] : (provider.serviceKinds ?? ["llm"]);
-  if (!isCustom && !kinds.includes(kind)) return notFound();
+function ProviderDetail({ kind, id, provider, customNode }) {
+  const shellPath = useShellPath();
+  const kindConfig = MEDIA_PROVIDER_KINDS.find((item) => item.id === kind);
+  const isCustom = Boolean(customNode);
+  const usesOAuth = kind === "stt" && Boolean(OAUTH_PROVIDERS[id]);
+  const info = isCustom ? null : infoConfig(provider, kind);
+  const otherKinds = isCustom ? [] : (provider.serviceKinds ?? []).filter((item) => item !== kind && !provider.hiddenKinds?.includes(item));
+  const notice = !isCustom && !provider.deprecated ? provider.notice?.text : "";
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {/* Back */}
-      <div>
-        <Link
-          href={listingHref}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors mb-4"
-        >
-          <Icon name="arrow_back" className="size-[18px]" />
-          {kindConfig.label}
-        </Link>
+      {/* The details card has this link too. */}
+      {!isCustom && !info && provider.notice?.apiKeyUrl ? (
+        <PageActions>
+          <Button asChild variant="outline">
+            <a href={provider.notice.apiKeyUrl} target="_blank" rel="noopener noreferrer"><ExternalLink /> Get an API key</a>
+          </Button>
+        </PageActions>
+      ) : null}
 
-        {/* Header */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="size-12 flex items-center justify-center shrink-0 border border-border bg-surface-2 text-foreground">
-            <ProviderIcon
-              src={`/providers/${provider.id}.png`}
-              alt={provider.name}
-              size={48}
-              className="object-contain rounded-sm max-w-[48px] max-h-[48px]"
-              fallbackText={provider.textIcon || provider.id.slice(0, 2).toUpperCase()}
-              fallbackColor={provider.color}
-            />
-          </div>
-          <div className="flex-1">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <h1 className="font-mono text-xl font-semibold tracking-tight">{provider.name}</h1>
-              {!isCustom && provider.notice?.apiKeyUrl && (
-                <a
-                  href={provider.notice.apiKeyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-                >
-                  <Icon name="open_in_new" className="size-3.5" />
-                  Get API Key
-                </a>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-              {isCustom && <Badge variant="default" size="sm">Custom · {customNode?.prefix}</Badge>}
-              {kinds.map((k) => (
-                <Badge key={k} variant={k === kind ? "primary" : "default"} size="sm">
-                  {k.toUpperCase()}
-                </Badge>
-              ))}
-            </div>
-          </div>
-          {isCustom && (
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => setShowEditModal(true)}>
-                Edit
+      {!isCustom && provider.kindNotice?.[kind] ? (
+        <Alert variant="warning"><AlertDescription>{provider.kindNotice[kind]}</AlertDescription></Alert>
+      ) : null}
+      {notice && !info ? <Alert><AlertDescription>{notice}</AlertDescription></Alert> : null}
+      <OtherKinds kinds={otherKinds} id={id} />
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {!isCustom && provider.noAuth ? (
+            <NoAuthProxyCard providerId={id} />
+          ) : usesOAuth ? (
+            <Card>
+              <h2 className="text-base font-semibold">Accounts</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Transcription uses the accounts you signed in with on the provider page.</p>
+              <Button asChild variant="outline" className="mt-4">
+                <Link href={shellPath(`/dashboard/providers/${id}`)}>Manage accounts</Link>
               </Button>
-              <Button size="sm" variant="secondary" icon="delete" onClick={handleDeleteCustom}>
-                Delete
-              </Button>
-            </div>
+            </Card>
+          ) : (
+            <ConnectionsCard providerId={id} isOAuth={false} loginProviderId={!isCustom && WEB_LOGIN_PROVIDERS.has(id) ? id : null} />
           )}
+
+          {KINDS_WITHOUT_MODELS.has(kind) ? null : (
+            <ModelsCard providerId={id} kindFilter={kind} providerAliasOverride={isCustom ? customNode.prefix : undefined} />
+          )}
+          {info ? <ProviderInfoCard config={info} provider={provider} title="Details" /> : null}
+        </div>
+
+        <div className="min-w-0">
+          {kind === "embedding" ? <EmbeddingExampleCard key={id} providerId={id} customAlias={customNode?.prefix} /> : null}
+          {kind === "tts" ? <TtsExampleCard key={id} providerId={id} /> : null}
+          {kind === "stt" ? <SttExampleCard key={id} providerId={id} /> : null}
+          {kindConfig && KIND_EXAMPLE_CONFIG[kind] ? <GenericExampleCard key={`${kind}-${id}`} providerId={id} kind={kind} /> : null}
         </div>
       </div>
-
-      {/* Kind-specific notice (e.g. codex/image requires Plus) */}
-      {!isCustom && provider.kindNotice?.[kind] && (
-        <div className="flex items-start gap-3 px-4 py-3 bg-warning/10 border border-warning/30 text-warning dark:text-warning">
-          <Icon name="warning" className="size-[20px] mt-0.5" />
-          <p className="text-sm">{provider.kindNotice[kind]}</p>
-        </div>
-      )}
-
-      {/* Provider notice text (only when there's actual text content) */}
-      {!isCustom && provider.notice?.text && !provider.deprecated && (
-        <div className="flex flex-col gap-2 border border-info/30 bg-info/10 px-3 py-2 sm:flex-row sm:items-center">
-          <Icon name="info" className="size-[16px] text-info shrink-0" />
-          <p className="min-w-0 flex-1 text-xs leading-relaxed text-info dark:text-info">{provider.notice.text}</p>
-          {provider.notice.apiKeyUrl && (
-            <a
-              href={provider.notice.apiKeyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex justify-center rounded-sm bg-info px-2 py-1 text-xs font-medium text-info-foreground transition-colors hover:bg-info sm:py-0.5"
-            >
-              Get API Key →
-            </a>
-          )}
-        </div>
-      )}
-
-      {/* Connections */}
-      {!isCustom && provider.noAuth ? (
-        <NoAuthProxyCard providerId={id} />
-      ) : kind === "stt" && OAUTH_PROVIDERS[id] ? (
-        <Card>
-          <p className="text-sm text-text-muted mb-3">This service shares your existing OAuth connections.</p>
-          <Link href={`/dashboard/providers/${id}`} className="text-primary hover:underline">Manage OAuth connections →</Link>
-        </Card>
-      ) : (
-        <ConnectionsCard
-          providerId={id}
-          isOAuth={false}
-          loginProviderId={!isCustom && WEB_LOGIN_PROVIDERS.has(id) ? id : null}
-        />
-      )}
-
-      {/* Models - hidden for tts/webSearch/webFetch (provider IS the model); custom uses prefix as alias */}
-      {kind !== "tts" && kind !== "webSearch" && kind !== "webFetch" && (
-        <ModelsCard
-          providerId={id}
-          kindFilter={kind}
-          providerAliasOverride={isCustom ? customNode?.prefix : undefined}
-        />
-      )}
-
-      {/* Provider Info — config-driven, supports searchConfig, fetchConfig, ttsConfig, embeddingConfig, systemoneConfig, searchViaChat */}
-      {!isCustom && (provider.searchConfig || provider.fetchConfig || provider.ttsConfig || provider.sttConfig || provider.embeddingConfig || provider.systemoneConfig || provider.searchViaChat) && (
-        <ProviderInfoCard
-          config={
-            kind === "webFetch" ? provider.fetchConfig
-              : kind === "tts" ? provider.ttsConfig
-              : kind === "stt" ? provider.sttConfig
-              : kind === "embedding" ? provider.embeddingConfig
-              : kind === "systemone" ? provider.systemoneConfig
-              : provider.searchConfig || { mode: "chat-completions", defaultModel: provider.searchViaChat?.defaultModel, pricingUrl: provider.searchViaChat?.pricingUrl, freeTier: provider.searchViaChat?.freeTier }
-          }
-          provider={provider}
-          title={`${kindConfig.label} Config`}
-        />
-      )}
-
-      {/* Example — per kind */}
-      {kind === "embedding" && (
-        <EmbeddingExampleCard providerId={id} customAlias={customNode?.prefix} />
-      )}
-      {kind === "tts" && <TtsExampleCard providerId={id} />}
-      {kind === "stt" && !isCustom && <SttExampleCard providerId={id} />}
-      {!isCustom && KIND_EXAMPLE_CONFIG[kind] && <GenericExampleCard providerId={id} kind={kind} />}
-
-      {isCustom && (
-        <AddCustomEmbeddingModal
-          isOpen={showEditModal}
-          node={customNode}
-          onClose={() => setShowEditModal(false)}
-          onSaved={(updated) => {
-            setCustomNode(updated);
-            setShowEditModal(false);
-          }}
-        />
-      )}
     </div>
   );
+}
+
+/** A custom embedding endpoint: its name and address live in a provider node, not the registry. */
+function CustomEmbeddingDetail({ id }) {
+  const router = useRouter();
+  const listing = `${useShellPath()("/dashboard/media-providers")}/embedding`;
+  const [node, setNode] = useState(undefined);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [dialog, setDialog] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/provider-nodes", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || "The provider could not be loaded");
+        if (alive) setNode((body.nodes || []).find((item) => item.id === id) || null);
+      })
+      .catch((reason) => alive && setError(reason.message));
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/provider-nodes/${id}`, { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "The provider could not be deleted");
+      notify.success(`Deleted ${node.name}`);
+      router.push(listing);
+    } catch (reason) {
+      notify.error(reason.message);
+      setDeleting(false);
+      setDialog("");
+    }
+  };
+
+  if (error) {
+    return (
+      <ListingError
+        message={error}
+        onRetry={() => {
+          setError("");
+          setAttempt((current) => current + 1);
+        }}
+      />
+    );
+  }
+  if (node === undefined) return <ListingSkeleton />;
+  if (node === null) return notFound();
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageActions>
+        <Button variant="outline" onClick={() => setDialog("delete")}>Delete</Button>
+        <Button variant="outline" onClick={() => setDialog("edit")}>Edit</Button>
+      </PageActions>
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+        <div><dt className="text-muted-foreground">Name</dt><dd className="font-semibold">{node.name || "Custom embedding"}</dd></div>
+        <div><dt className="text-muted-foreground">Prefix</dt><dd className="break-all font-mono">{node.prefix}</dd></div>
+        <div><dt className="text-muted-foreground">Address</dt><dd className="break-all font-mono">{node.baseUrl}</dd></div>
+      </dl>
+      <ProviderDetail kind="embedding" id={id} provider={{ id, name: node.name }} customNode={node} />
+      <AddCustomEmbeddingModal
+        isOpen={dialog === "edit"}
+        node={node}
+        onClose={() => setDialog("")}
+        onSaved={(updated) => {
+          setNode(updated);
+          setDialog("");
+        }}
+      />
+      <ConfirmModal
+        isOpen={dialog === "delete"}
+        onClose={() => setDialog("")}
+        onConfirm={remove}
+        loading={deleting}
+        title="Delete provider"
+        message={`Requests that use ${node.name} will fail once it is deleted. This can't be undone.`}
+        confirmText="Delete provider"
+      />
+    </div>
+  );
+}
+
+export default function MediaProviderDetailPage() {
+  const { kind, id } = useParams();
+  if (!MEDIA_PROVIDER_KINDS.some((item) => item.id === kind)) return notFound();
+  if (kind === "embedding" && isCustomEmbeddingProvider(id)) return <CustomEmbeddingDetail key={id} id={id} />;
+
+  const provider = AI_PROVIDERS[id];
+  if (!provider || !(provider.serviceKinds ?? ["llm"]).includes(kind)) return notFound();
+  return <ProviderDetail key={`${kind}-${id}`} kind={kind} id={id} provider={provider} />;
 }

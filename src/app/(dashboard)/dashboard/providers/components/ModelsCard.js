@@ -1,284 +1,139 @@
 "use client";
 
-import { applyQoderModelNames } from "@/shared/utils/providerCustomModels";
-
-import { useState, useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Card, Button, Modal } from "@/shared/components";
-import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
+import { Plus } from "lucide-react";
+import { EmptyState } from "@/shared/components";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
+import { getModelKind, getModelsByProviderId } from "@/shared/constants/models";
 import { getProviderAlias } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { Icon } from "@/shared/components/ui/icon";
+import { applyQoderModelNames } from "@/shared/utils/providerCustomModels";
+import { useNotificationStore } from "@/store/notificationStore";
+import AddCustomModelModal from "../[id]/AddCustomModelModal";
+import ModelRow from "../[id]/ModelRow";
+import { requestJson } from "../request";
 
-// ── ModelRow ───────────────────────────────────────────────────
-export function ModelRow({ model, fullModel, copied, onCopy, testStatus, isCustom, isFree, onDeleteAlias, onTest, isTesting }) {
-  const borderColor = testStatus === "ok" ? "border-success/40" : testStatus === "error" ? "border-destructive/40" : "border-border";
-  const iconColor = testStatus === "ok" ? "#22c55e" : testStatus === "error" ? "#ef4444" : undefined;
-
-  return (
-    <div className={`group px-3 py-2 rounded-sm border ${borderColor} hover:bg-sidebar/50`}>
-      <div className="flex items-center gap-2">
-        <Icon name={testStatus === "ok" ? "check_circle" : testStatus === "error" ? "cancel" : "smart_toy"} className="size-4" style={iconColor ? { color: iconColor } : undefined} />
-        <div className="flex flex-col gap-1">
-          <code className="text-xs text-muted-foreground font-mono bg-sidebar px-1.5 py-0.5 rounded-sm">{fullModel}</code>
-          {model.name && <span className="text-[9px] text-muted-foreground/70 italic pl-1">{model.name}</span>}
-        </div>
-        {onTest && (
-          <div className="relative group/btn">
-            <button onClick={onTest} disabled={isTesting} className={`p-0.5 hover:bg-sidebar rounded-sm text-muted-foreground hover:text-primary transition-opacity ${isTesting ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
-              <Icon name={isTesting ? "progress_activity" : "science"} className="size-3.5" style={isTesting ? { animation: "spin 1s linear infinite" } : undefined} />
-            </button>
-            <span className="pointer-events-none absolute mt-1 top-5 left-1/2 -translate-x-1/2 text-[10px] text-muted-foreground whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-              {isTesting ? "Testing..." : "Test"}
-            </span>
-          </div>
-        )}
-        <div className="relative group/btn">
-          <button onClick={() => onCopy(fullModel, `model-${model.id}`)} className="p-0.5 hover:bg-sidebar rounded-sm text-muted-foreground hover:text-primary">
-            <Icon name={copied === `model-${model.id}` ? "check" : "content_copy"} className="size-3.5" />
-          </button>
-          <span className="pointer-events-none absolute mt-1 top-5 left-1/2 -translate-x-1/2 text-[10px] text-muted-foreground whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-            {copied === `model-${model.id}` ? "Copied!" : "Copy"}
-          </span>
-        </div>
-        {isFree && <span className="text-[10px] font-mono font-bold text-success bg-success/10 px-1.5 py-0.5 rounded-sm">FREE</span>}
-        {isCustom && (
-          <button onClick={onDeleteAlias} className="p-0.5 hover:bg-destructive/10 rounded-sm text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity ml-auto" title="Remove custom model">
-            <Icon name="close" className="size-3.5" />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-ModelRow.propTypes = {
-  model: PropTypes.shape({ id: PropTypes.string.isRequired }).isRequired,
-  fullModel: PropTypes.string.isRequired,
-  copied: PropTypes.string,
-  onCopy: PropTypes.func.isRequired,
-  testStatus: PropTypes.oneOf(["ok", "error"]),
-  isCustom: PropTypes.bool,
-  isFree: PropTypes.bool,
-  onDeleteAlias: PropTypes.func,
-  onTest: PropTypes.func,
-  isTesting: PropTypes.bool,
-};
-
-// ── AddCustomModelModal ────────────────────────────────────────
-function AddCustomModelModal({ isOpen, onSave, onClose }) {
-  const [modelId, setModelId] = useState("");
-
-  const handleSave = () => {
-    if (!modelId.trim()) return;
-    onSave(modelId.trim());
-    setModelId("");
-  };
-
-  return (
-    <Modal isOpen={isOpen} title="Add Custom Model" onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Model ID</label>
-          <input
-            className="w-full px-3 py-2 text-sm border border-border rounded-sm bg-background font-mono focus:outline-none focus:border-primary"
-            value={modelId}
-            onChange={(e) => setModelId(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSave()}
-            placeholder="e.g. tts-1-hd"
-            autoFocus
-          />
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={handleSave} fullWidth disabled={!modelId.trim()}>Add</Button>
-          <Button onClick={onClose} variant="ghost" fullWidth>Cancel</Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-AddCustomModelModal.propTypes = {
-  isOpen: PropTypes.bool.isRequired,
-  onSave: PropTypes.func.isRequired,
-  onClose: PropTypes.func.isRequired,
-};
-
-// ── ModelsCard ─────────────────────────────────────────────────
-// Self-contained card: shows models for a provider, filtered by optional `kindFilter`.
-// kindFilter: if provided, only shows models with matching type/kinds field.
+/** The models of a media provider, limited to one kind when `kindFilter` is set. */
 export default function ModelsCard({ providerId, kindFilter, providerAliasOverride }) {
+  const notify = useNotificationStore();
   const { copied, copy } = useCopyToClipboard();
-  const [modelAliases, setModelAliases] = useState({});
   const [customModels, setCustomModels] = useState([]);
-  const [modelTestResults, setModelTestResults] = useState({});
-  const [testingModelId, setTestingModelId] = useState(null);
+  const [results, setResults] = useState({});
+  const [testingId, setTestingId] = useState(null);
   const [testError, setTestError] = useState("");
-  const [showAddCustomModel, setShowAddCustomModel] = useState(false);
+  const [adding, setAdding] = useState(false);
 
-  const providerAlias = providerAliasOverride || getProviderAlias(providerId);
-  const effectiveType = kindFilter || "llm";
+  const alias = providerAliasOverride || getProviderAlias(providerId);
+  const kind = kindFilter || "llm";
 
-  const fetchData = useCallback(async () => {
+  const reload = useCallback(async () => {
     try {
-      const [aliasRes, customRes] = await Promise.all([
-        fetch("/api/models/alias"),
-        fetch("/api/models/custom", { cache: "no-store" }),
-      ]);
-      const aliasData = await aliasRes.json();
-      const customData = await customRes.json();
-      if (aliasRes.ok) setModelAliases(aliasData.aliases || {});
-      if (customRes.ok) setCustomModels(customData.models || []);
-    } catch (e) { console.log("ModelsCard fetch error:", e); }
-  }, []);
+      setCustomModels((await requestJson("/api/models/custom", {}, "Could not load custom models")).models || []);
+    } catch (error) {
+      notify.error(error.message);
+    }
+  }, [notify]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reload();
+  }, [reload]);
 
-  const handleSetAlias = async (modelId, alias) => {
-    const fullModel = `${providerAlias}/${modelId}`;
-    try {
-      const res = await fetch("/api/models/alias", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: fullModel, alias }),
-      });
-      if (res.ok) await fetchData();
-    } catch (e) { console.log("set alias error:", e); }
+  const builtIn = getModelsByProviderId(providerId).filter((model) =>
+    !kindFilter || (model.kinds ? model.kinds.includes(kindFilter) : getModelKind(model, "llm") === kindFilter));
+  const custom = customModels.filter((model) =>
+    model.providerAlias === alias && getModelKind(model, "llm") === kind && !builtIn.some((entry) => entry.id === model.id));
+  const rows = [
+    ...applyQoderModelNames(builtIn, customModels, alias),
+    ...custom.map((model) => ({ ...model, isCustom: true })),
+  ];
+
+  const announceChange = async () => {
+    await reload();
+    window.dispatchEvent(new CustomEvent("customModelChanged"));
   };
 
-  const handleDeleteAlias = async (alias) => {
+  const add = async (id) => {
+    if (rows.some((row) => row.id === id)) {
+      notify.warning(`${id} is already in the list`);
+      return false;
+    }
     try {
-      const res = await fetch(`/api/models/alias?alias=${encodeURIComponent(alias)}`, { method: "DELETE" });
-      if (res.ok) await fetchData();
-    } catch (e) { console.log("delete alias error:", e); }
+      await requestJson("/api/models/custom", { method: "POST", body: { providerAlias: alias, id, type: kind } }, "Could not add the model");
+      await announceChange();
+      setAdding(false);
+      return true;
+    } catch (error) {
+      notify.error(error.message);
+      return false;
+    }
   };
 
-  const handleAddCustomModel = async (modelId) => {
+  const remove = async (id) => {
     try {
-      const res = await fetch("/api/models/custom", {
+      const query = new URLSearchParams({ providerAlias: alias, id, type: kind });
+      await requestJson(`/api/models/custom?${query}`, { method: "DELETE" }, "Could not remove the model");
+      await announceChange();
+    } catch (error) {
+      notify.error(error.message);
+    }
+  };
+
+  const test = async (id) => {
+    if (testingId) return;
+    setTestingId(id);
+    let error = "";
+    try {
+      const response = await fetch("/api/models/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerAlias, id: modelId, type: effectiveType }),
+        body: JSON.stringify({ model: `${alias}/${id}`, kind: kindFilter }),
       });
-      if (res.ok) {
-        await fetchData();
-        window.dispatchEvent(new CustomEvent("customModelChanged"));
-      }
-    } catch (e) { console.log("add custom model error:", e); }
-  };
-
-  const handleDeleteCustomModel = async (modelId) => {
-    try {
-      const params = new URLSearchParams({ providerAlias, id: modelId, type: effectiveType });
-      const res = await fetch(`/api/models/custom?${params}`, { method: "DELETE" });
-      if (res.ok) {
-        await fetchData();
-        window.dispatchEvent(new CustomEvent("customModelChanged"));
-      }
-    } catch (e) { console.log("delete custom model error:", e); }
-  };
-
-  const handleTestModel = async (modelId) => {
-    if (testingModelId) return;
-    setTestingModelId(modelId);
-    try {
-      const res = await fetch("/api/models/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: `${providerAlias}/${modelId}`, kind: kindFilter }),
-      });
-      const data = await res.json();
-      setModelTestResults((prev) => ({ ...prev, [modelId]: data.ok ? "ok" : "error" }));
-      setTestError(data.ok ? "" : (data.error || "Model not reachable"));
+      const data = await response.json();
+      if (!data.ok) error = data.error || "The model didn't answer";
     } catch {
-      setModelTestResults((prev) => ({ ...prev, [modelId]: "error" }));
-      setTestError("Network error");
-    } finally { setTestingModelId(null); }
+      error = "Network error";
+    }
+    setResults((previous) => ({ ...previous, [id]: error ? "error" : "ok" }));
+    setTestError(error ? `${id}: ${error}` : "");
+    setTestingId(null);
   };
-
-  // Built-in models — filter by kindFilter if provided
-  const allBuiltIn = getModelsByProviderId(providerId);
-  const builtInModels = kindFilter
-    ? allBuiltIn.filter((m) => {
-        if (m.kinds) return m.kinds.includes(kindFilter);
-        return getModelKind(m, "llm") === kindFilter;
-      })
-    : allBuiltIn;
-
-  // Custom models for this provider + kind, dedupe vs built-in
-  const myCustomModels = customModels.filter(
-    (m) => m.providerAlias === providerAlias
-      && getModelKind(m, "llm") === effectiveType
-      && !builtInModels.some((b) => b.id === m.id)
-  );
-
-  const displayModels = applyQoderModelNames(builtInModels, customModels, providerAlias);
 
   return (
-    <>
-      <Card>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-mono text-sm font-semibold">Models{kindFilter ? ` — ${kindFilter.toUpperCase()}` : ""}</h2>
-        </div>
-        {testError && <p className="text-xs text-destructive mb-3 break-words">{testError}</p>}
-
-        <div className="flex flex-wrap gap-3">
-          {displayModels.map((model) => {
-            const fullModel = `${providerAlias}/${model.id}`;
-            const existingAlias = Object.entries(modelAliases).find(([, m]) => m === fullModel)?.[0];
-            return (
-              <ModelRow
-                key={model.id}
-                model={model}
-                fullModel={`${providerAlias}/${model.id}`}
-                alias={existingAlias}
-                copied={copied}
-                onCopy={copy}
-                onSetAlias={(alias) => handleSetAlias(model.id, alias)}
-                onDeleteAlias={() => handleDeleteAlias(existingAlias)}
-                testStatus={modelTestResults[model.id]}
-                onTest={() => handleTestModel(model.id)}
-                isTesting={testingModelId === model.id}
-                isFree={model.isFree}
-              />
-            );
-          })}
-
-          {myCustomModels.map((model) => (
+    <section aria-labelledby={`media-models-${providerId}`} className="rounded-xl border bg-card">
+      <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-5">
+        <h2 id={`media-models-${providerId}`} className="text-base font-semibold">Models</h2>
+        <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)}><Plus />Add model</Button>
+      </div>
+      {testError ? (
+        <Alert variant="destructive" className="mx-4 mb-4 w-auto sm:mx-5">
+          <AlertDescription><p className="max-w-full break-words">{testError}</p></AlertDescription>
+        </Alert>
+      ) : null}
+      {rows.length === 0 ? (
+        <EmptyState compact className="border-t" title="No models yet" description="Add one by the name the provider uses." />
+      ) : (
+        <ul className="divide-y border-t">
+          {rows.map((row) => (
             <ModelRow
-              key={`${model.id}-${model.type}`}
-              model={{ id: model.id, name: model.name }}
-              fullModel={`${providerAlias}/${model.id}`}
-              copied={copied}
-              onCopy={copy}
-              onSetAlias={() => {}}
-              onDeleteAlias={() => handleDeleteCustomModel(model.id)}
-              testStatus={modelTestResults[model.id]}
-              onTest={() => handleTestModel(model.id)}
-              isTesting={testingModelId === model.id}
-              isCustom
+              key={`${row.isCustom ? "custom" : "builtIn"}-${row.id}`}
+              callName={`${alias}/${row.id}`}
+              name={row.name && row.name !== row.id ? row.name : ""}
+              isFree={Boolean(row.isFree)}
+              testStatus={results[row.id]}
+              testing={testingId === row.id}
+              copied={copied === `media-${row.id}`}
+              onCopy={() => copy(`${alias}/${row.id}`, `media-${row.id}`)}
+              onTest={() => test(row.id)}
+              onRemove={row.isCustom ? () => remove(row.id) : undefined}
             />
           ))}
-
-          <button
-            onClick={() => setShowAddCustomModel(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-dashed border-black/15 dark:border-white/15 text-xs text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
-          >
-            <Icon name="add" className="size-3.5" />
-            Add Model
-          </button>
-        </div>
-      </Card>
-
-      <AddCustomModelModal
-        isOpen={showAddCustomModel}
-        onSave={async (modelId) => {
-          await handleAddCustomModel(modelId);
-          setShowAddCustomModel(false);
-        }}
-        onClose={() => setShowAddCustomModel(false)}
-      />
-    </>
+        </ul>
+      )}
+      {adding ? <AddCustomModelModal storageAlias={alias} displayAlias={alias} kind={kind} example="model-name" onSave={add} onClose={() => setAdding(false)} /> : null}
+    </section>
   );
 }
 

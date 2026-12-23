@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
-import { CardSkeleton } from "@/shared/components";
-import { useShellPath } from "@/shared/hooks/useShellPath";
+import { TriangleAlert } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
 import { CLI_TOOLS } from "@/shared/constants/cliTools";
 import { getModelsByProviderId, PROVIDER_ID_TO_ALIAS } from "@/shared/constants/models";
 import {
@@ -12,16 +12,16 @@ import {
   ClineToolCard, KiloToolCard, DeepSeekTuiToolCard,
   JcodeToolCard, GrokBuildToolCard, GenericCliToolCard,
 } from "../components";
-import { Icon } from "@/shared/components/ui/icon";
+import { ToolSkeleton } from "../components/ToolLayout";
 
 const CLOUD_URL = process.env.NEXT_PUBLIC_CLOUD_URL;
 
 export default function ToolDetailClient({ toolId }) {
   const tool = CLI_TOOLS[toolId];
-  const shellPath = useShellPath();
-  const backHref = shellPath("/dashboard/cli-tools");
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [modelMappings, setModelMappings] = useState({});
   const [cloudEnabled, setCloudEnabled] = useState(false);
   const [apiKeys, setApiKeys] = useState([]);
@@ -36,6 +36,7 @@ export default function ToolDetailClient({ toolId }) {
           fetch("/api/keys"),
         ]);
         if (!mounted) return;
+        if (!provRes.ok || !keysRes.ok) setLoadError("Providers or keys could not be loaded, so some choices are missing.");
         if (provRes.ok) {
           const data = await provRes.json();
           setConnections(data.connections || []);
@@ -46,16 +47,16 @@ export default function ToolDetailClient({ toolId }) {
         }
         if (keysRes.ok) {
           const data = await keysRes.json();
-          setApiKeys(data.keys || []);
+          setApiKeys((data.keys || []).filter((key) => key.isActive !== false));
         }
       } catch (error) {
-        console.log("Error loading tool data:", error);
+        if (mounted) setLoadError(error.message);
       } finally {
         if (mounted) setLoading(false);
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [attempt]);
 
   const getActiveProviders = () => connections.filter(c => c.isActive !== false);
 
@@ -122,8 +123,6 @@ export default function ToolDetailClient({ toolId }) {
     const hasActiveProviders = availableModels.length > 0;
     const commonProps = {
       tool,
-      isExpanded: true,
-      onToggle: () => {},
       baseUrl: getBaseUrl(),
       apiKeys,
     };
@@ -161,34 +160,33 @@ export default function ToolDetailClient({ toolId }) {
       case "codewhale":
         return <GenericCliToolCard {...commonProps} activeProviders={getActiveProviders()} cloudEnabled={cloudEnabled} />;
       default:
-        return <DefaultToolCard toolId={toolId} {...commonProps} activeProviders={getActiveProviders()} cloudEnabled={cloudEnabled} />;
+        return <DefaultToolCard {...commonProps} activeProviders={getActiveProviders()} cloudEnabled={cloudEnabled} />;
     }
   };
 
-  // Guard removed/unknown tools (e.g. disabled Cowork) to avoid crash on direct URL.
-  if (!tool) {
-    return (
-      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
-        <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary w-fit">
-          <Icon name="arrow_back" className="size-[18px]" />
-          Back to CLI Tools
-        </Link>
-        <p className="text-sm text-muted-foreground">Tool not found or disabled.</p>
-      </div>
-    );
-  }
+  if (loading) return <ToolSkeleton />;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
-      <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary w-fit">
-        <Icon name="arrow_back" className="size-[18px]" />
-        Back to CLI Tools
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-mono text-xl font-semibold text-foreground">{tool.name}</h1>
-        <p className="text-sm text-muted-foreground">{tool.description}</p>
-      </div>
-      {loading ? <CardSkeleton /> : renderToolCard()}
+    <div className="grid min-w-0 gap-6">
+      {loadError ? (
+        <Alert variant="destructive">
+          <TriangleAlert aria-hidden />
+          <AlertTitle>Some data did not load</AlertTitle>
+          <AlertDescription>
+            <p>{loadError}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={() => { setLoadError(""); setLoading(true); setAttempt((value) => value + 1); }}
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {renderToolCard()}
     </div>
   );
 }

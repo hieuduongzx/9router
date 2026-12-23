@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { Button, Input, Modal } from "@/shared/components";
+import { ExternalLink } from "lucide-react";
+import Button from "@/shared/components/Button";
+import Input from "@/shared/components/Input";
+import Modal from "@/shared/components/Modal";
+import { ConnectError } from "@/shared/components/ConnectDialog";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 
 // Provider-declared extra credential for quota reads (registry `usageCredential`).
 // Write-only by design: stored values never come back from the server, so leaving
@@ -15,6 +20,7 @@ export default function UsageCredentialModal({
   onClose,
   onSaved,
 }) {
+  const shellPath = useShellPath();
   const [values, setValues] = useState(() => {
     const initial = {};
     for (const field of credential?.fields || []) initial[field.key] = "";
@@ -70,22 +76,23 @@ export default function UsageCredentialModal({
       isOpen={isOpen}
       onClose={onClose}
       title={credential?.title || "Credential"}
-      size="sm"
+      description={credential?.prompt}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} loading={saving}>
-            Save
-          </Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button type="submit" form="usage-credential" loading={saving}>Save</Button>
         </>
       }
     >
-      <div className="space-y-3">
-        {credential?.prompt && (
-          <p className="text-xs leading-relaxed text-text-muted">{credential.prompt}</p>
-        )}
+      <form
+        id="usage-credential"
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSave();
+        }}
+      >
         {fields.map((field) => (
           <Input
             key={field.key}
@@ -103,19 +110,20 @@ export default function UsageCredentialModal({
             required={field.required}
           />
         ))}
-        {error && <p className="text-xs text-red-500">{error}</p>}
-        {credential?.helpUrl && (
+        <p className="text-[13px] text-muted-foreground">Saved values are never shown again. Leave a field empty to keep what is saved.</p>
+        <ConnectError>{error}</ConnectError>
+        {credential?.helpUrl ? (
           <a
-            href={credential.helpUrl}
+            href={shellPath(credential.helpUrl)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className="inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
           >
-            {credential.helpLabel || "Where to get this key"}
-            <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+            <span>{credential.helpLabel || "Where to get this key"}</span>
+            <ExternalLink aria-hidden className="size-3.5" />
           </a>
-        )}
-      </div>
+        ) : null}
+      </form>
     </Modal>
   );
 }

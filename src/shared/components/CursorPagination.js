@@ -1,15 +1,13 @@
 "use client";
 
 import PropTypes from "prop-types";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
-import { Icon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
 
-const PAGE_WINDOW = 2;
+const PAGE_WINDOW = 1;
 
-/**
- * Compact page list: `1 … p-2 p-1 [p] p+1 p+2 … last`, collapsing to a plain
- * range when few pages exist.
- */
+/** Compact page list: `1 … 4 [5] 6 … 12`. */
 function pageItems(page, totalPages) {
   if (totalPages <= 0) return [];
   const items = new Set([1, totalPages]);
@@ -27,7 +25,7 @@ function pageItems(page, totalPages) {
   return out;
 }
 
-/** "Showing N items" + per-page dropdown + Newer/Older + numbered pages. */
+/** Row count, rows-per-page select, and Newer / page numbers / Older. */
 export default function CursorPagination({
   count,
   page,
@@ -38,84 +36,64 @@ export default function CursorPagination({
   pageSizeOptions = [10, 20, 50, 100],
   className,
 }) {
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
   const pages = pageItems(page, totalPages);
 
   return (
-    <div className={cn("flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between", className)}>
-      <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
-        <span className="section-label !text-muted-foreground">Showing {count} items</span>
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6", className)}>
+      <div className="flex items-center gap-4 text-[13px] text-muted-foreground">
+        <span>
+          {count} {count === 1 ? "row" : "rows"}
+        </span>
         {onPageSizeChange && (
-          <label className="flex items-center gap-1.5">
-            per page:
-            <div className="relative inline-flex">
+          <label className="flex items-center gap-2">
+            <span>Per page</span>
+            <span className="relative inline-flex">
               <select
                 value={pageSize}
-                onChange={(e) => onPageSizeChange(Number(e.target.value))}
-                className="h-7 appearance-none rounded-sm border border-border bg-surface py-0.5 pl-2 pr-6 font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+                onChange={(event) => onPageSizeChange(Number(event.target.value))}
+                className="h-8 appearance-none rounded-md border border-input bg-card pl-2.5 pr-7 text-[13px] text-foreground outline-none hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35"
               >
                 {pageSizeOptions.map((size) => (
                   <option key={size} value={size}>{size}</option>
                 ))}
               </select>
-              <Icon name="expand_more" className="pointer-events-none absolute right-0.5 top-1/2 -translate-y-1/2 size-[14px] text-muted-foreground" />
-            </div>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2" />
+            </span>
           </label>
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => onPageChange(page - 1)}
-          disabled={!hasPrev}
-          aria-label="Previous page"
-          className="inline-flex h-8 items-center gap-1 rounded-sm border border-border px-3 font-mono text-xs font-medium text-foreground transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Icon name="chevron_left" className="size-[15px]" />
-          Newer
-        </button>
-
-        {pages.length > 1 && (
-          <nav aria-label="Pages" className="flex items-center gap-1">
+      {totalPages > 1 ? (
+        <nav aria-label="Pages" className="flex items-center gap-1">
+          <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1} aria-label="Newer requests">
+            <ChevronLeft aria-hidden />
+            Newer
+          </Button>
+          <span className="flex items-center gap-1 max-sm:hidden">
             {pages.map((item, index) =>
               item === "…" ? (
-                <span key={`gap-${index}`} aria-hidden className="px-1 font-mono text-xs text-muted-foreground">
-                  …
-                </span>
+                <span key={`gap-${index}`} aria-hidden className="px-1 text-[13px] text-muted-foreground">…</span>
               ) : (
-                <button
+                <Button
                   key={item}
-                  type="button"
+                  variant={item === page ? "secondary" : "ghost"}
+                  size="sm"
+                  className="min-w-8 px-2"
                   onClick={() => onPageChange(item)}
                   aria-label={`Page ${item}`}
                   aria-current={item === page ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-8 min-w-8 items-center justify-center rounded-sm border px-2 font-mono text-xs font-medium transition-colors",
-                    item === page
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border text-foreground hover:bg-surface-2",
-                  )}
                 >
                   {item}
-                </button>
+                </Button>
               ),
             )}
-          </nav>
-        )}
-
-        <button
-          type="button"
-          onClick={() => onPageChange(page + 1)}
-          disabled={!hasNext}
-          aria-label="Next page"
-          className="inline-flex h-8 items-center gap-1 rounded-sm border border-border px-3 font-mono text-xs font-medium text-foreground transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Older
-          <Icon name="chevron_right" className="size-[15px]" />
-        </button>
-      </div>
+          </span>
+          <Button variant="outline" size="sm" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages} aria-label="Older requests">
+            Older
+            <ChevronRight aria-hidden />
+          </Button>
+        </nav>
+      ) : null}
     </div>
   );
 }

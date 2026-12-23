@@ -1,344 +1,124 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card } from "@/shared/components";
+import { useEffect, useState } from "react";
+import PropTypes from "prop-types";
+
+import { getModelKind, getModelsByProviderId } from "@/shared/constants/models";
 import { getProviderAlias } from "@/shared/constants/providers";
-import { getModelKind } from "@/shared/constants/models";
-import { getModelsByProviderId } from "@/shared/constants/models";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { Row } from "./exampleShared";
-import { Icon } from "@/shared/components/ui/icon";
+import { CheckField, Field, ModelField, RequestSection, ResponseSection, SelectField, TextField, TryItCard, assertOk, useTryIt } from "./exampleShared";
+
+const SAMPLE = `{\n  "text": "Hello world..."\n}`;
+const GRANULARITIES = [
+  { value: "", label: "Provider default" },
+  { value: "word", label: "Word" },
+  { value: "character", label: "Character" },
+  { value: "none", label: "None" },
+];
 
 export function SttExampleCard({ providerId }) {
-  const providerAlias = getProviderAlias(providerId);
-  const builtinSttModels = getModelsByProviderId(providerId).filter((m) => getModelKind(m) === "stt");
-  const [customSttModels, setCustomSttModels] = useState([]);
-  const sttModels = [...builtinSttModels, ...customSttModels];
-
-  const [selectedModel, setSelectedModel] = useState(builtinSttModels[0]?.id ?? "");
-  const selectedModelObj = sttModels.find((m) => m.id === selectedModel);
-  const allowedParams = Array.isArray(selectedModelObj?.params) ? selectedModelObj.params : [];
-  const responseFormats = selectedModelObj?.responseFormats || ["json", "text", "srt", "verbose_json", "vtt"];
-
-  const [audioFile, setAudioFile] = useState(null);
-  const [language, setLanguage] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [responseFormat, setResponseFormat] = useState("json");
-  const [temperature, setTemperature] = useState("");
-  const [granularity, setGranularity] = useState("");
-  const [tagAudioEvents, setTagAudioEvents] = useState(false);
-  const [diarize, setDiarize] = useState(false);
-  const [numSpeakers, setNumSpeakers] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [localEndpoint, setLocalEndpoint] = useState("");
+  const alias = getProviderAlias(providerId);
+  const builtin = getModelsByProviderId(providerId).filter((item) => getModelKind(item) === "stt");
+  const [custom, setCustom] = useState([]);
+  const models = [...builtin, ...custom];
+  const tryIt = useTryIt();
+  const [model, setModel] = useState(builtin[0]?.id ?? "");
+  const [file, setFile] = useState(null);
+  const [options, setOptions] = useState({
+    language: "",
+    prompt: "",
+    response_format: "json",
+    temperature: "",
+    timestamps_granularity: "",
+    tag_audio_events: false,
+    diarize: false,
+    num_speakers: "",
+  });
   const [result, setResult] = useState(null);
-  const [latency, setLatency] = useState(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState("");
-  const { copied: copiedCurl, copy: copyCurl } = useCopyToClipboard();
-  const { copied: copiedRes, copy: copyRes } = useCopyToClipboard();
 
   useEffect(() => {
-    setLocalEndpoint(window.location.origin);
-    fetch("/api/keys")
-      .then((r) => r.json())
-      .then((d) => { setApiKey((d.keys || []).find((k) => k.isActive !== false)?.key || ""); })
-      .catch(() => {});
-    const loadCustom = () => {
+    const load = () =>
       fetch("/api/models/custom", { cache: "no-store" })
-        .then((r) => r.json())
-        .then((d) => {
-          const list = (d.models || []).filter((m) => getModelKind(m) === "stt" && m.providerAlias === providerAlias);
-          setCustomSttModels(list);
-        })
+        .then((response) => response.json())
+        .then((body) => setCustom((body.models || []).filter((item) => getModelKind(item) === "stt" && item.providerAlias === alias)))
         .catch(() => {});
-    };
-    loadCustom();
-    window.addEventListener("focus", loadCustom);
-    window.addEventListener("customModelChanged", loadCustom);
+    load();
+    window.addEventListener("focus", load);
+    window.addEventListener("customModelChanged", load);
     return () => {
-      window.removeEventListener("focus", loadCustom);
-      window.removeEventListener("customModelChanged", loadCustom);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("customModelChanged", load);
     };
-  }, [providerAlias]);
+  }, [alias]);
 
-  const endpoint = localEndpoint;
-  const modelFull = selectedModel ? `${providerAlias}/${selectedModel}` : "";
+  // With custom models only, the first one is the choice until another is picked.
+  const modelId = model || custom[0]?.id || "";
+  const selectedModelObj = models.find((item) => item.id === modelId);
+  const params = Array.isArray(selectedModelObj?.params) ? selectedModelObj.params : [];
+  const responseFormats = selectedModelObj?.responseFormats || ["json", "text", "srt", "verbose_json", "vtt"];
+  const responseFormat = responseFormats.includes(options.response_format) ? options.response_format : responseFormats[0];
+  const set = (key) => (value) => setOptions((current) => ({ ...current, [key]: value }));
+  const has = (key) => params.includes(key);
 
-  const curlSnippet = `curl -X POST ${endpoint}/v1/audio/transcriptions \\
-  -H "Authorization: Bearer ${apiKey || "YOUR_KEY"}" \\
-  -F "file=@${audioFile?.name || "audio.mp3"}" \\
-  -F "model=${modelFull}"${allowedParams.includes("language") && language ? ` \\\n  -F "language=${language}"` : ""}${allowedParams.includes("response_format") ? ` \\\n  -F "response_format=${responseFormat}"` : ""}${allowedParams.includes("temperature") && temperature ? ` \\\n  -F "temperature=${temperature}"` : ""}${allowedParams.includes("prompt") && prompt ? ` \\\n  -F "prompt=${prompt}"` : ""}${allowedParams.includes("timestamps_granularity") && granularity ? ` \\\n  -F "timestamps_granularity=${granularity}"` : ""}${allowedParams.includes("tag_audio_events") && tagAudioEvents ? ` \\\n  -F "tag_audio_events=true"` : ""}${allowedParams.includes("diarize") && diarize ? ` \\\n  -F "diarize=true"` : ""}${allowedParams.includes("num_speakers") && !diarize && numSpeakers ? ` \\\n  -F "num_speakers=${numSpeakers}"` : ""}`;
+  // Only parameters the model declares are sent. Speaker labels and a speaker
+  // count exclude each other upstream, so labels win.
+  const fields = Object.entries({ ...options, response_format: responseFormat })
+    .filter(([key, value]) => has(key) && value && !(key === "num_speakers" && has("diarize") && options.diarize))
+    .map(([key, value]) => [key, String(value)]);
+  const modelFull = modelId ? `${alias}/${modelId}` : "";
 
-  const handleRun = async () => {
-    if (!audioFile || !modelFull) return;
-    setRunning(true);
-    setError("");
+  const send = () => {
     setResult(null);
-    const start = Date.now();
-    try {
-      const fd = new FormData();
-      fd.append("file", audioFile);
-      fd.append("model", modelFull);
-      if (allowedParams.includes("language") && language) fd.append("language", language);
-      if (allowedParams.includes("response_format")) fd.append("response_format", responseFormat);
-      if (allowedParams.includes("temperature") && temperature) fd.append("temperature", temperature);
-      if (allowedParams.includes("prompt") && prompt) fd.append("prompt", prompt);
-      if (allowedParams.includes("timestamps_granularity") && granularity) {
-        fd.append("timestamps_granularity", granularity);
-      }
-      if (allowedParams.includes("tag_audio_events") && tagAudioEvents) {
-        fd.append("tag_audio_events", "true");
-      }
-      // diarize and num_speakers are mutually exclusive upstream — only one goes out.
-      if (allowedParams.includes("diarize") && diarize) {
-        fd.append("diarize", "true");
-      } else if (allowedParams.includes("num_speakers") && numSpeakers) {
-        fd.append("num_speakers", numSpeakers);
-      }
-
-      const headers = {};
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
-      const res = await fetch("/api/v1/audio/transcriptions", { method: "POST", headers, body: fd });
-      setLatency(Date.now() - start);
-      const ct = res.headers.get("content-type") || "";
-      const data = ct.includes("application/json") ? await res.json() : await res.text();
-      if (!res.ok) {
-        setError(data?.error?.message || data?.error || data || `HTTP ${res.status}`);
-        return;
-      }
-      setResult(data);
-    } catch (e) {
-      setError(e.message || "Network error");
-    } finally {
-      setRunning(false);
-    }
+    return tryIt.run(async (headers) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("model", modelFull);
+      for (const [key, value] of fields) form.append(key, value);
+      const response = await fetch("/api/v1/audio/transcriptions", { method: "POST", headers, body: form });
+      await assertOk(response);
+      const isJson = (response.headers.get("content-type") || "").includes("application/json");
+      setResult(isJson ? JSON.stringify(await response.json(), null, 2) : await response.text());
+    });
   };
 
-  const resultStr = typeof result === "string" ? result : (result ? JSON.stringify(result, null, 2) : `{\n  "text": "Hello world..."\n}`);
-
   return (
-    <Card>
-      <h2 className="font-mono text-sm font-semibold mb-4">Example</h2>
-      <div className="flex flex-col gap-2.5">
-        {/* Model */}
-        {sttModels.length > 0 ? (
-          <Row label="Model">
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-            >
-              {sttModels.map((m) => (
-                <option key={m.id} value={m.id}>{m.name || m.id}</option>
-              ))}
-            </select>
-          </Row>
-        ) : (
-          <Row label="Model">
-            <input
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              placeholder="Enter model id"
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary font-mono"
-            />
-          </Row>
-        )}
-
-        {/* Endpoint */}
-        <Row label="Endpoint">
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <span className="w-full min-w-0 flex-1 px-3 py-1.5 text-sm font-mono text-foreground bg-sidebar truncate">
-              {endpoint}/v1/audio/transcriptions
-            </span>
-          </div>
-        </Row>
-
-        {/* API Key */}
-        <Row label="API Key">
-          <span className="px-3 py-1.5 text-sm font-mono text-foreground bg-sidebar rounded-lg truncate block">
-            {apiKey ? `${apiKey.slice(0, 8)}${"\u2022".repeat(Math.min(20, Math.max(0, apiKey.length - 8)))}` : <span className="text-muted-foreground italic">No key configured</span>}
-          </span>
-        </Row>
-
-        {/* Audio file */}
-        <Row label="Audio File">
-          <div className="flex flex-col gap-2">
-            <input
-              type="file"
-              accept="audio/*,video/mp4,.m4a,.mp3,.wav,.ogg,.flac,.webm,.opus"
-              onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
-              className="w-full text-xs text-muted-foreground file:mr-2 file:py-1 file:px-2.5 file:rounded-sm file:border file:border-border file:bg-background file:text-foreground hover:file:bg-sidebar file:cursor-pointer"
-            />
-            {audioFile && (
-              <span className="text-xs text-muted-foreground font-mono">
-                {audioFile.name} · {(audioFile.size / 1024).toFixed(1)} KB
-              </span>
-            )}
-          </div>
-        </Row>
-
-        {/* Language (if model supports) */}
-        {allowedParams.includes("language") && (
-          <Row label="Language">
-            <input
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              placeholder="e.g. en, vi, ja (auto-detect if empty)"
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary font-mono"
-            />
-          </Row>
-        )}
-
-        {/* Prompt (if model supports) */}
-        {allowedParams.includes("prompt") && (
-          <Row label="Prompt">
-            <input
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="optional context to improve accuracy"
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-            />
-          </Row>
-        )}
-
-        {/* Temperature (if model supports) */}
-        {allowedParams.includes("temperature") && (
-          <Row label="Temperature">
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              max="1"
-              value={temperature}
-              onChange={(e) => setTemperature(e.target.value)}
-              placeholder="0 - 1 (default 0)"
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-            />
-          </Row>
-        )}
-
-        {/* Response format (if model supports) */}
-        {allowedParams.includes("response_format") && (
-          <Row label="Response Format">
-            <select
-              value={responseFormat}
-              onChange={(e) => setResponseFormat(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-            >
-              {responseFormats.map((format) => <option key={format} value={format}>{format}</option>)}
-            </select>
-          </Row>
-        )}
-
-        {/* Scribe-style extras — shown only when the model declares the param */}
-        {allowedParams.includes("timestamps_granularity") && (
-          <Row label="Timestamps">
-            <select
-              value={granularity}
-              onChange={(e) => setGranularity(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
-            >
-              <option value="">provider default</option>
-              <option value="word">word</option>
-              <option value="character">character</option>
-              <option value="none">none</option>
-            </select>
-          </Row>
-        )}
-
-        {allowedParams.includes("tag_audio_events") && (
-          <Row label="Tag audio events">
-            <label className="flex items-center gap-2 text-sm text-text-muted">
-              <input
-                type="checkbox"
-                checked={tagAudioEvents}
-                onChange={(e) => setTagAudioEvents(e.target.checked)}
-                className="accent-primary"
-              />
-              Label non-speech sounds as [laughter], [applause], ...
-            </label>
-          </Row>
-        )}
-
-        {allowedParams.includes("diarize") && (
-          <Row label="Speaker labels">
-            <label className="flex items-center gap-2 text-sm text-text-muted">
-              <input
-                type="checkbox"
-                checked={diarize}
-                onChange={(e) => setDiarize(e.target.checked)}
-                className="accent-primary"
-              />
-              Detect speakers automatically (overrides speaker count)
-            </label>
-          </Row>
-        )}
-
-        {allowedParams.includes("num_speakers") && (
-          <Row label="Speaker count">
-            <input
-              type="number"
-              step="1"
-              min="1"
-              max="32"
-              value={numSpeakers}
-              onChange={(e) => setNumSpeakers(e.target.value)}
-              disabled={diarize}
-              placeholder="auto-detect"
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary disabled:opacity-50"
-            />
-          </Row>
-        )}
-
-        {/* Curl + Run */}
-        <div className="mt-1">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Request</span>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-              <button
-                onClick={() => copyCurl(curlSnippet)}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Icon name={copiedCurl ? "check" : "content_copy"} className="size-[14px]" />
-                {copiedCurl ? "Copied" : "Copy"}
-              </button>
-              <button
-                onClick={handleRun}
-                disabled={running || !audioFile || !modelFull}
-                className="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-1 rounded-sm bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Icon name="play_arrow" className="size-[14px]" style={running ? { animation: "spin 1s linear infinite" } : undefined} />
-                {running ? "Transcribing..." : "Run"}
-              </button>
-            </div>
-          </div>
-          <pre className="bg-sidebar px-3 py-2.5 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all">{curlSnippet}</pre>
-        </div>
-
-        {error && <p className="text-xs text-destructive break-words">{error}</p>}
-
-        {/* Response */}
-        <div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Response {result && latency && <span className="font-normal normal-case">&#9889; {latency}ms</span>}
-            </span>
-            {result && (
-              <button
-                onClick={() => copyRes(resultStr)}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Icon name={copiedRes ? "check" : "content_copy"} className="size-[14px]" />
-                {copiedRes ? "Copied" : "Copy"}
-              </button>
-            )}
-          </div>
-          <pre className="bg-sidebar px-3 py-2.5 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all opacity-70">
-            {resultStr}
-          </pre>
-        </div>
-      </div>
-    </Card>
+    <TryItCard>
+      <ModelField models={models} value={modelId} onChange={setModel} />
+      <Field label="Audio file" htmlFor="stt-file" hint={file ? `${(file.size / 1024).toFixed(1)} KB` : undefined}>
+        <input
+          id="stt-file"
+          type="file"
+          accept="audio/*,video/mp4,.m4a,.mp3,.wav,.ogg,.flac,.webm,.opus"
+          onChange={(event) => setFile(event.target.files?.[0] || null)}
+          className="w-full min-w-0 text-sm text-muted-foreground file:mr-3 file:h-9 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-input file:bg-card file:px-3 file:text-sm file:font-semibold file:text-foreground hover:file:bg-accent"
+        />
+      </Field>
+      {has("language") ? <TextField label="Language" value={options.language} onChange={set("language")} placeholder="Detected from the audio" hint="A code such as en, vi or ja." /> : null}
+      {has("prompt") ? <TextField label="Prompt" value={options.prompt} onChange={set("prompt")} placeholder="Names or terms to expect" /> : null}
+      {has("temperature") ? <TextField label="Temperature" type="number" step="0.1" min="0" max="1" value={options.temperature} onChange={set("temperature")} placeholder="0" /> : null}
+      {has("response_format") ? <SelectField label="Response format" value={responseFormat} onChange={set("response_format")} options={responseFormats} /> : null}
+      {has("timestamps_granularity") ? <SelectField label="Timestamps" value={options.timestamps_granularity} onChange={set("timestamps_granularity")} options={GRANULARITIES} /> : null}
+      {has("tag_audio_events") ? <CheckField label="Mark sounds such as [laughter] and [applause]" checked={options.tag_audio_events} onChange={set("tag_audio_events")} /> : null}
+      {has("diarize") ? <CheckField label="Label speakers automatically" checked={options.diarize} onChange={set("diarize")} /> : null}
+      {has("num_speakers") ? (
+        <TextField label="Number of speakers" type="number" min="1" max="32" value={options.num_speakers} onChange={set("num_speakers")} disabled={has("diarize") && options.diarize} placeholder="Detected from the audio" />
+      ) : null}
+      <RequestSection
+        tryIt={tryIt}
+        onRun={send}
+        disabled={!file || !modelFull}
+        buildCommand={(key) =>
+          [
+            `curl -X POST ${tryIt.address}/v1/audio/transcriptions`,
+            `-H "Authorization: Bearer ${key}"`,
+            `-F "file=@${file?.name || "audio.mp3"}"`,
+            `-F "model=${modelFull}"`,
+            ...fields.map(([name, value]) => `-F "${name}=${value.replaceAll('"', '\\"')}"`),
+          ].join(" \\\n  ")
+        }
+      />
+      <ResponseSection latency={tryIt.latency} text={result || ""} sample={SAMPLE} />
+    </TryItCard>
   );
 }
+
+SttExampleCard.propTypes = { providerId: PropTypes.string.isRequired };

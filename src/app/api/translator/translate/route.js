@@ -4,6 +4,7 @@ import { translateRequest } from "open-sse/translator/index.js";
 import { FORMATS } from "open-sse/translator/formats.js";
 import { getModelInfo } from "@/sse/services/model.js";
 import { getProviderConnections } from "@/lib/localDb.js";
+import { maskProviderRequest } from "@/lib/maskCredentials.js";
 import { getExecutor } from "open-sse/executors/index.js";
 
 export async function POST(request) {
@@ -73,8 +74,11 @@ export async function POST(request) {
         };
 
         const executor = getExecutor(provider);
-        const url = executor.buildUrl(model, stream, 0, credentials);
-        const headers = executor.buildHeaders(credentials, stream);
+        // The page shows this and saves it to logs/translator; sending builds its own headers.
+        const { url, headers } = maskProviderRequest({
+          url: executor.buildUrl(model, stream, 0, credentials),
+          headers: executor.buildHeaders(credentials, stream),
+        }, credentials);
         const finalBody = executor.transformRequest(model, translated, stream, credentials);
 
         return NextResponse.json({ success: true, result: { url, headers, body: finalBody } });

@@ -1,10 +1,15 @@
 "use client";
-import { Icon } from "@/shared/components/ui/icon";
 
 import { useState, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button } from "@/shared/components";
 import { translate } from "@/i18n/runtime";
+import Button from "./Button";
+import ConnectDialog, {
+  ConnectError,
+  ConnectNotice,
+  ConnectWaiting,
+  MethodList,
+} from "./ConnectDialog";
 
 /**
  * Xiaomi MiMo Desktop Plan auth modal.
@@ -19,11 +24,11 @@ import { translate } from "@/i18n/runtime";
  */
 
 const CLUSTERS = [
-  { id: "cn", flag: "🇨🇳", name: "China (Mainland)", host: "mimo-server-cn" },
-  { id: "sgp", flag: "🇸🇬", name: "Singapore", host: "mimo-server-sgp" },
-  { id: "ams", flag: "🇪🇺", name: "Europe · Amsterdam", host: "mimo-server-ams" },
-  { id: "ru", flag: "🇷🇺", name: "Russia", host: "mimo-server-ru" },
-  { id: "in", flag: "🇮🇳", name: "India", host: "mimo-server-in" },
+  { id: "cn", title: "China (mainland)" },
+  { id: "sgp", title: "Singapore" },
+  { id: "ams", title: "Europe (Amsterdam)" },
+  { id: "ru", title: "Russia" },
+  { id: "in", title: "India" },
 ];
 
 export default function XiaomiMimoAuthModal({ isOpen, onSuccess, onClose }) {
@@ -33,7 +38,7 @@ export default function XiaomiMimoAuthModal({ isOpen, onSuccess, onClose }) {
   const [error, setError] = useState(null);
 
   // Server-side session login
-  const [showClusterModal, setShowClusterModal] = useState(false);
+  const [choosingRegion, setChoosingRegion] = useState(false);
   const [sessBusy, setSessBusy] = useState(false);
   const [sessPolling, setSessPolling] = useState(false);
   const [sessError, setSessError] = useState(null);
@@ -59,7 +64,7 @@ export default function XiaomiMimoAuthModal({ isOpen, onSuccess, onClose }) {
     setError(null);
     setDetectResult(null);
     setExistingConnection(null);
-    setShowClusterModal(false);
+    setChoosingRegion(false);
     setSessError(null);
 
     const runDetect = async () => {
@@ -132,7 +137,7 @@ export default function XiaomiMimoAuthModal({ isOpen, onSuccess, onClose }) {
   const startSessionLogin = async (region) => {
     setSessBusy(true);
     setSessError(null);
-    setShowClusterModal(false);
+    setChoosingRegion(false);
     setSessRegion(region);
     try {
       const res = await fetch("/api/oauth/xiaomi-mimo/login/start", {
@@ -189,196 +194,92 @@ export default function XiaomiMimoAuthModal({ isOpen, onSuccess, onClose }) {
     }
   };
 
-  // The server-login card, shown in both the found and not-found states
-  const renderServerLogin = () => (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Icon name="login" className="inline-block h-[1em] w-[1em] align-middle text-base text-primary" />
-          <span className="text-xs font-semibold sm:text-sm">Browser Login</span>
-          <span className="text-[11px] text-muted-foreground">No Desktop required</span>
-        </div>
-        <span className="text-[11px] text-muted-foreground">Weekly quota</span>
-      </div>
-      {sessPolling ? (
-        <div className="flex flex-col gap-1.5">
-          <Button variant="outline" size="sm" fullWidth disabled>
-            Waiting for login...
-          </Button>
-          {sessPageUrl && (
-            <Button
-              onClick={() => window.open(sessPageUrl, "mimo-session-login", "width=500,height=760")}
-              variant="ghost"
-              size="sm"
-              fullWidth
-            >
-              Reopen login window
-            </Button>
-          )}
-        </div>
-      ) : (
-        <Button onClick={() => setShowClusterModal(true)} variant="outline" size="sm" fullWidth disabled={sessBusy}>
-          {sessBusy ? "Starting..." : "Choose cluster & sign in"}
+  const reopenLogin = () => window.open(sessPageUrl, "mimo-session-login", "width=500,height=760");
+  const settled = phase === "found" || phase === "not-found";
+  const found = phase === "found" && detectResult;
+
+  const footer = choosingRegion ? (
+    <Button variant="outline" onClick={() => setChoosingRegion(false)}>Back</Button>
+  ) : (
+    <>
+      <Button variant="outline" onClick={onClose}>Cancel</Button>
+      {found ? (
+        <Button
+          variant={existingConnection ? "secondary" : "primary"}
+          onClick={handleImportLocal}
+          disabled={sessPolling || sessBusy}
+        >
+          {existingConnection ? "Import again" : "Use this account"}
         </Button>
-      )}
-      {sessError && <p className="text-[11px] text-destructive">{translate(sessError)}</p>}
-    </div>
+      ) : null}
+    </>
   );
 
   return (
-    <>
-      <Modal
-        isOpen={isOpen}
-        title={translate("Connect Xiaomi MiMo")}
-        onClose={onClose}
-        size="lg"
-        footer={
-          phase === "found" || phase === "not-found" ? (
-            <div className="flex w-full items-center justify-end gap-2">
-              <Button onClick={onClose} variant="outline">
-                {phase === "found" && existingConnection ? "Close" : "Cancel"}
-              </Button>
-              {phase === "found" && detectResult && (
-                <Button onClick={handleImportLocal} variant={existingConnection ? "secondary" : "primary"}>
-                  {existingConnection ? "Re-sync local credentials" : "Connect with local credentials"}
-                </Button>
-              )}
-            </div>
-          ) : null
-        }
-      >
-        <div className="flex flex-col gap-3.5">
-          {/* Detecting */}
-          {phase === "detecting" && (
-            <div className="py-6 text-center">
-              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
-                <Icon name="progress_activity" className="inline-block h-[1em] w-[1em] animate-spin align-middle text-2xl text-primary" />
-              </div>
-              <p className="text-sm text-muted-foreground">Reading local MiMo Desktop credentials...</p>
-            </div>
-          )}
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      providerId="xiaomi-mimo"
+      name="Xiaomi MiMo"
+      description="Uses the weekly quota of a Xiaomi account. For a Token Plan key, add an API key instead."
+      footer={footer}
+    >
+      {phase === "detecting" ? <ConnectWaiting>Reading MiMo Desktop on this machine</ConnectWaiting> : null}
+      {phase === "importing" ? <ConnectWaiting>Adding the account</ConnectWaiting> : null}
 
-          {/* Importing */}
-          {phase === "importing" && (
-            <div className="py-6 text-center">
-              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/10">
-                <Icon name="progress_activity" className="inline-block h-[1em] w-[1em] animate-spin align-middle text-2xl text-primary" />
-              </div>
-              <p className="text-sm font-medium">Connecting...</p>
-            </div>
-          )}
-
-          {/* Found local desktop credentials */}
-          {phase === "found" && detectResult && (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-1.5 px-0.5 text-xs font-semibold text-muted-foreground">
-                <Icon name="desktop_windows" className="inline-block h-[1em] w-[1em] align-middle text-sm text-primary" />
-                <span>Desktop Plan · Local credentials</span>
-              </div>
-
-              {existingConnection ? (
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
-                  <div className="flex items-start gap-2.5">
-                    <Icon name="check_circle" className="mt-0.5 inline-block h-[1em] w-[1em] align-middle text-lg text-blue-600 dark:text-blue-400" />
-                    <div className="text-sm text-blue-800 dark:text-blue-200">
-                      <p className="font-medium">This account is already connected (no need to import again)</p>
-                      <p className="mt-0.5 text-xs opacity-80">
-                        UID: {detectResult.uid || "—"} · Status: {existingConnection.testStatus === "active" ? "Active" : "Untested"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
-                  <div className="flex items-start gap-2.5">
-                    <Icon name="check_circle" className="mt-0.5 inline-block h-[1em] w-[1em] align-middle text-lg text-green-600 dark:text-green-400" />
-                    <div className="text-sm text-green-800 dark:text-green-200">
-                      <p className="font-medium">Xiaomi MiMo Desktop credentials found!</p>
-                      <p className="mt-0.5 text-xs opacity-80">
-                        UID: {detectResult.uid || "—"} · Source: {detectResult.source?.split(/[\\/]/).pop()}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {error && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5">
-                  <p className="text-xs text-destructive">{translate(error)}</p>
-                </div>
-              )}
-
-              <div className="relative my-1">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center text-xs text-muted-foreground">
-                  <span className="bg-background px-2">or</span>
-                </div>
-              </div>
-
-              {renderServerLogin()}
-            </div>
-          )}
-
-          {/* No local desktop credentials */}
-          {phase === "not-found" && (
-            <div className="flex flex-col gap-3">
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
-                <div className="flex items-start gap-2.5">
-                  <Icon name="info" className="mt-0.5 inline-block h-[1em] w-[1em] align-middle text-lg text-amber-600 dark:text-amber-400" />
-                  <div className="text-sm text-amber-800 dark:text-amber-200">
-                    <p className="font-medium">No local Desktop credentials found</p>
-                    <p className="mt-0.5 text-xs opacity-80">
-                      You can still sign in via browser — no Desktop client needed.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {renderServerLogin()}
-            </div>
-          )}
-        </div>
-      </Modal>
-
-      {/* Cluster selection modal rendered as a sibling portaled Modal (never nested inside a transformed dialog) */}
-      <Modal
-        isOpen={showClusterModal}
-        onClose={() => setShowClusterModal(false)}
-        title="Select account cluster"
-        size="sm"
-        footer={
-          <div className="flex w-full justify-end">
-            <Button onClick={() => setShowClusterModal(false)} variant="outline" size="sm">
-              Cancel
-            </Button>
-          </div>
-        }
-      >
+      {settled && choosingRegion ? (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">Choose the region cluster of your Xiaomi account:</p>
-          <div className="flex flex-col gap-2">
-            {CLUSTERS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => startSessionLogin(c.id)}
-                className="group flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-left transition-all hover:border-primary hover:bg-primary/5"
-              >
-                <span className="mt-0.5 text-2xl">{c.flag}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold transition-colors group-hover:text-primary">
-                    {c.name}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">{c.host}</div>
-                </div>
-              </button>
-            ))}
-          </div>
+          <p className="text-sm font-semibold">Where is the Xiaomi account registered?</p>
+          <MethodList methods={CLUSTERS} onSelect={startSessionLogin} />
         </div>
-      </Modal>
-    </>
+      ) : null}
+
+      {settled && !choosingRegion ? (
+        <>
+          {found ? (
+            <ConnectNotice
+              tone="success"
+              title={existingConnection ? "This account is already connected" : "Found a MiMo Desktop sign-in on this machine"}
+            >
+              <p>
+                <span>Account ID</span> <span data-i18n-skip>{detectResult.uid || "unknown"}</span>
+              </p>
+              <p>
+                {existingConnection
+                  ? "Import it again only if it stopped working."
+                  : "Choose Use this account to add it, or sign in to another one below."}
+              </p>
+            </ConnectNotice>
+          ) : (
+            <ConnectNotice title="No MiMo Desktop sign-in was found on this machine">
+              You can sign in with the browser instead. The desktop app is not needed.
+            </ConnectNotice>
+          )}
+          {error ? <ConnectError>{translate(error)}</ConnectError> : null}
+
+          {sessPolling ? (
+            <>
+              <ConnectWaiting hint="This dialog closes by itself once the account is added.">Waiting for your sign-in at Xiaomi</ConnectWaiting>
+              {sessPageUrl ? (
+                <Button variant="outline" icon="open_in_new" className="self-start" onClick={reopenLogin}>
+                  <span>Reopen sign-in window</span>
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              variant={found ? "outline" : "primary"}
+              className="self-start"
+              onClick={() => setChoosingRegion(true)}
+              loading={sessBusy}
+            >
+              <span>Sign in with browser</span>
+            </Button>
+          )}
+          {sessError ? <ConnectError>{translate(sessError)}</ConnectError> : null}
+        </>
+      ) : null}
+    </ConnectDialog>
   );
 }
 

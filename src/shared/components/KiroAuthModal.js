@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import Button from "./Button";
+import Input from "./Input";
+import ConnectDialog, { ConnectError, ConnectNotice, ConnectWaiting, MethodList, SecretField } from "./ConnectDialog";
+import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
 
 /**
  * Kiro Auth Method Selection Modal
@@ -18,6 +21,7 @@ export default function KiroAuthModal({ isOpen, onMethodSelect, onClose }) {
   const [apiKey, setApiKey] = useState("");
   const [apiKeyRegion, setApiKeyRegion] = useState("us-east-1");
   const [error, setError] = useState(null);
+  const [detectMessage, setDetectMessage] = useState(null);
   const [importing, setImporting] = useState(false);
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [autoDetected, setAutoDetected] = useState(false);
@@ -31,6 +35,7 @@ export default function KiroAuthModal({ isOpen, onMethodSelect, onClose }) {
       setAutoDetecting(true);
       setError(null);
       setAutoDetected(false);
+      setDetectMessage(null);
       setIdcCredentials(null);
 
       try {
@@ -51,10 +56,10 @@ export default function KiroAuthModal({ isOpen, onMethodSelect, onClose }) {
             });
           }
         } else {
-          setError(data.error || "Could not auto-detect token");
+          setDetectMessage(data.error || "Paste the refresh token yourself.");
         }
       } catch (err) {
-        setError("Failed to auto-detect token");
+        setDetectMessage("The Kiro app could not be read. Paste the refresh token yourself.");
       } finally {
         setAutoDetecting(false);
       }
@@ -179,411 +184,152 @@ export default function KiroAuthModal({ isOpen, onMethodSelect, onClose }) {
     }
   };
 
-  const handleSocialLogin = (provider) => {
-    onMethodSelect("social", { provider });
+  // Each method: its own explanation, and the one action that finishes it.
+  const forms = {
+    idc: { description: "Sign in through your organization's AWS IAM Identity Center.", action: "Continue to AWS", run: handleIdcContinue, ready: idcStartUrl.trim() },
+    "api-key": { description: "A long-lived Kiro or CodeWhisperer key. It is checked with AWS once and never refreshed.", action: "Connect", run: handleApiKeyImport, ready: apiKey.trim() },
+    import: { description: "Router2k reads the sign-in that the Kiro app keeps on this machine, or you paste its refresh token.", action: "Connect", run: handleImportToken, ready: !autoDetecting && refreshToken.trim() },
+    "import-cli-proxy": { description: "For Kiro accounts that sign in with Microsoft. Only Microsoft token addresses are accepted.", action: "Connect", run: handleImportCliProxyJson, ready: cliProxyJson.trim() },
   };
+  const form = forms[selectedMethod];
 
   return (
-    <Modal isOpen={isOpen} title="Connect Kiro" onClose={onClose} size="lg">
-      <div className="flex flex-col gap-4">
-        {/* Method Selection */}
-        {!selectedMethod && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground mb-4">
-              Choose your authentication method:
-            </p>
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      providerId="kiro"
+      name="Kiro"
+      description={form ? form.description : "Choose how this Kiro account signs in. AWS Builder ID suits most people."}
+      footer={
+        form ? (
+          <>
+            <Button variant="outline" onClick={handleBack} disabled={importing}>Back</Button>
+            <Button onClick={form.run} loading={importing} disabled={!form.ready}>{form.action}</Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+        )
+      }
+    >
+      {!selectedMethod ? (
+        <MethodList
+          methods={[
+            {
+              id: "builder-id",
+              title: "AWS Builder ID",
+              description: "Sign in with a free AWS account.",
+              onSelect: () => onMethodSelect("builder-id"),
+            },
+            {
+              id: "idc",
+              title: "AWS IAM Identity Center",
+              description: "For organizations with their own start URL.",
+              onSelect: () => handleMethodSelect("idc"),
+            },
+            {
+              id: "api-key",
+              title: "API key",
+              description: "A long-lived key, with no browser sign-in.",
+              onSelect: () => handleMethodSelect("api-key"),
+            },
+            {
+              id: "import",
+              title: "Import from the Kiro app",
+              description: "Use the session on this machine, or paste a refresh token.",
+              onSelect: () => handleMethodSelect("import"),
+            },
+            {
+              id: "import-cli-proxy",
+              title: "Import CLIProxyAPI JSON",
+              description: "For Microsoft sign-in exported from CLIProxyAPI.",
+              onSelect: () => handleMethodSelect("import-cli-proxy"),
+            },
+          ]}
+        />
+      ) : null}
 
-            {/* AWS Builder ID */}
-            <button
-              onClick={() => onMethodSelect("builder-id")}
-              className="w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="shield" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">AWS Builder ID</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Recommended for most users. Free AWS account required.
-                  </p>
-                </div>
-              </div>
-            </button>
+      {selectedMethod === "idc" ? (
+        <>
+          <Input
+            label="Start URL"
+            required
+            hint="Your organization's AWS IAM Identity Center address."
+            value={idcStartUrl}
+            onChange={(event) => setIdcStartUrl(event.target.value)}
+            placeholder="https://your-org.awsapps.com/start"
+          />
+          <Input
+            label="AWS region"
+            hint="Where Identity Center runs. The default is us-east-1."
+            value={idcRegion}
+            onChange={(event) => setIdcRegion(event.target.value)}
+            placeholder="us-east-1"
+          />
+        </>
+      ) : null}
 
-            {/* AWS IAM Identity Center (IDC) */}
-            <button
-              onClick={() => handleMethodSelect("idc")}
-              className="w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="business" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">AWS IAM Identity Center</h3>
-                  <p className="text-sm text-muted-foreground">
-                    For enterprise users with custom AWS IAM Identity Center.
-                  </p>
-                </div>
-              </div>
-            </button>
+      {selectedMethod === "api-key" ? (
+        <>
+          <SecretField
+            label="API key"
+            required
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            placeholder="Kiro API key"
+          />
+          <Input
+            label="AWS region"
+            hint="Where the key was issued. The default is us-east-1."
+            value={apiKeyRegion}
+            onChange={(event) => setApiKeyRegion(event.target.value)}
+            placeholder="us-east-1"
+          />
+        </>
+      ) : null}
 
-            {/* AWS API Key */}
-            <button
-              onClick={() => handleMethodSelect("api-key")}
-              className="w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="key" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">API Key</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Use a long-lived Kiro/CodeWhisperer API key (headless auth).
-                  </p>
-                </div>
-              </div>
-            </button>
-
-            {/* Google Social Login - HIDDEN */}
-            <button
-              onClick={() => handleMethodSelect("social-google")}
-              className="hidden w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="account_circle" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">Google Account</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Login with your Google account (manual callback).
-                  </p>
-                </div>
-              </div>
-            </button>
-
-            {/* GitHub Social Login - HIDDEN */}
-            <button
-              onClick={() => handleMethodSelect("social-github")}
-              className="hidden w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="code" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">GitHub Account</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Login with your GitHub account (manual callback).
-                  </p>
-                </div>
-              </div>
-            </button>
-
-            {/* Import Token */}
-            <button
-              onClick={() => handleMethodSelect("import")}
-              className="w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="file_upload" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">Import Token</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Paste refresh token from Kiro IDE.
-                  </p>
-                </div>
-              </div>
-            </button>
-
-            {/* Import CLIProxyAPI JSON */}
-            <button
-              onClick={() => handleMethodSelect("import-cli-proxy")}
-              className="w-full p-4 text-left border border-border rounded-sm hover:bg-sidebar transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <Icon name="data_object" className="text-primary mt-0.5" />
-                <div className="flex-1">
-                  <h3 className="font-semibold mb-1">Import CLIProxyAPI JSON</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Paste external_idp auth JSON from CLIProxyAPI/Kiro Microsoft login.
-                  </p>
-                </div>
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* IDC Configuration */}
-        {selectedMethod === "idc" && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                IDC Start URL <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={idcStartUrl}
-                onChange={(e) => setIdcStartUrl(e.target.value)}
-                placeholder="https://your-org.awsapps.com/start"
-                className="font-mono text-sm"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Your organization&apos;s AWS IAM Identity Center URL
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                AWS Region
-              </label>
-              <Input
-                value={idcRegion}
-                onChange={(e) => setIdcRegion(e.target.value)}
-                placeholder="us-east-1"
-                className="font-mono text-sm"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                AWS region for your Identity Center (default: us-east-1)
-              </p>
-            </div>
-
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
+      {selectedMethod === "import" ? (
+        autoDetecting ? (
+          <ConnectWaiting>Reading the Kiro app on this machine</ConnectWaiting>
+        ) : (
+          <>
+            {autoDetected ? (
+              <ConnectNotice tone="success" title="Found your Kiro sign-in">
+                The refresh token is filled in. Choose Connect to add the account.
+              </ConnectNotice>
+            ) : (
+              <ConnectNotice title="No Kiro sign-in was found on this machine">{detectMessage}</ConnectNotice>
             )}
+            <SecretField
+              label="Refresh token"
+              required
+              value={refreshToken}
+              onChange={(event) => setRefreshToken(event.target.value)}
+              placeholder="Kiro refresh token"
+            />
+          </>
+        )
+      ) : null}
 
-            <div className="flex gap-2">
-              <Button onClick={handleIdcContinue} fullWidth>
-                Continue
-              </Button>
-              <Button onClick={handleBack} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </div>
-        )}
+      {selectedMethod === "import-cli-proxy" ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="kiro-cli-proxy-json">CLIProxyAPI auth JSON</Label>
+          <Textarea
+            id="kiro-cli-proxy-json"
+            value={cliProxyJson}
+            onChange={(event) => setCliProxyJson(event.target.value)}
+            placeholder={'{"auth_method":"external_idp","access_token":"...","refresh_token":"...","client_id":"...","token_endpoint":"https://login.microsoftonline.com/.../oauth2/v2.0/token","profile_arn":"...","scopes":"..."}'}
+            autoComplete="off"
+            spellCheck={false}
+            className="max-h-60 min-h-40 break-all font-mono text-[13px]"
+          />
+          <p className="text-[13px] text-muted-foreground">
+            <span>The file must contain</span> <code className="font-mono">auth_method=external_idp</code>
+          </p>
+        </div>
+      ) : null}
 
-        {/* API Key */}
-        {selectedMethod === "api-key" && (
-          <div className="space-y-4">
-            <div className="bg-info/10 dark:bg-info/20 p-3 rounded-sm border border-info/30 dark:border-info/40">
-              <div className="flex gap-2">
-                <Icon name="info" className="text-info dark:text-info" />
-                <p className="text-sm text-info dark:text-info">
-                  Paste a long-lived Kiro/CodeWhisperer API key. It is validated
-                  against AWS and stored directly as a bearer credential (no refresh).
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                API Key <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Paste your Kiro API key..."
-                className="font-mono text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                AWS Region
-              </label>
-              <Input
-                value={apiKeyRegion}
-                onChange={(e) => setApiKeyRegion(e.target.value)}
-                placeholder="us-east-1"
-                className="font-mono text-sm"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                AWS region for the key (default: us-east-1)
-              </p>
-            </div>
-
-            {error && (
-              <div className="bg-destructive/10 dark:bg-destructive/20 p-3 rounded-sm border border-destructive/30 dark:border-destructive/40">
-                <p className="text-sm text-destructive dark:text-destructive">{error}</p>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <Button onClick={handleApiKeyImport} fullWidth disabled={importing || !apiKey.trim()}>
-                {importing ? "Validating..." : "Add API Key"}
-              </Button>
-              <Button onClick={handleBack} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Social Login Info (Google) */}
-        {selectedMethod === "social-google" && (
-          <div className="space-y-4">
-            <div className="bg-warning/10 dark:bg-warning/20 p-4 rounded-sm border border-warning/30 dark:border-warning/40">
-              <div className="flex gap-2">
-                <Icon name="info" className="text-warning dark:text-warning" />
-                <div className="flex-1 text-sm">
-                  <p className="font-medium text-warning dark:text-warning mb-1">
-                    Manual Callback Required
-                  </p>
-                  <p className="text-warning dark:text-warning">
-                    After login, you&apos;ll need to copy the callback URL from your browser and paste it back here.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <Button onClick={() => handleSocialLogin("google")} fullWidth>
-                Continue with Google
-              </Button>
-              <Button onClick={handleBack} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Social Login Info (GitHub) */}
-        {selectedMethod === "social-github" && (
-          <div className="space-y-4">
-            <div className="bg-warning/10 dark:bg-warning/20 p-4 rounded-sm border border-warning/30 dark:border-warning/40">
-              <div className="flex gap-2">
-                <Icon name="info" className="text-warning dark:text-warning" />
-                <div className="flex-1 text-sm">
-                  <p className="font-medium text-warning dark:text-warning mb-1">
-                    Manual Callback Required
-                  </p>
-                  <p className="text-warning dark:text-warning">
-                    After login, you&apos;ll need to copy the callback URL from your browser and paste it back here.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <Button onClick={() => handleSocialLogin("github")} fullWidth>
-                Continue with GitHub
-              </Button>
-              <Button onClick={handleBack} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Import Token */}
-        {selectedMethod === "import" && (
-          <div className="space-y-4">
-            {/* Auto-detecting state */}
-            {autoDetecting && (
-              <div className="text-center py-6">
-                <div className="size-16 mx-auto mb-4 bg-primary/10 flex items-center justify-center">
-                  <Icon name="progress_activity" className="size-7 text-primary animate-spin" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">Auto-detecting token...</h3>
-                <p className="text-sm text-muted-foreground">
-                  Reading from AWS SSO cache
-                </p>
-              </div>
-            )}
-
-            {/* Form (shown after auto-detect completes) */}
-            {!autoDetecting && (
-              <>
-                {/* Success message if auto-detected */}
-                {autoDetected && (
-                  <div className="bg-success/10 dark:bg-success/20 p-3 rounded-sm border border-success/30 dark:border-success/40">
-                    <div className="flex gap-2">
-                      <Icon name="check_circle" className="text-success dark:text-success" />
-                      <p className="text-sm text-success dark:text-success">
-                        Token auto-detected from Kiro IDE successfully!
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Info message if not auto-detected */}
-                {!autoDetected && !error && (
-                  <div className="bg-info/10 dark:bg-info/20 p-3 rounded-sm border border-info/30 dark:border-info/40">
-                    <div className="flex gap-2">
-                      <Icon name="info" className="text-info dark:text-info" />
-                      <p className="text-sm text-info dark:text-info">
-                        Kiro IDE not detected. Please paste your refresh token manually.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Refresh Token <span className="text-destructive">*</span>
-                  </label>
-                  <Input
-                    value={refreshToken}
-                    onChange={(e) => setRefreshToken(e.target.value)}
-                    placeholder="Token will be auto-filled..."
-                    className="font-mono text-sm"
-                  />
-                </div>
-
-                {error && (
-                  <div className="bg-destructive/10 dark:bg-destructive/20 p-3 rounded-sm border border-destructive/30 dark:border-destructive/40">
-                    <p className="text-sm text-destructive dark:text-destructive">{error}</p>
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  <Button onClick={handleImportToken} fullWidth disabled={importing || !refreshToken.trim()}>
-                    {importing ? "Importing..." : "Import Token"}
-                  </Button>
-                  <Button onClick={handleBack} variant="ghost" fullWidth>
-                    Back
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Import CLIProxyAPI JSON */}
-        {selectedMethod === "import-cli-proxy" && (
-          <div className="space-y-4">
-            <div className="bg-info/10 dark:bg-info/20 p-3 rounded-sm border border-info/30 dark:border-info/40">
-              <div className="flex gap-2">
-                <Icon name="info" className="text-info dark:text-info" />
-                <p className="text-sm text-info dark:text-info">
-                  Paste the Kiro CLIProxyAPI auth JSON containing auth_method=external_idp. Only Microsoft login token endpoints are accepted.
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                CLIProxyAPI Auth JSON <span className="text-destructive">*</span>
-              </label>
-              <textarea
-                value={cliProxyJson}
-                onChange={(e) => setCliProxyJson(e.target.value)}
-                placeholder={'{"auth_method":"external_idp","access_token":"...","refresh_token":"...","client_id":"...","token_endpoint":"https://login.microsoftonline.com/.../oauth2/v2.0/token","profile_arn":"...","scopes":"..."}'}
-                className="min-h-40 w-full rounded-md border border-border bg-background p-3 font-mono text-sm outline-none focus:border-primary"
-              />
-            </div>
-
-            {error && (
-              <div className="bg-destructive/10 dark:bg-destructive/20 p-3 rounded-sm border border-destructive/30 dark:border-destructive/40">
-                <p className="text-sm text-destructive dark:text-destructive">{error}</p>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <Button onClick={handleImportCliProxyJson} fullWidth disabled={importing || !cliProxyJson.trim()}>
-                {importing ? "Importing..." : "Import CLIProxyAPI JSON"}
-              </Button>
-              <Button onClick={handleBack} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </Modal>
+      {form && !autoDetecting ? <ConnectError>{error}</ConnectError> : null}
+    </ConnectDialog>
   );
 }
 

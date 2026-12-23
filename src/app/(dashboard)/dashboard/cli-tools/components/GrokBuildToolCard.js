@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Card, Button, ModelSelectModal, ManualConfigModal, TerminalBlock } from "@/shared/components";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
-import Image from "next/image";
-import BaseUrlSelect from "./BaseUrlSelect";
 import { rememberEndpoint } from "./cliEndpointPresets";
-import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
-import { Icon } from "@/shared/components/ui/icon";
+import { ModelSelectModal } from "@/shared/components";
+import ConnectionFields from "./ConnectionFields";
+import ToolLayout, { ModelField, previewKey } from "./ToolLayout";
 
 const ENDPOINT = "/api/cli-tools/grok-build-settings";
 const MODEL_SLOT = "9router";
@@ -18,80 +16,27 @@ const SUBAGENT_TYPES = [
   { id: "plan", label: "Plan", help: "Architecture and implementation planning" },
 ];
 
-function ModelField({ label, value, placeholder, onChange, onSelect, disabled, help }) {
-  return (
-    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-      <div className="sm:text-right">
-        <span className="text-xs font-semibold text-foreground sm:text-sm">{label}</span>
-        {help && <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">{help}</p>}
-      </div>
-      <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-      <div className="relative w-full min-w-0">
-        <input
-          type="text"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          className="w-full min-w-0 pl-2 pr-7 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
-        />
-        {value && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-destructive rounded transition-colors"
-            title="Clear (inherit main model for subagents)"
-          >
-            <Icon name="close" className="size-[14px]" />
-          </button>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onSelect}
-        disabled={disabled}
-        className={`w-full sm:w-auto rounded border px-2 py-2 font-mono text-xs transition-colors sm:py-1.5 whitespace-nowrap sm:shrink-0 ${
-          !disabled
-            ? "bg-surface border-border text-foreground hover:border-primary cursor-pointer"
-            : "opacity-50 cursor-not-allowed border-border"
-        }`}
-      >
-        Select
-      </button>
-    </div>
-  );
-}
-
 export default function GrokBuildToolCard({
   tool,
-  isExpanded,
-  onToggle,
   hasActiveProviders,
   apiKeys,
   activeProviders,
   cloudEnabled,
-  initialStatus,
 }) {
   const { getCaps } = useModelCaps();
   const getContextWindow = (model) => getCaps(model)?.contextWindow || null;
-  const initialModel = initialStatus?.settings?.model?.model || "";
-  const initialSubagents = Object.fromEntries(
-    SUBAGENT_TYPES
-      .map((type) => [type.id, initialStatus?.settings?.subagentModels?.[type.id]?.model])
-      .filter(([, model]) => Boolean(model)),
-  );
-  const [grokStatus, setGrokStatus] = useState(initialStatus || null);
+  const [grokStatus, setGrokStatus] = useState(null);
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState(null);
   const [selectedApiKey, setSelectedApiKey] = useState(apiKeys?.[0]?.key || "");
-  const [selectedModel, setSelectedModel] = useState(initialModel);
-  const [subagentModels, setSubagentModels] = useState(initialSubagents);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [subagentModels, setSubagentModels] = useState({});
   const [modelTarget, setModelTarget] = useState(null); // "main" or subagent type
   const [modelAliases, setModelAliases] = useState({});
-  const [showManualConfigModal, setShowManualConfigModal] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
-  const hasFetchedStatus = useRef(Boolean(initialStatus));
+  const hasFetchedStatus = useRef(false);
 
   const configuredModel = grokStatus?.settings?.model;
   const currentBaseUrl = configuredModel?.base_url || "";
@@ -120,7 +65,7 @@ export default function GrokBuildToolCard({
       const data = await res.json();
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
-      console.log("Error fetching model aliases:", error);
+      console.error("Error fetching model aliases:", error);
     }
   }, []);
 
@@ -140,7 +85,6 @@ export default function GrokBuildToolCard({
   }, [hydrateForm]);
 
   useEffect(() => {
-    if (!isExpanded) return;
     let cancelled = false;
     const synchronize = async () => {
       if (!hasFetchedStatus.current) await checkStatus({ hydrate: true });
@@ -148,7 +92,7 @@ export default function GrokBuildToolCard({
     };
     synchronize();
     return () => { cancelled = true; };
-  }, [isExpanded, checkStatus, fetchModelAliases]);
+  }, [checkStatus, fetchModelAliases]);
 
   const getEffectiveBaseUrl = () => {
     const url = customBaseUrl || (typeof window !== "undefined"
@@ -185,7 +129,7 @@ export default function GrokBuildToolCard({
       if (res.ok) {
         // Remember the endpoint so it stays selectable next time
         rememberEndpoint(getEffectiveBaseUrl());
-        setMessage({ type: "success", text: "Main and subagent models applied successfully!" });
+        setMessage({ type: "success", text: "Main and subagent models applied" });
         checkStatus();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to apply settings" });
@@ -204,7 +148,7 @@ export default function GrokBuildToolCard({
       const res = await fetch(ENDPOINT, { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: "Settings reset successfully!" });
+        setMessage({ type: "success", text: "Settings reset" });
         setSelectedModel("");
         setSubagentModels({});
         checkStatus();
@@ -249,128 +193,60 @@ export default function GrokBuildToolCard({
   };
 
   return (
-    <Card padding="xs" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-3 hover:cursor-pointer sm:items-center" onClick={onToggle}>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-8 flex items-center justify-center shrink-0">
-            <Image
-              src={tool.image || "/providers/grok-cli.png"}
-              alt={tool.name}
-              width={32}
-              height={32}
-              className="size-8 object-contain"
-              sizes="32px"
-              onError={(e) => { e.target.style.display = "none"; }}
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="font-mono font-medium text-sm">{tool.name}</h3>
-              {configStatus === "configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-success/30 bg-success/10 text-success dark:text-success">Connected</span>}
-              {configStatus === "not_configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-warning/30 bg-warning/10 text-warning dark:text-warning">Not configured</span>}
-              {configStatus === "other" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-info/30 bg-info/10 text-info dark:text-info">Other</span>}
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{tool.description}</p>
-          </div>
-        </div>
-        <Icon name="expand_more" className={`text-muted-foreground size-[20px] transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-      </div>
+    <>
+      <ToolLayout
+        tool={tool}
+        ready={Boolean(grokStatus)}
+        checking={checking}
+        installed={grokStatus?.installed}
+        state={configStatus}
+        currentUrl={currentBaseUrl}
+        currentExtra={[
+          configuredModel?.model,
+          configuredModel?.context_window ? `${(configuredModel.context_window / 1000).toLocaleString()}K context` : "",
+        ].filter(Boolean).join(" · ")}
+        statusError={grokStatus?.error}
+        install={{ command: "curl -fsSL https://x.ai/cli/install.sh | bash" }}
+        notes={tool.notes}
+        message={message}
+        onApply={handleApply}
+        applying={applying}
+        applyDisabled={!selectedModel}
+        applyHint="Choose a model before applying."
+        onReset={handleReset}
+        resetting={restoring}
+        resetDisabled={!grokStatus?.has9Router}
+        configs={getManualConfigs()}
+        secret={previewKey(selectedApiKey, cloudEnabled)}
+      >
+        <ConnectionFields
+          url={{ value: customBaseUrl || getEffectiveBaseUrl(), onChange: setCustomBaseUrl, requiresExternalUrl: tool.requiresExternalUrl }}
+          apiKey={selectedApiKey}
+          onApiKeyChange={setSelectedApiKey}
+          apiKeys={apiKeys}
+        />
+        <ModelField
+          label="Main model"
+          value={selectedModel}
+          onChange={setSelectedModel}
+          onPick={() => setModelTarget("main")}
+          canPick={hasActiveProviders}
+        />
+        {SUBAGENT_TYPES.map((type) => (
+          <ModelField
+            key={type.id}
+            label={`${type.label} subagent`}
+            hint={type.help}
+            value={subagentModels[type.id] || ""}
+            onChange={(value) => setSubagentModels((current) => ({ ...current, [type.id]: value }))}
+            onPick={() => setModelTarget(type.id)}
+            canPick={hasActiveProviders}
+            placeholder={selectedModel ? `${selectedModel} (inherited)` : "Same as the main model"}
+          />
+        ))}
+      </ToolLayout>
 
-      {isExpanded && (
-        <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4">
-          {checking && <div className="flex items-center gap-2 text-muted-foreground"><Icon name="progress_activity" className="animate-spin" /><span>Checking Grok Build...</span></div>}
-
-          {!checking && grokStatus && !grokStatus.installed && (
-            <div className="flex flex-col gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30">
-              <div className="flex items-start gap-3">
-                <Icon name="warning" className="text-yellow-500" />
-                <div className="flex-1">
-                  <p className="font-medium text-yellow-600 dark:text-yellow-400">Grok Build not detected locally</p>
-                  <div className="mt-2">
-                    <TerminalBlock command="curl -fsSL https://x.ai/cli/install.sh | bash" />
-                  </div>
-                </div>
-              </div>
-              <Button variant="secondary" size="sm" onClick={() => setShowManualConfigModal(true)} className="w-full sm:w-auto"><Icon name="content_copy" className="size-[18px] mr-1" />Manual Config</Button>
-            </div>
-          )}
-
-          {!checking && grokStatus?.installed && (
-            <>
-              <div className="flex flex-col gap-2">
-                {tool.notes?.length > 0 && (
-                  <div className="mb-2 flex flex-col gap-2">
-                    {tool.notes.map((note, index) => (
-                      <div key={index} className={`flex items-start gap-2 rounded p-2 text-xs ${note.type === "warning" ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" : "bg-info/10 text-info dark:text-info"}`}>
-                        <Icon name={note.type === "warning" ? "warning" : "info"} className="mt-0.5 size-[14px]" />
-                        <span>{note.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Select Endpoint</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <BaseUrlSelect value={customBaseUrl || getEffectiveBaseUrl()}
-                  onChange={setCustomBaseUrl}
-                  requiresExternalUrl={tool.requiresExternalUrl}  />
-                </div>
-
-                {configuredModel?.base_url && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                    <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Current</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <span className="min-w-0 truncate rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5">{configuredModel.base_url} · {configuredModel.model}{configuredModel.context_window ? ` · ${(configuredModel.context_window / 1000).toLocaleString()}K ctx` : ""}</span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">API Key</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <ApiKeySelect value={selectedApiKey} onChange={setSelectedApiKey} apiKeys={apiKeys} cloudEnabled={cloudEnabled} />
-                </div>
-
-                <ModelField label="Main Model" value={selectedModel} onChange={setSelectedModel} placeholder="provider/model-id" onSelect={() => setModelTarget("main")} disabled={!hasActiveProviders} />
-
-                <div className="my-1 border-t border-border pt-3">
-                  <div className="mb-2 flex items-start gap-2">
-                    <Icon name="account_tree" className="text-primary size-[16px]" />
-                    <div>
-                      <p className="text-xs font-semibold text-foreground">Subagent model overrides</p>
-                      <p className="text-[10px] text-muted-foreground">Leave blank to inherit Main Model. Each override keeps its own context window.</p>
-                    </div>
-                  </div>
-                </div>
-
-                {SUBAGENT_TYPES.map((type) => (
-                  <ModelField
-                    key={type.id}
-                    label={type.label}
-                    help={type.help}
-                    value={subagentModels[type.id] || ""}
-                    onChange={(value) => setSubagentModels((current) => ({ ...current, [type.id]: value }))}
-                    placeholder={`${selectedModel || "Main Model"} (inherit)`}
-                    onSelect={() => setModelTarget(type.id)}
-                    disabled={!hasActiveProviders}
-                  />
-                ))}
-              </div>
-
-              {message && <div className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs ${message.type === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}><Icon name={message.type === "success" ? "check_circle" : "error"} className="size-[14px]" /><span>{message.text}</span></div>}
-
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <Button variant="primary" size="sm" onClick={handleApply} disabled={!selectedModel} loading={applying} className="w-full sm:w-auto"><Icon name="save" className="size-[14px] mr-1" />Apply</Button>
-                <Button variant="outline" size="sm" onClick={handleReset} disabled={!grokStatus?.has9Router} loading={restoring} className="w-full sm:w-auto"><Icon name="restore" className="size-[14px] mr-1" />Reset</Button>
-                <Button variant="ghost" size="sm" onClick={() => setShowManualConfigModal(true)} className="w-full sm:w-auto"><Icon name="content_copy" className="size-[14px] mr-1" />Manual Config</Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {modelTarget && (
+      {modelTarget ? (
         <ModelSelectModal
           isOpen={Boolean(modelTarget)}
           onClose={() => setModelTarget(null)}
@@ -378,11 +254,9 @@ export default function GrokBuildToolCard({
           selectedModel={modelTarget === "main" ? selectedModel : subagentModels[modelTarget] || ""}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title={modelTarget === "main" ? "Select Main Model for Grok Build" : `Select ${SUBAGENT_TYPES.find((type) => type.id === modelTarget)?.label || "Subagent"} Model`}
+          title={modelTarget === "main" ? "Choose the main model" : "Choose a subagent model"}
         />
-      )}
-
-      <ManualConfigModal isOpen={showManualConfigModal} onClose={() => setShowManualConfigModal(false)} title="Grok Build - Manual Configuration" configs={getManualConfigs()} />
-    </Card>
+      ) : null}
+    </>
   );
 }

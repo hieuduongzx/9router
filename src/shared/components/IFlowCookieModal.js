@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input } from "@/shared/components";
+import Button from "./Button";
+import ConnectDialog, { ConnectError, ConnectStep, ConnectSteps, ConnectSuccess } from "./ConnectDialog";
+import { Label } from "./ui/label";
+import { Textarea } from "./ui/textarea";
 
 /**
  * iFlow Cookie Authentication Modal
@@ -56,72 +59,59 @@ export default function IFlowCookieModal({ isOpen, onSuccess, onClose }) {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="iFlow Cookie Authentication">
-      <div className="space-y-4">
-        {success ? (
-          <div className="text-center py-8">
-            <div className="text-6xl mb-4">✅</div>
-            <p className="text-lg font-medium text-foreground">Authentication Successful!</p>
-            <p className="text-sm text-muted-foreground mt-2">Fresh API key obtained</p>
-          </div>
-        ) : (
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      providerId="iflow"
+      name="iFlow"
+      description="iFlow has no sign-in page for apps. Your browser cookie is exchanged once for a fresh API key."
+      footer={
+        success ? null : (
           <>
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                To get a fresh API key, paste your browser cookie from{" "}
-                <a
-                  href="https://platform.iflow.cn"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  platform.iflow.cn
-                </a>
-              </p>
-              <div className="bg-surface-2 p-3 rounded-sm text-xs space-y-2">
-                <p className="font-medium text-foreground">How to get cookie:</p>
-                <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
-                  <li>Open platform.iflow.cn in your browser</li>
-                  <li>Login to your account</li>
-                  <li>Open DevTools (F12) → Application/Storage → Cookies</li>
-                  <li>Copy the entire cookie string (must include BXAuth)</li>
-                  <li>Paste it below</li>
-                </ol>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-foreground">
-                Cookie String
-              </label>
-              <textarea
+            <Button variant="outline" onClick={handleClose} disabled={loading}>Cancel</Button>
+            <Button onClick={handleSubmit} loading={loading} disabled={!cookie.trim()}>Connect</Button>
+          </>
+        )
+      }
+    >
+      {success ? (
+        <ConnectSuccess name="iFlow" />
+      ) : (
+        <>
+          <ConnectSteps>
+            <ConnectStep title="Sign in to iFlow">
+              <Button
+                variant="outline"
+                icon="open_in_new"
+                className="self-start"
+                onClick={() => window.open("https://platform.iflow.cn", "_blank", "noopener,noreferrer")}
+              >
+                <span>Open platform.iflow.cn</span>
+              </Button>
+            </ConnectStep>
+            <ConnectStep
+              title="Copy the cookie"
+              hint="Open DevTools (F12), then Application, then Cookies. Copy the whole string; it must include BXAuth."
+            />
+            <ConnectStep title="Paste it here">
+              <Label htmlFor="iflow-cookie" className="sr-only">Cookie</Label>
+              <Textarea
+                id="iflow-cookie"
                 value={cookie}
-                onChange={(e) => setCookie(e.target.value)}
-                placeholder="BXAuth=xxx; ..."
-                className="w-full px-3 py-2 bg-surface-2 border border-border rounded-sm text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                onChange={(event) => setCookie(event.target.value)}
+                placeholder="BXAuth=...; ..."
                 rows={4}
                 disabled={loading}
+                autoComplete="off"
+                spellCheck={false}
+                className="max-h-40 break-all font-mono text-[13px]"
               />
-            </div>
-
-            {error && (
-              <div className="p-3 bg-error/10 border border-error/20 rounded-sm">
-                <p className="text-sm text-error">{error}</p>
-              </div>
-            )}
-
-            <div className="flex gap-3 pt-2">
-              <Button variant="secondary" onClick={handleClose} disabled={loading} fullWidth>
-                Cancel
-              </Button>
-              <Button onClick={handleSubmit} loading={loading} fullWidth>
-                Authenticate
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
+            </ConnectStep>
+          </ConnectSteps>
+          <ConnectError>{error}</ConnectError>
+        </>
+      )}
+    </ConnectDialog>
   );
 }
 

@@ -1,9 +1,19 @@
 "use client";
 
+import PropTypes from "prop-types";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
-import Button from "./Button";
-import { Icon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/components/ui/button";
 
+const MAX_NUMBERS = 5;
+
+function pageWindow(current, total) {
+  const end = Math.min(total, Math.max(1, current - 2) + MAX_NUMBERS - 1);
+  const start = Math.max(1, end - MAX_NUMBERS + 1);
+  return Array.from({ length: Math.max(0, end - start + 1) }, (_, index) => start + index);
+}
+
+/** Pagination for lists held in memory: "1–20 of 134", rows per page, page numbers. */
 export default function Pagination({
   currentPage,
   pageSize,
@@ -16,137 +26,73 @@ export default function Pagination({
   const totalPages = Math.ceil(totalItems / pageSize);
   const startItem = totalItems > 0 ? (currentPage - 1) * pageSize + 1 : 0;
   const endItem = Math.min(currentPage * pageSize, totalItems);
+  const numbers = pageWindow(currentPage, totalPages);
 
-  const getPageNumbers = () => {
-    const pages = [];
-    const showMax = 5;
-
-    let start = Math.max(1, currentPage - 2);
-    let end = Math.min(totalPages, start + showMax - 1);
-
-    if (end - start + 1 < showMax) {
-      start = Math.max(1, end - showMax + 1);
-    }
-
-    for (let i = start; i <= end; i++) {
-      pages.push(i);
-    }
-    return pages;
-  };
-
-  const pageNumbers = getPageNumbers();
+  const numberButton = (page) => (
+    <Button
+      key={page}
+      variant={page === currentPage ? "secondary" : "ghost"}
+      size="sm"
+      className={cn("min-w-8 px-2", page !== currentPage && "max-sm:hidden")}
+      onClick={() => onPageChange(page)}
+      aria-label={`Page ${page}`}
+      aria-current={page === currentPage ? "page" : undefined}
+    >
+      {page}
+    </Button>
+  );
+  const gap = (key) => <span key={key} aria-hidden className="px-1 text-muted-foreground max-sm:hidden">…</span>;
 
   return (
-    <div
-      className={cn(
-        "flex flex-col sm:flex-row items-center justify-between gap-4 py-4 px-2",
-        className
-      )}
-    >
-      {/* Info text */}
-      {totalItems > 0 && (
-        <div className="font-mono text-xs text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{startItem}</span> to{" "}
-          <span className="font-semibold text-foreground">{endItem}</span> of{" "}
-          <span className="font-semibold text-foreground">{totalItems}</span> results
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
-        {/* Page size selector */}
-        {onPageSizeChange && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Rows:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className={cn(
-                "h-9 rounded-sm border border-border bg-surface px-2",
-                "font-mono text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40",
-                "cursor-pointer"
-              )}
-              style={{ colorScheme: 'auto' }}
-            >
-              {pageSizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {totalPages > 1 && (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(currentPage - 1)}
-              disabled={currentPage === 1}
-              className="w-9 px-0"
-            >
-              <Icon name="chevron_left" className="size-[18px]" />
-            </Button>
-
-            {pageNumbers[0] > 1 && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onPageChange(1)}
-                  className="w-9 px-0 hidden sm:inline-flex"
-                >
-                  1
-                </Button>
-                {pageNumbers[0] > 2 && (
-                  <span className="text-muted-foreground px-1 hidden sm:inline">...</span>
-                )}
-              </>
-            )}
-
-            {pageNumbers.map((page) => (
-              <Button
-                key={page}
-                variant={currentPage === page ? "primary" : "ghost"}
-                size="sm"
-                onClick={() => onPageChange(page)}
-                className={cn(
-                  "w-9 px-0",
-                  currentPage === page ? "inline-flex" : "hidden sm:inline-flex"
-                )}
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3 text-[13px] text-muted-foreground", className)}>
+      <div className="flex items-center gap-4">
+        {totalItems > 0 ? (
+          <span>
+            <span className="font-semibold text-foreground">{startItem}–{endItem}</span> of {totalItems}
+          </span>
+        ) : null}
+        {onPageSizeChange ? (
+          <label className="flex items-center gap-2">
+            <span>Per page</span>
+            <span className="relative inline-flex">
+              <select
+                value={pageSize}
+                onChange={(event) => onPageSizeChange(Number(event.target.value))}
+                className="h-8 appearance-none rounded-md border border-input bg-card pl-2.5 pr-7 text-foreground outline-none hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35"
               >
-                {page}
-              </Button>
-            ))}
-
-            {pageNumbers[pageNumbers.length - 1] < totalPages && (
-              <>
-                {pageNumbers[pageNumbers.length - 1] < totalPages - 1 && (
-                  <span className="text-muted-foreground px-1 hidden sm:inline">...</span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onPageChange(totalPages)}
-                  className="w-9 px-0 hidden sm:inline-flex"
-                >
-                  {totalPages}
-                </Button>
-              </>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              className="w-9 px-0"
-            >
-              <Icon name="chevron_right" className="size-[18px]" />
-            </Button>
-          </div>
-        )}
+                {pageSizeOptions.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2" />
+            </span>
+          </label>
+        ) : null}
       </div>
+
+      {totalPages > 1 ? (
+        <nav aria-label="Pages" className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page">
+            <ChevronLeft aria-hidden />
+          </Button>
+          {numbers[0] > 1 ? numberButton(1) : null}
+          {numbers[0] > 2 ? gap("start") : null}
+          {numbers.map(numberButton)}
+          {numbers[numbers.length - 1] < totalPages - 1 ? gap("end") : null}
+          {numbers[numbers.length - 1] < totalPages ? numberButton(totalPages) : null}
+          <Button variant="outline" size="icon-sm" onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages} aria-label="Next page">
+            <ChevronRight aria-hidden />
+          </Button>
+        </nav>
+      ) : null}
     </div>
   );
 }
+
+Pagination.propTypes = {
+  currentPage: PropTypes.number.isRequired,
+  pageSize: PropTypes.number.isRequired,
+  totalItems: PropTypes.number.isRequired,
+  onPageChange: PropTypes.func.isRequired,
+  onPageSizeChange: PropTypes.func,
+  pageSizeOptions: PropTypes.arrayOf(PropTypes.number),
+  className: PropTypes.string,
+};

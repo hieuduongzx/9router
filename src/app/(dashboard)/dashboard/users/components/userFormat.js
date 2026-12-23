@@ -10,12 +10,17 @@ export const CREDIT_FORMAT = new Intl.NumberFormat("en-US", {
   currency: "USD",
   minimumFractionDigits: 2,
 });
-export const COST_FORMAT = new Intl.NumberFormat("en-US", {
+const SMALL_COST_FORMAT = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
 });
+
+/** Spend in cents, except under a cent, where rounding would show $0.00 for real usage. */
+export const COST_FORMAT = {
+  format: (value) => (value > 0 && value < 0.01 ? SMALL_COST_FORMAT : CREDIT_FORMAT).format(value || 0),
+};
 
 export function formatDate(value) {
   if (!value) return "—";
@@ -40,6 +45,20 @@ export function formatSignedCredit(creditCents = 0) {
   return amount;
 }
 
+/** A balance under this is worth a warning (cents). */
+export const LOW_CREDIT_CENTS = 100;
+
+/**
+ * "empty", "low" or "". Only accounts the billing gate charges count:
+ * administrators keep working at a zero balance, so flagging them is noise.
+ */
+export function balanceState(user) {
+  if (!user?.isActive || user.role === "admin") return "";
+  const cents = user.creditCents || 0;
+  if (cents <= 0) return "empty";
+  return cents < LOW_CREDIT_CENTS ? "low" : "";
+}
+
 export function initials(username) {
   return String(username || "?").trim().charAt(0).toUpperCase() || "?";
 }
@@ -53,7 +72,7 @@ export function maskKey(fullKey) {
 export function ledgerLabel(entry) {
   if (entry?.note) return entry.note;
   switch (entry?.type) {
-    case "signup_bonus": return "Signup credit";
+    case "signup_bonus": return "Sign-up credit";
     case "usage": return "API usage charge";
     case "topup": return "Top-up";
     case "deduction": return "Deduction";

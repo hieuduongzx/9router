@@ -21,8 +21,9 @@ const badgeVariants = cva(
           "bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90",
         outline: "ring-1 ring-inset ring-input text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         // Tinted variants: readable at 11–12px on both grounds, unlike a solid
-        // fill that has to fight the card behind it.
-        success: "bg-success/12 text-success",
+        // fill that has to fight the card behind it. Success stays neutral (its dot
+        // is green): colour is for the rows that need attention.
+        success: "bg-secondary text-foreground",
         warning: "bg-warning/13 text-warning",
         info: "bg-info/12 text-info",
         error: "bg-destructive/10 text-destructive",

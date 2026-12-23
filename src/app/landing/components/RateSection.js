@@ -69,7 +69,7 @@ function RateBoard({ picked, onPick }) {
           <TableBody className="max-md:block">
             {rows.map((model) => (
               <TableRow key={model.id} className="max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-1 max-md:px-5 max-md:py-3.5">
-                <TableCell className="max-md:col-span-2 max-md:p-0">
+                <TableCell className="max-md:col-span-2 max-md:p-0!">
                   <span className="flex min-w-0 items-center gap-3">
                     <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
                     <span className="min-w-0">
@@ -80,11 +80,11 @@ function RateBoard({ picked, onPick }) {
                 </TableCell>
                 <TableCell numeric className="max-md:hidden">{formatRate(model.pricing?.input)}</TableCell>
                 <TableCell numeric className="max-md:hidden">{formatRate(model.pricing?.output)}</TableCell>
-                <TableCell numeric className="text-[15px] font-semibold max-md:p-0 max-md:text-left">
+                <TableCell numeric className="text-[15px] font-semibold max-md:p-0! max-md:text-left">
                   <span className="block text-xs font-medium text-muted-foreground md:hidden">Input tokens</span>
                   {tokensForBalance(picked, model.pricing?.input)}
                 </TableCell>
-                <TableCell numeric className="text-[15px] font-semibold max-md:p-0 max-md:text-left">
+                <TableCell numeric className="text-[15px] font-semibold max-md:p-0! max-md:text-left">
                   <span className="block text-xs font-medium text-muted-foreground md:hidden">Output tokens</span>
                   {tokensForBalance(picked, model.pricing?.output)}
                 </TableCell>

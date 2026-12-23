@@ -46,7 +46,7 @@ export async function GET(request) {
       samlConfigured,
       samlLoginLabel: (settings.samlLoginLabel || "Sign in with SAML SSO").trim() || "Sign in with SAML SSO",
       hasPassword: !!settings.password,
-      registrationEnabled: !ssoOnly || !selectedSsoConfigured,
+      registrationEnabled: settings.registrationEnabled !== false && (!ssoOnly || !selectedSsoConfigured),
       authenticated,
       displayName: samlLogin
         ? (samlName || samlEmail || "SAML user")

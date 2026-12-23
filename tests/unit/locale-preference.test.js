@@ -13,6 +13,7 @@ describe("dashboard locale preference", () => {
     });
     vi.stubGlobal("document", {
       cookie: "",
+      readyState: "complete",
       body: {},
       createTreeWalker: () => ({ nextNode: () => null }),
     });

@@ -1,132 +1,97 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import Card from "./Card";
+import { useNotificationStore } from "@/store/notificationStore";
 import Select from "./Select";
-import Badge from "./Badge";
-import { Icon } from "@/shared/components/ui/icon";
 
-const NONE_PROXY_POOL_VALUE = "__none__";
-const STRATEGIES = [
-  { value: "none", label: "None (single pool)" },
-  { value: "round-robin", label: "Round-robin" },
-  { value: "random", label: "Random" },
-];
+const DIRECT = "__none__";
+const ROTATE = { "round-robin": "Every pool in turn", random: "A random pool each time" };
 
+async function loadJson(url) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load the proxy settings");
+  return response.json();
+}
+
+/** A provider that needs no sign-in has no connections; the only choice is how to reach it. */
 export default function NoAuthProxyCard({ providerId }) {
+  const notify = useNotificationStore();
   const [proxyPools, setProxyPools] = useState([]);
-  const [proxyPoolId, setProxyPoolId] = useState(NONE_PROXY_POOL_VALUE);
-  const [rotateStrategy, setRotateStrategy] = useState("none");
+  const [choice, setChoice] = useState(DIRECT);
   const [saving, setSaving] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      fetch("/api/proxy-pools?isActive=true", { cache: "no-store" }).then((r) => r.ok ? r.json() : { proxyPools: [] }),
-      fetch("/api/settings", { cache: "no-store" }).then((r) => r.ok ? r.json() : {}),
-    ]).then(([poolData, settingsData]) => {
-      if (cancelled) return;
-      setProxyPools(poolData.proxyPools || []);
-      const override = (settingsData.providerStrategies || {})[providerId] || {};
-      setProxyPoolId(override.proxyPoolId || NONE_PROXY_POOL_VALUE);
-      setRotateStrategy(override.rotateStrategy || "none");
-    }).catch(() => {});
+    Promise.all([loadJson("/api/proxy-pools?isActive=true"), loadJson("/api/settings")])
+      .then(([poolData, settings]) => {
+        if (cancelled) return;
+        const saved = settings.providerStrategies?.[providerId] || {};
+        setProxyPools(poolData.proxyPools || []);
+        setChoice(saved.rotateStrategy || saved.proxyPoolId || DIRECT);
+      })
+      .catch((error) => { if (!cancelled) notify.error(error.message); });
     return () => { cancelled = true; };
-  }, [providerId]);
+  }, [providerId, notify]);
 
-  const save = useCallback(async (poolId, strategy) => {
+  const save = async (next) => {
+    const previous = choice;
+    setChoice(next);
     setSaving(true);
     try {
-      const res = await fetch("/api/settings", { cache: "no-store" });
-      const data = res.ok ? await res.json() : {};
-      const current = data.providerStrategies || {};
-      const override = { ...(current[providerId] || {}) };
-      if (poolId === NONE_PROXY_POOL_VALUE) delete override.proxyPoolId;
-      else override.proxyPoolId = poolId;
-      if (strategy === "none") delete override.rotateStrategy;
-      else override.rotateStrategy = strategy;
-      const updated = { ...current };
+      const strategies = (await loadJson("/api/settings")).providerStrategies || {};
+      const { proxyPoolId, rotateStrategy, ...override } = strategies[providerId] || {};
+      if (next in ROTATE) {
+        // Rotation uses every active pool; the single pool is kept for when it is turned off.
+        override.rotateStrategy = next;
+        if (proxyPoolId) override.proxyPoolId = proxyPoolId;
+      } else if (next !== DIRECT) {
+        override.proxyPoolId = next;
+      }
+      const updated = { ...strategies, [providerId]: override };
       if (Object.keys(override).length === 0) delete updated[providerId];
-      else updated[providerId] = override;
-      await fetch("/api/settings", {
+      const response = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ providerStrategies: updated }),
       });
-      setSavedFlash(true);
-      setTimeout(() => setSavedFlash(false), 1500);
-    } catch (e) {
-      console.log("Save proxy config error:", e);
+      if (!response.ok) throw new Error("Could not save the proxy");
+      notify.success("Proxy saved");
+    } catch (error) {
+      setChoice(previous);
+      notify.error(error.message);
     } finally {
       setSaving(false);
     }
-  }, [providerId]);
-
-  const handlePoolChange = (newPoolId) => {
-    setProxyPoolId(newPoolId);
-    save(newPoolId, rotateStrategy);
-  };
-
-  const handleStrategyChange = (newStrategy) => {
-    setRotateStrategy(newStrategy);
-    save(proxyPoolId, newStrategy);
   };
 
   const canRotate = proxyPools.length >= 2;
-  const isRotation = rotateStrategy !== "none";
+  const options = [
+    { value: DIRECT, label: "No proxy" },
+    ...proxyPools.map((pool) => ({ value: pool.id, label: pool.name })),
+    // A saved choice stays listed even when its pools are gone, so the select shows the truth.
+    ...Object.entries(ROTATE).filter(([value]) => canRotate || choice === value).map(([value, label]) => ({ value, label })),
+  ];
+  if (!options.some((option) => option.value === choice)) options.push({ value: choice, label: "Pool missing or inactive" });
 
   return (
-    <Card>
-      <div className="flex items-center gap-3 mb-4">
-        <div className="inline-flex items-center justify-center w-10 h-10 bg-success/10 text-success">
-          <Icon name="lock_open" className="size-[20px]" />
-        </div>
-        <div className="flex-1">
-          <p className="text-sm font-medium">No authentication required</p>
-          <p className="text-xs text-muted-foreground">This provider is ready to use. Optionally route requests through a proxy pool to bypass IP-based limits.</p>
-        </div>
-        {savedFlash && <Badge variant="success" size="sm">Saved</Badge>}
-      </div>
-
+    <section className="rounded-xl border bg-card p-4 sm:p-5">
+      <h2 className="text-base font-semibold">No sign-in needed</h2>
+      <p className="mt-0.5 text-sm text-muted-foreground">This provider is ready to use.</p>
       <Select
-        label="Proxy Pool"
-        value={proxyPoolId}
-        onChange={(e) => handlePoolChange(e.target.value)}
-        disabled={saving || isRotation}
-        options={[
-          { value: NONE_PROXY_POOL_VALUE, label: "None (direct)" },
-          ...proxyPools.map((pool) => ({ value: pool.id, label: pool.name })),
-        ]}
-        hint={isRotation ? "Pool selector is ignored when rotation is active — all active pools are used." : undefined}
+        className="mt-5 max-w-sm"
+        label="Proxy"
+        value={choice}
+        onChange={(event) => save(event.target.value)}
+        disabled={saving}
+        options={options}
+        hint={proxyPools.length === 0
+          ? "Add a proxy pool to send these requests through another address."
+          : canRotate
+            ? "Requests count against the proxy's address instead of this server's."
+            : "Add a second active pool to rotate between them."}
       />
-
-      <div className="flex flex-col gap-2 mt-4">
-        <label className="text-sm font-medium text-foreground">Rotation Strategy</label>
-        <select
-          value={rotateStrategy}
-          onChange={(e) => handleStrategyChange(e.target.value)}
-          disabled={saving}
-          className="py-2 px-3 text-sm text-foreground bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md focus:ring-1 focus:ring-primary/30 focus:border-primary/50 focus:outline-none transition-all disabled:opacity-50"
-        >
-          {STRATEGIES.map((s) => (
-            <option key={s.value} value={s.value} disabled={s.value !== "none" && !canRotate}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-muted-foreground">
-          {!canRotate
-            ? `Need at least 2 active proxy pools for rotation.`
-            : isRotation
-              ? rotateStrategy === "round-robin"
-                ? `Rotating through all ${proxyPools.length} active pools in order. State is in-memory (resets on restart).`
-                : `Picking a random pool from ${proxyPools.length} active pools each request.`
-              : `Uses the selected pool above. Set to Round-robin or Random to rotate across all active pools.`}
-        </p>
-      </div>
-    </Card>
+    </section>
   );
 }
 

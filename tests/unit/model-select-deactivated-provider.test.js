@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
 import { getDeactivatedProviderIds } from "@/shared/utils/connectionStatus.js";
+import { buildModelGroups } from "@/shared/utils/selectableModels.js";
 
 describe("getDeactivatedProviderIds", () => {
   it("identifies providers with connections where all are isActive === false", () => {
@@ -43,24 +43,31 @@ describe("getDeactivatedProviderIds", () => {
   });
 });
 
-describe("ModelSelectModal source verification for deactivated providers", () => {
-  const fileUrl = new URL("../../src/shared/components/ModelSelectModal.js", import.meta.url);
-  const src = fs.readFileSync(fileUrl, "utf-8");
+// The picker's grouping lives in selectableModels, so these check what it offers.
+describe("the model picker and deactivated providers", () => {
+  const node = "openai-compatible-chat-1";
+  const custom = {
+    providerNodes: [{ id: node, name: "Local relay" }],
+    customModels: [{ providerAlias: node, id: "llama", name: "Llama" }],
+  };
 
-  it("imports and uses getDeactivatedProviderIds", () => {
-    expect(src).toContain("getDeactivatedProviderIds");
-    expect(src).toContain("deactivatedProviderIds");
+  it("leaves out a provider whose accounts are all off", () => {
+    const connections = [{ provider: "gemini", isActive: false }, { provider: "deepseek", isActive: true }];
+    const groups = buildModelGroups({ connections, allConnections: connections });
+    expect(groups).not.toHaveProperty("gemini");
+    expect(groups).toHaveProperty("deepseek");
   });
 
-  it("filters compatibleNodeIds by !deactivatedProviderIds.has(alias)", () => {
-    expect(src).toMatch(/!deactivatedProviderIds\.has\(alias\)/);
+  it("leaves out a compatible node whose accounts are all off", () => {
+    expect(buildModelGroups({ ...custom, connections: [], allConnections: [{ provider: node, isActive: false }] })).not.toHaveProperty(node);
   });
 
-  it("filters providerIdsToShow by !deactivatedProviderIds.has(id)", () => {
-    expect(src).toMatch(/!deactivatedProviderIds\.has\(id\)/);
+  it("keeps a compatible node that has models but no account", () => {
+    expect(buildModelGroups({ ...custom, connections: [], allConnections: [] })).toHaveProperty(node);
   });
 
-  it("fetches /api/providers on modal open", () => {
-    expect(src).toContain('fetch("/api/providers")');
+  it("keeps a provider with one account still on", () => {
+    const allConnections = [{ provider: "gemini", isActive: false }, { provider: "gemini", isActive: true }];
+    expect(buildModelGroups({ connections: [allConnections[1]], allConnections })).toHaveProperty("gemini");
   });
 });

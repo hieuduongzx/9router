@@ -1,26 +1,20 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Card, Button, ModelSelectModal, ManualConfigModal } from "@/shared/components";
-import Image from "next/image";
-import BaseUrlSelect from "./BaseUrlSelect";
 import { rememberEndpoint } from "./cliEndpointPresets";
-import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
-import { Icon } from "@/shared/components/ui/icon";
+import { ModelSelectModal } from "@/shared/components";
+import ConnectionFields from "./ConnectionFields";
+import ToolLayout, { ModelField, previewKey } from "./ToolLayout";
 
 export default function OpenClawToolCard({
   tool,
-  isExpanded,
-  onToggle,
-  baseUrl,
   hasActiveProviders,
   apiKeys,
   activeProviders,
   cloudEnabled,
-  initialStatus,
 }) {
-  const [openclawStatus, setOpenclawStatus] = useState(initialStatus || null);
+  const [openclawStatus, setOpenclawStatus] = useState(null);
   const [checkingOpenclaw, setCheckingOpenclaw] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -31,7 +25,6 @@ export default function OpenClawToolCard({
   const [agentModalFor, setAgentModalFor] = useState(null); // agentId opening modal
   const [modalOpen, setModalOpen] = useState(false);
   const [modelAliases, setModelAliases] = useState({});
-  const [showManualConfigModal, setShowManualConfigModal] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
   const hasInitializedModel = useRef(false);
 
@@ -53,15 +46,9 @@ export default function OpenClawToolCard({
   }, [apiKeys, selectedApiKey]);
 
   useEffect(() => {
-    if (initialStatus) setOpenclawStatus(initialStatus);
-  }, [initialStatus]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      if (!openclawStatus) checkOpenclawStatus();
-      fetchModelAliases();
-    }
-  }, [isExpanded]);
+    checkOpenclawStatus();
+    fetchModelAliases();
+  }, []);
 
   const fetchModelAliases = async () => {
     try {
@@ -69,7 +56,7 @@ export default function OpenClawToolCard({
       const data = await res.json();
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
-      console.log("Error fetching model aliases:", error);
+      console.error("Error fetching model aliases:", error);
     }
   };
 
@@ -148,7 +135,7 @@ export default function OpenClawToolCard({
       if (res.ok) {
         // Remember the endpoint so it stays selectable next time
         rememberEndpoint(getEffectiveBaseUrl());
-        setMessage({ type: "success", text: "Settings applied successfully!" });
+        setMessage({ type: "success", text: "Settings applied" });
         checkOpenclawStatus();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to apply settings" });
@@ -167,7 +154,7 @@ export default function OpenClawToolCard({
       const res = await fetch("/api/cli-tools/openclaw-settings", { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: "Settings reset successfully!" });
+        setMessage({ type: "success", text: "Settings reset" });
         setSelectedModel("");
         setSelectedApiKey("");
         checkOpenclawStatus();
@@ -230,156 +217,66 @@ export default function OpenClawToolCard({
   };
 
   return (
-    <Card padding="xs" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-3 hover:cursor-pointer sm:items-center" onClick={onToggle}>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-8 flex items-center justify-center shrink-0">
-            <Image src="/providers/openclaw.png" alt={tool.name} width={32} height={32} className="size-8 object-contain" sizes="32px" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="font-mono font-medium text-sm">{tool.name}</h3>
-              {configStatus === "configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-success/30 bg-success/10 text-success dark:text-success">Connected</span>}
-              {configStatus === "not_configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-warning/30 bg-warning/10 text-warning dark:text-warning">Not configured</span>}
-              {configStatus === "other" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-info/30 bg-info/10 text-info dark:text-info">Other</span>}
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{tool.description}</p>
-          </div>
-        </div>
-        <Icon name="expand_more" className={`text-muted-foreground size-[20px] transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-      </div>
+    <>
+      <ToolLayout
+        tool={tool}
+        ready={Boolean(openclawStatus)}
+        checking={checkingOpenclaw}
+        installed={openclawStatus?.installed}
+        state={configStatus}
+        currentUrl={currentBaseUrl}
+        statusError={openclawStatus?.error}
+        install={{}}
+        notes={tool.notes}
+        message={message}
+        onApply={handleApplySettings}
+        applying={applying}
+        applyDisabled={!selectedModel}
+        applyHint="Choose a model before applying."
+        onReset={handleResetSettings}
+        resetting={restoring}
+        resetDisabled={!openclawStatus?.has9Router}
+        configs={getManualConfigs()}
+        secret={previewKey(selectedApiKey, cloudEnabled)}
+      >
+        <ConnectionFields
+          url={{ value: customBaseUrl || getDisplayUrl(), onChange: setCustomBaseUrl, requiresExternalUrl: tool.requiresExternalUrl }}
+          apiKey={selectedApiKey}
+          onApiKeyChange={setSelectedApiKey}
+          apiKeys={apiKeys}
+        />
+        <ModelField
+          label="Default model"
+          value={selectedModel}
+          onChange={setSelectedModel}
+          onPick={() => { setAgentModalFor(null); setModalOpen(true); }}
+          canPick={hasActiveProviders}
+        />
+        {(openclawStatus?.agents || []).filter((agent) => agent.agentDir).map((agent) => (
+          <ModelField
+            key={agent.id}
+            label={`Agent ${agent.name || agent.id}`}
+            hint="Leave empty to use the default model."
+            value={agentModels[agent.id] || ""}
+            onChange={(value) => setAgentModels((prev) => ({ ...prev, [agent.id]: value }))}
+            onPick={() => { setAgentModalFor(agent.id); setModalOpen(true); }}
+            canPick={hasActiveProviders}
+            placeholder={selectedModel || "provider/model-id"}
+          />
+        ))}
+      </ToolLayout>
 
-      {isExpanded && (
-        <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4">
-          {checkingOpenclaw && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Icon name="progress_activity" className="animate-spin" />
-              <span>Checking Open Claw CLI...</span>
-            </div>
-          )}
-
-          {!checkingOpenclaw && openclawStatus && !openclawStatus.installed && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30">
-                <div className="flex items-start gap-3">
-                  <Icon name="warning" className="text-yellow-500" />
-                  <div className="flex-1">
-                    <p className="font-medium text-yellow-600 dark:text-yellow-400">Open Claw CLI not detected locally</p>
-                    <p className="text-sm text-muted-foreground">Manual configuration is still available if 9router is deployed on a remote server.</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pl-9">
-                  <Button variant="secondary" size="sm" onClick={() => setShowManualConfigModal(true)} className="!bg-yellow-500/20 !border-yellow-500/40 !text-yellow-700 dark:!text-yellow-300 hover:!bg-yellow-500/30">
-                    <Icon name="content_copy" className="size-[18px] mr-1" />
-                    Manual Config
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!checkingOpenclaw && openclawStatus?.installed && (
-            <>
-              <div className="flex flex-col gap-2">
-                {/* Endpoint (selector) */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Select Endpoint</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <BaseUrlSelect value={customBaseUrl || getDisplayUrl()}
-                  onChange={setCustomBaseUrl}
-                  requiresExternalUrl={tool.requiresExternalUrl}  />
-                </div>
-
-                {/* Current configured */}
-                {openclawStatus?.settings?.models?.providers?.["9router"]?.baseUrl && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                    <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Current</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <span className="min-w-0 truncate rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5">
-                      {openclawStatus.settings.models.providers["9router"].baseUrl}
-                    </span>
-                  </div>
-                )}
-
-                {/* API Key */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">API Key</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <ApiKeySelect value={selectedApiKey} onChange={setSelectedApiKey} apiKeys={apiKeys} cloudEnabled={cloudEnabled} />
-                </div>
-
-                {/* Default Model */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Default Model</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <div className="relative w-full min-w-0">
-                    <input type="text" value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} placeholder="provider/model-id" className="w-full min-w-0 pl-2 pr-7 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5" />
-                    {selectedModel && <button onClick={() => setSelectedModel("")} className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-destructive rounded transition-colors" title="Clear"><Icon name="close" className="size-[14px]" /></button>}
-                  </div>
-                  <button onClick={() => { setAgentModalFor(null); setModalOpen(true); }} disabled={!hasActiveProviders} className={`w-full sm:w-auto rounded border px-2 py-2 font-mono text-xs transition-colors sm:py-1.5 whitespace-nowrap sm:shrink-0 ${hasActiveProviders ? "bg-surface border-border text-foreground hover:border-primary cursor-pointer" : "opacity-50 cursor-not-allowed border-border"}`}>Select</button>
-                </div>
-
-                {/* Per-agent model overrides */}
-                {(openclawStatus.agents || []).filter(a => a.agentDir).map((agent) => (
-                  <div key={agent.id} className="flex items-center gap-2 pl-4">
-                    <span className="w-32 shrink-0 text-xs text-primary text-right truncate" title={agent.name || agent.id}>Agent {agent.name || agent.id}</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <div className="relative w-full min-w-0">
-                      <input
-                        type="text"
-                        value={agentModels[agent.id] || ""}
-                        onChange={(e) => setAgentModels(prev => ({ ...prev, [agent.id]: e.target.value }))}
-                        placeholder={`default (${selectedModel || "provider/model-id"})`}
-                        className="w-full min-w-0 pl-2 pr-7 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
-                      />
-                      {agentModels[agent.id] && <button onClick={() => setAgentModels(prev => ({ ...prev, [agent.id]: "" }))} className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-destructive rounded transition-colors" title="Clear"><Icon name="close" className="size-[14px]" /></button>}
-                    </div>
-                    <button onClick={() => { setAgentModalFor(agent.id); setModalOpen(true); }} disabled={!hasActiveProviders} className={`w-full sm:w-auto rounded border px-2 py-2 font-mono text-xs transition-colors sm:py-1.5 whitespace-nowrap sm:shrink-0 ${hasActiveProviders ? "bg-surface border-border text-foreground hover:border-primary cursor-pointer" : "opacity-50 cursor-not-allowed border-border"}`}>Select</button>
-                  </div>
-                ))}
-              </div>
-
-              {message && (
-                <div className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs ${message.type === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
-                  <Icon name={message.type === "success" ? "check_circle" : "error"} className="size-[14px]" />
-                  <span>{message.text}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-                <Button variant="primary" size="sm" onClick={handleApplySettings} disabled={!selectedModel} loading={applying}>
-                  <Icon name="save" className="size-[14px] mr-1" />Apply
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleResetSettings} disabled={!openclawStatus?.has9Router} loading={restoring}>
-                  <Icon name="restore" className="size-[14px] mr-1" />Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setShowManualConfigModal(true)}>
-                  <Icon name="content_copy" className="size-[14px] mr-1" />Manual Config
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {modalOpen && (
+      {modalOpen ? (
         <ModelSelectModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
           onSelect={handleModelSelect}
-          selectedModel={selectedModel}
+          selectedModel={agentModalFor ? agentModels[agentModalFor] || "" : selectedModel}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title="Select Model for Open Claw"
+          title="Choose a model for Open Claw"
         />
-      )}
-
-      <ManualConfigModal
-        isOpen={showManualConfigModal}
-        onClose={() => setShowManualConfigModal(false)}
-        title="Open Claw - Manual Configuration"
-        configs={getManualConfigs()}
-      />
-    </Card>
+      ) : null}
+    </>
   );
 }

@@ -1,631 +1,433 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
-import { Button, Badge, Icon, Input, Modal, SegmentedControl, Select } from "@/shared/components";
+import { parseAzureDeploymentNames } from "open-sse/providers/azureDeployment.js";
+import { Badge, Button, Input, Modal, SegmentedControl, Select } from "@/shared/components";
+import { Icon } from "@/shared/components/ui/icon";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Label } from "@/shared/components/ui/label";
+import { Textarea } from "@/shared/components/ui/textarea";
+import AzureDeploymentPoolFields from "@/shared/components/AzureDeploymentPoolFields";
 import { AI_PROVIDERS } from "@/shared/constants/providers";
-import { planBulkAdd } from "@/shared/utils/bulkAdd";
+import { nextConnectionName, planBulkAdd } from "@/shared/utils/bulkAdd";
+import { requestJson } from "../request";
 
-const BULK_PLACEHOLDER = `name1|sk-key1\nname2|sk-key2\nsk-key-only-auto-named`;
+const NO_POOL = "__none__";
+const isQoder = (provider) => provider === "qoder" || provider === "qoder-cn";
 
-export default function AddApiKeyModal({ isOpen, provider, providerName, isCompatible, isAnthropic, authType, authHint, website, proxyPools, error, existingNames, onSave, onBulkDone, onClose }) {
-  const NONE_PROXY_POOL_VALUE = "__none__";
+function credentialWords(provider, isCookie) {
+  if (isCookie) return { label: "Cookie value", placeholder: provider === "grok-web" ? "sso=… or just the value" : "eyJhbGciOi…" };
+  if (isQoder(provider)) return { label: "Personal access token (PAT)", placeholder: "pt-…" };
+  return { label: "API key", placeholder: provider === "xai" ? "xai-…" : "" };
+}
+
+function bulkWords(provider) {
+  if (provider === "cloudflare-ai") return { format: "name|apiKey|accountId", example: "work|sk-key1|acc123456\nhome|sk-key2|def789012" };
+  if (isQoder(provider)) return { format: "name|pt-…", example: "work|pt-xxxxx\npt-only-named-for-you" };
+  return { format: "name|apiKey", example: "work|sk-key1\nsk-key-only-named-for-you" };
+}
+
+async function validateKey(provider, apiKey, providerSpecificData) {
+  try {
+    const data = await requestJson("/api/providers/validate", { method: "POST", body: { provider, apiKey, providerSpecificData } });
+    return Boolean(data.valid);
+  } catch {
+    return false;
+  }
+}
+
+function FieldGroup({ title, children }) {
+  return (
+    <fieldset className="flex flex-col gap-4 border-t pt-5">
+      <legend className="sr-only">{title}</legend>
+      <p aria-hidden className="text-sm font-semibold">{title}</p>
+      {children}
+    </fieldset>
+  );
+}
+
+FieldGroup.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };
+
+/**
+ * Add one credential, or paste many. Mounted while open, so each opening starts fresh.
+ * `onSave` rejects with the server's message, shown beside the form.
+ */
+export default function AddApiKeyModal({
+  provider, providerName, isCompatible, isAnthropic, authType, authHint, website,
+  proxyPools, existingNames, connectionCount, onSave, onBulkDone, onClose,
+}) {
+  const registry = AI_PROVIDERS[provider] || {};
   const isOllamaLocal = provider === "ollama-local";
-  const isCookie = authType === "cookie";
-  const isXaiApiKey = provider === "xai" && !isCookie;
-  const credentialLabel = isCookie ? "Cookie Value" : provider === "qoder" || provider === "qoder-cn" ? "Personal Access Token (PAT)" : "API Key";
-  const credentialPlaceholder = isCookie
-    ? (provider === "grok-web" ? "sso=xxxxx... or just the raw value" : "eyJhbGciOi...")
-    : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : "");
-
   const isAzure = provider === "azure";
-  const isCloudflareAi = provider === "cloudflare-ai";
-  // Capability, not identity: gating this on `provider === "bedrock"` left bedrock-xai with no
-  // way to enter a profile at all, which is the same mistake as hardcoding the API-key exemption.
-  const usesAwsCredentialForm =
-    AI_PROVIDERS?.[provider]?.credentialForm === "aws";
-  // Registry-declared: names the providerSpecificData field that stands in for an API key, so
-  // a provider whose credential lives outside the key field can be saved without one.
-  const apiKeyOptionalWith = AI_PROVIDERS?.[provider]?.apiKeyOptionalWith || null;
-  const providerRegions = AI_PROVIDERS?.[provider]?.regions || null;
-  const defaultRegion = AI_PROVIDERS?.[provider]?.defaultRegion || providerRegions?.[0]?.id || "";
+  const isCloudflare = provider === "cloudflare-ai";
+  const isCookie = authType === "cookie";
+  // Read from the registry, not the id: more than one provider signs with AWS credentials.
+  const usesAws = registry.credentialForm === "aws";
+  const regions = registry.regions || null;
+  const { label: credentialLabel, placeholder: credentialPlaceholder } = credentialWords(provider, isCookie);
+  const bulk = bulkWords(provider);
+  // Priority 1 is the front of the line; a new connection joins the back unless told otherwise.
+  const lastPlace = connectionCount + 1;
 
-  const [formData, setFormData] = useState({
-    name: "",
+  const [mode, setMode] = useState("single");
+  const [form, setForm] = useState(() => ({
+    name: nextConnectionName(isOllamaLocal ? "Ollama Local" : providerName || provider, existingNames),
     apiKey: "",
     defaultModel: "",
-    priority: 1,
-    proxyPoolId: NONE_PROXY_POOL_VALUE,
+    priority: String(lastPlace),
+    proxyPoolId: NO_POOL,
     ollamaHostUrl: "",
-  });
-  const [azureData, setAzureData] = useState({
+  }));
+  const [azure, setAzure] = useState({
     azureEndpoint: "",
     apiVersion: "2024-10-01-preview",
     deployment: "",
+    deploymentMode: "fixed",
+    deploymentNames: "",
     organization: "",
   });
-  const [cloudflareData, setCloudflareData] = useState({ accountId: "" });
-  const [bedrockData, setBedrockData] = useState({
-    profile: "",
-    region: "",
-    accessKeyId: "",
-    sessionToken: "",
-  });
-  const [region, setRegion] = useState(defaultRegion);
+  const [accountId, setAccountId] = useState("");
+  const [aws, setAws] = useState({ profile: "", region: "", accessKeyId: "", sessionToken: "" });
+  const [region, setRegion] = useState(registry.defaultRegion || regions?.[0]?.id || "");
   const [showSecret, setShowSecret] = useState(false);
-  const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [cliDetecting, setCliDetecting] = useState(false);
-  const [cliDetectError, setCliDetectError] = useState(null);
-  const [mode, setMode] = useState("single"); // "single" | "bulk"
+  const [error, setError] = useState("");
+  const [detecting, setDetecting] = useState(false);
   const [bulkText, setBulkText] = useState("");
-  const [bulkResult, setBulkResult] = useState(null); // { success, failed }
+  const [bulkResult, setBulkResult] = useState(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setFormData({
-        name: "",
-        apiKey: "",
-        defaultModel: "",
-        priority: 1,
-        proxyPoolId: NONE_PROXY_POOL_VALUE,
-        ollamaHostUrl: "",
-      });
-      setAzureData({
-        azureEndpoint: "",
-        apiVersion: "2024-10-01-preview",
-        deployment: "",
-        organization: "",
-      });
-      setCloudflareData({ accountId: "" });
-      setBedrockData({
-        profile: "",
-        region: "",
-        accessKeyId: "",
-        sessionToken: "",
-      });
-      setRegion(defaultRegion);
-      setShowSecret(false);
-      setValidationResult(null);
-      setCliDetectError(null);
-      setMode("single");
-      setBulkText("");
-      setBulkResult(null);
-    }
-  }, [isOpen, provider, defaultRegion]);
+  const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
+  const editCredential = (change) => { setCheckResult(null); change(); };
+  const azurePool = parseAzureDeploymentNames(azure.deploymentNames);
 
-  const handleCommandCodeAutoImport = async () => {
-    setCliDetecting(true);
-    setCliDetectError(null);
-    try {
-      const res = await fetch("/api/oauth/commandcode/auto-import");
-      const data = await res.json();
-      if (data.found && data.apiKey) {
-        setFormData((prev) => ({
-          ...prev,
-          name: prev.name || data.userName || data.keyName || "CommandCode CLI",
-          apiKey: data.apiKey,
-        }));
-      } else {
-        setCliDetectError(data.error || "Could not find Command Code credentials");
-      }
-    } catch {
-      setCliDetectError("Failed to auto-import from Command Code CLI");
-    } finally {
-      setCliDetecting(false);
-    }
-  };
-  const bulkPlaceholder = isCloudflareAi
-    ? `name1|sk-key1|acc123456\nname2|sk-key2|def789012\nsk-key-only-auto-named`
-    : provider === "qoder" || provider === "qoder-cn"
-      ? `name1|pt-xxxxx\nname2|pt-yyyyy\npt-only-auto-named`
-      : BULK_PLACEHOLDER;
-
-  const buildProviderSpecificData = () => {
-    if (isOllamaLocal && formData.ollamaHostUrl.trim()) {
-      return { baseUrl: formData.ollamaHostUrl.trim() };
+  const buildProviderData = () => {
+    if (isOllamaLocal) {
+      const baseUrl = form.ollamaHostUrl.trim();
+      return baseUrl ? { baseUrl } : undefined;
     }
     if (isAzure) {
-      return {
-        azureEndpoint: azureData.azureEndpoint,
-        apiVersion: azureData.apiVersion,
-        deployment: azureData.deployment,
-        organization: azureData.organization,
-      };
+      const { deploymentNames, ...rest } = azure;
+      return { ...rest, ...(azure.deploymentMode === "pool" ? { enabledModels: azurePool } : {}) };
     }
-    if (isCloudflareAi) {
-      return { accountId: cloudflareData.accountId };
+    if (isCloudflare) return { accountId };
+    if (usesAws) {
+      // Only what was filled in: an empty profile would still select profile mode and hide static keys.
+      const filled = Object.entries(aws).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value);
+      return filled.length > 0 ? Object.fromEntries(filled) : undefined;
     }
-    if (usesAwsCredentialForm) {
-      // Only send what the user filled in: an empty `profile` would otherwise select profile
-      // mode and shadow static keys, since detectCredentialMode prefers a profile.
-      const data = {};
-      if (bedrockData.profile.trim()) data.profile = bedrockData.profile.trim();
-      if (bedrockData.region.trim()) data.region = bedrockData.region.trim();
-      if (bedrockData.accessKeyId.trim()) data.accessKeyId = bedrockData.accessKeyId.trim();
-      if (bedrockData.sessionToken.trim()) data.sessionToken = bedrockData.sessionToken.trim();
-      return Object.keys(data).length ? data : undefined;
-    }
-    if (providerRegions && region) {
-      return { region };
-    }
-    return undefined;
+    return regions && region ? { region } : undefined;
   };
 
-  // One place decides whether the credential requirement is met. The button's disabled state and
-  // handleSubmit's early return both read it; encoding the rule twice is what let Save look
-  // clickable while silently doing nothing for profile-only Bedrock connections.
-  const apiKeySatisfied = () => {
-    const psd = buildProviderSpecificData();
-    if (apiKeyOptionalWith && psd?.[apiKeyOptionalWith]) return true;
+  const credentialReady = () => {
+    if (isOllamaLocal) return true;
+    const data = buildProviderData();
+    if (registry.apiKeyOptionalWith && data?.[registry.apiKeyOptionalWith]) return true;
     // AWS static keys are a pair: a secret alone saves a connection that can never sign.
-    if (usesAwsCredentialForm) return !!formData.apiKey && !!psd?.accessKeyId;
-    return !!formData.apiKey;
+    if (usesAws) return Boolean(form.apiKey && data?.accessKeyId);
+    return Boolean(form.apiKey);
   };
 
-  const handleValidate = async () => {
-    setValidating(true);
-    try {
-      const res = await fetch("/api/providers/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, apiKey: formData.apiKey, providerSpecificData: buildProviderSpecificData() }),
-      });
-      const data = await res.json();
-      setValidationResult(data.valid ? "success" : "failed");
-    } catch {
-      setValidationResult("failed");
-    } finally {
-      setValidating(false);
-    }
+  const azureReady = !isAzure || Boolean(
+    azure.azureEndpoint && azure.deployment && azure.organization
+    && (azure.deploymentMode !== "pool" || azurePool.length > 0),
+  );
+  const canSave = Boolean(form.name.trim()) && credentialReady() && azureReady && (!isCloudflare || Boolean(accountId));
+
+  const check = async () => {
+    setChecking(true);
+    setCheckResult(null);
+    const valid = await validateKey(provider, form.apiKey, buildProviderData());
+    setCheckResult(valid ? "valid" : "invalid");
+    setChecking(false);
+    return valid;
   };
 
-  const handleSubmit = async () => {
-    if (!provider) return;
-    if (!isOllamaLocal && !apiKeySatisfied()) return;
-    if (!isOllamaLocal) {
-      // Non-ollama providers require a name
-      if (!formData.name) return;
-    }
-
+  const save = async () => {
+    if (!canSave || saving) return;
     setSaving(true);
+    setError("");
     try {
-      let isValid = false;
-      try {
-        setValidating(true);
-        setValidationResult(null);
-        const res = await fetch("/api/providers/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider, apiKey: formData.apiKey, providerSpecificData: buildProviderSpecificData() }),
-        });
-        const data = await res.json();
-        isValid = !!data.valid;
-        setValidationResult(isValid ? "success" : "failed");
-      } catch {
-        setValidationResult("failed");
-      } finally {
-        setValidating(false);
-      }
-
+      const valid = await check();
       await onSave({
-        name: formData.name || (isOllamaLocal ? "Ollama Local" : ""),
-        apiKey: formData.apiKey,
-        defaultModel: isCompatible ? (formData.defaultModel.trim() || undefined) : undefined,
-        priority: formData.priority,
-        proxyPoolId: formData.proxyPoolId === NONE_PROXY_POOL_VALUE ? null : formData.proxyPoolId,
-        testStatus: isValid ? "active" : "unknown",
-        providerSpecificData: buildProviderSpecificData(),
+        name: form.name.trim(),
+        apiKey: form.apiKey,
+        defaultModel: isCompatible ? form.defaultModel.trim() || undefined : undefined,
+        priority: Number.parseInt(form.priority, 10) || lastPlace,
+        proxyPoolId: form.proxyPoolId === NO_POOL ? null : form.proxyPoolId,
+        testStatus: valid ? "active" : "unknown",
+        providerSpecificData: buildProviderData(),
       });
-    } finally {
+    } catch (saveError) {
+      setError(saveError.message);
       setSaving(false);
     }
   };
 
-  const handleBulkSubmit = async () => {
-    const lines = bulkText.split("\n");
-    if (!lines.length) return;
-    // Plan collision-free names against existing connections so a generated
-    // "Key N" never matches a saved name (which the backend would upsert /
-    // overwrite instead of inserting). See bulkAdd.js for the full rationale.
-    const plan = planBulkAdd(lines, existingNames, { isCloudflareAi });
-    if (!plan.length) return;
+  const saveBulk = async () => {
+    // Names are planned against the saved ones; the server refuses a name that is already taken.
+    const plan = planBulkAdd(bulkText.split("\n"), existingNames, { isCloudflareAi: isCloudflare });
+    if (plan.length === 0) return;
     setSaving(true);
     setBulkResult(null);
-    let success = 0;
-    let failed = 0;
-    for (const entry of plan) {
+    let added = 0;
+    for (const [index, entry] of plan.entries()) {
+      const valid = await validateKey(provider, entry.apiKey, entry.providerSpecificData);
       try {
-        // Validate each key before saving so bulk-added connections get a
-        // real status (active/unknown) like single adds, instead of a
-        // hardcoded "unknown" that never flips until a manual test.
-        let isValid = false;
-        try {
-          const vres = await fetch("/api/providers/validate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ provider, apiKey: entry.apiKey }),
-          });
-          const vdata = await vres.json().catch(() => ({}));
-          isValid = !!vdata.valid;
-        } catch {
-          isValid = false;
-        }
-        const res = await fetch("/api/providers", {
+        await requestJson("/api/providers", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             provider,
             apiKey: entry.apiKey,
             name: entry.name,
-            priority: 1,
-            testStatus: isValid ? "active" : "unknown",
+            priority: lastPlace + index,
+            testStatus: valid ? "active" : "unknown",
             ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
-          }),
+          },
         });
-        if (res.ok) success++;
-        else failed++;
-      } catch {
-        failed++;
-      }
+        added += 1;
+      } catch { /* counted below */ }
     }
     setSaving(false);
-    setBulkResult({ success, failed });
-    if (success > 0 && onBulkDone) onBulkDone();
+    setBulkResult({ added, failed: plan.length - added });
+    if (added > 0) {
+      setBulkText("");
+      onBulkDone?.();
+    }
   };
 
-  if (!provider) return null;
+  const importFromCli = async () => {
+    setDetecting(true);
+    setError("");
+    try {
+      const data = await requestJson("/api/oauth/commandcode/auto-import");
+      if (!data.found || !data.apiKey) throw new Error(data.error || "No Command Code sign-in was found on this server.");
+      set({ apiKey: data.apiKey, name: data.userName || data.keyName || form.name });
+    } catch (importError) {
+      setError(importError.message);
+    } finally {
+      setDetecting(false);
+    }
+  };
 
-  const isSingleSaveDisabled =
-    saving ||
-    (!isOllamaLocal && (!formData.name || !apiKeySatisfied())) ||
-    (isAzure && (!azureData.azureEndpoint || !azureData.deployment || !azureData.organization)) ||
-    (isCloudflareAi && !cloudflareData.accountId);
-
-  const modalFooter =
-    mode === "bulk" ? (
-      <div className="flex w-full items-center justify-end gap-2">
-        <Button type="button" onClick={onClose} variant="outline">
-          Cancel
-        </Button>
-        <Button type="button" onClick={handleBulkSubmit} disabled={saving || !bulkText.trim()}>
-          {saving ? "Adding..." : "Add All Keys"}
-        </Button>
-      </div>
-    ) : (
-      <div className="flex w-full items-center justify-end gap-2">
-        <Button type="button" onClick={onClose} variant="outline">
-          Cancel
-        </Button>
-        <Button type="button" onClick={handleSubmit} disabled={isSingleSaveDisabled}>
-          {saving ? "Saving..." : "Save"}
-        </Button>
-      </div>
-    );
+  const checkBadge = checkResult ? (
+    <Badge variant={checkResult === "valid" ? "success" : "error"} dot>{checkResult === "valid" ? "Accepted" : "Rejected"}</Badge>
+  ) : null;
 
   return (
     <Modal
-      isOpen={isOpen}
-      title={`Add ${providerName || provider} ${credentialLabel}`}
-      onClose={onClose}
-      footer={modalFooter}
+      isOpen
+      onClose={saving ? undefined : onClose}
+      title={`Add ${providerName || provider}`}
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving}>{bulkResult ? "Done" : "Cancel"}</Button>
+          {mode === "bulk" ? (
+            <Button onClick={saveBulk} loading={saving} disabled={!bulkText.trim()}>Add all</Button>
+          ) : (
+            <Button onClick={save} loading={saving} disabled={!canSave}>Add connection</Button>
+          )}
+        </>
+      )}
     >
-      <div className="flex flex-col gap-4">
-        {/* Mode switcher. Hidden for AWS credentials: bulk lines carry only a key, so a
-            Bedrock entry would be saved with no access key id or profile and never work. */}
-        {!usesAwsCredentialForm && (
+      <div className="flex flex-col gap-5">
+        {/* A pasted line only carries a key, so an AWS connection added that way could never sign. */}
+        {!usesAws && !isOllamaLocal ? (
           <SegmentedControl
+            ariaLabel="How many to add"
+            className="self-start"
             value={mode}
-            onChange={(val) => {
-              setMode(val);
-              setBulkResult(null);
-            }}
-            size="sm"
-            options={[
-              { value: "single", label: "Single" },
-              { value: "bulk", label: "Bulk Add" },
-            ]}
+            onChange={(next) => { setMode(next); setBulkResult(null); setError(""); }}
+            options={[{ value: "single", label: "One" }, { value: "bulk", label: "Several" }]}
           />
-        )}
+        ) : null}
 
-        {mode === "bulk" && (
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted-foreground">
-              {isCloudflareAi
-                ? <>One key per line. Format: <code>name|apiKey|accountId</code> or just <code>apiKey</code> (auto-named by index).</>
-                : provider === "qoder" || provider === "qoder-cn"
-                  ? <>One PAT per line. Format: <code>name|pt-...</code> or just <code>pt-...</code> (auto-named by index).</>
-                  : <>One key per line. Format: <code>name|apiKey</code> or just <code>apiKey</code> (auto-named by index).</>
-              }
-            </p>
-            <textarea
-              className="w-full rounded-md border border-border bg-background p-2.5 text-sm font-mono resize-y min-h-[150px] focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring"
-              placeholder={bulkPlaceholder}
+        {mode === "bulk" ? (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="bulk-keys">One per line</Label>
+            <Textarea
+              id="bulk-keys"
+              className="max-h-80 min-h-36 resize-y font-mono text-[13px]"
+              placeholder={bulk.example}
+              spellCheck={false}
               value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
+              disabled={saving}
+              onChange={(event) => setBulkText(event.target.value)}
             />
-            {bulkResult && (
-              <div className={`text-sm font-medium ${bulkResult.failed > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                ✓ {bulkResult.success} added{bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} failed` : ""}
-              </div>
-            )}
+            <p className="text-[13px] text-muted-foreground">
+              <span>Write each line as</span> <code className="font-mono">{bulk.format}</code>
+              <span>. Without a name, one is made up for you.</span>
+            </p>
+            {bulkResult ? (
+              <Alert variant={bulkResult.failed > 0 ? "warning" : "success"} role="status">
+                <AlertDescription>
+                  {bulkResult.failed > 0 ? `${bulkResult.added} added, ${bulkResult.failed} failed.` : `${bulkResult.added} added.`}
+                </AlertDescription>
+              </Alert>
+            ) : null}
           </div>
-        )}
-
-        {mode === "single" && (
+        ) : (
           <>
-            <Input
-              label="Name"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder={isOllamaLocal ? "Ollama Local" : "Production Key"}
-            />
+            <Input label="Name" value={form.name} onChange={(event) => set({ name: event.target.value })} hint="Only shown here, to tell connections apart." />
 
-            {isOllamaLocal && (
-              <div className="flex flex-col gap-1.5">
+            {provider === "commandcode" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">
+                <p className="min-w-0 text-[13px] text-muted-foreground">Signed in to the Command Code CLI on this server? Use that key.</p>
+                <Button size="sm" variant="outline" onClick={importFromCli} loading={detecting} disabled={saving}>Import from CLI</Button>
+              </div>
+            ) : null}
+
+            {isOllamaLocal ? (
+              <div className="flex flex-col gap-2">
+                <Input
+                  label="Ollama address"
+                  value={form.ollamaHostUrl}
+                  onChange={(event) => editCredential(() => set({ ollamaHostUrl: event.target.value }))}
+                  placeholder="http://localhost:11434"
+                  hint="Leave empty for Ollama on this server."
+                />
+                <div className="flex items-center gap-3">
+                  <Button size="sm" variant="outline" onClick={check} loading={checking && !saving} disabled={saving}>Check address</Button>
+                  {checkBadge}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
                 <div className="flex items-end gap-2">
                   <Input
-                    label="Ollama Host URL"
-                    value={formData.ollamaHostUrl}
-                    onChange={(e) => setFormData({ ...formData, ollamaHostUrl: e.target.value })}
-                    placeholder="http://localhost:11434"
-                    className="flex-1 min-w-0"
+                    label={usesAws ? "Secret access key" : credentialLabel}
+                    type={showSecret ? "text" : "password"}
+                    autoComplete="off"
+                    value={form.apiKey}
+                    onChange={(event) => editCredential(() => set({ apiKey: event.target.value }))}
+                    placeholder={credentialPlaceholder}
+                    className="min-w-0 flex-1"
+                    inputClassName="font-mono"
                   />
-                  <Button type="button" onClick={handleValidate} disabled={validating || saving} variant="secondary">
-                    {validating ? "Checking..." : "Check"}
+                  <Button variant="outline" size="icon" onClick={() => setShowSecret((shown) => !shown)} aria-label={showSecret ? "Hide the value" : "Show the value"}>
+                    <Icon name={showSecret ? "visibility_off" : "visibility"} />
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Leave blank to use <code>http://localhost:11434</code>. For remote Ollama, enter the full host URL (e.g. <code>http://192.168.1.10:11434</code>).
-                </p>
-              </div>
-            )}
-
-            {provider === "commandcode" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-foreground">Command Code CLI detected?</div>
-                  <div className="text-xs text-muted-foreground">Import API key directly from ~/.commandcode/auth.json</div>
-                  {cliDetectError && <div className="text-xs text-destructive mt-1">{cliDetectError}</div>}
+                {isCookie && (authHint || website) ? (
+                  <p className="text-[13px] text-muted-foreground">
+                    {authHint ? <span>{authHint}</span> : null}{" "}
+                    {website ? <a href={website} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">Open the site</a> : null}
+                  </p>
+                ) : null}
+                {provider === "xai" ? <p className="text-[13px] text-muted-foreground">A key from console.x.ai. Grok Build uses its own sign-in.</p> : null}
+                <div className="flex items-center gap-3">
+                  <Button size="sm" variant="outline" onClick={check} loading={checking && !saving} disabled={!credentialReady() || saving}>Check</Button>
+                  {checkBadge}
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleCommandCodeAutoImport}
-                  disabled={cliDetecting || saving}
-                >
-                  {cliDetecting ? "Importing..." : "Import from CLI"}
-                </Button>
               </div>
             )}
 
-            {!isOllamaLocal && (
-              <div className="flex items-end gap-2">
-                <Input
-                  label={credentialLabel}
-                  type={isCookie || showSecret ? "text" : "password"}
-                  value={formData.apiKey}
-                  onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                  placeholder={credentialPlaceholder}
-                  className="flex-1 min-w-0"
-                />
-                {!isCookie && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setShowSecret((prev) => !prev)}
-                    aria-label={showSecret ? "Hide credential" : "Show credential"}
-                    title={showSecret ? "Hide" : "Show"}
-                  >
-                    <Icon name={showSecret ? "visibility_off" : "visibility"} size={16} />
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  onClick={handleValidate}
-                  disabled={!apiKeySatisfied() || validating || saving}
-                  variant="secondary"
-                >
-                  {validating ? "Checking..." : "Check"}
-                </Button>
-              </div>
-            )}
-
-            {isXaiApiKey && (
-              <p className="text-xs text-muted-foreground">
-                Use a direct xAI API key from console.x.ai. This is separate from Grok Build OAuth.
-              </p>
-            )}
-
-            {isCookie && authHint && (
-              <p className="text-xs text-muted-foreground">
-                {authHint}
-                {website && (
-                  <>
-                    {" "}
-                    <a href={website} target="_blank" rel="noopener noreferrer" className="text-primary underline">
-                      Open {website.replace(/^https?:\/\//, "")}
-                    </a>
-                  </>
-                )}
-              </p>
-            )}
-
-            {providerRegions && (
+            {regions ? (
               <Select
                 label="Region"
                 value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                options={providerRegions.map((r) => ({ value: r.id, label: r.label }))}
+                onChange={(event) => editCredential(() => setRegion(event.target.value))}
+                options={regions.map((entry) => ({ value: entry.id, label: entry.label }))}
               />
-            )}
+            ) : null}
 
-            {isCompatible && (
+            {isCompatible ? (
               <Input
-                label="Default Model (optional)"
-                value={formData.defaultModel}
-                onChange={(e) => setFormData({ ...formData, defaultModel: e.target.value })}
-                placeholder={isAnthropic ? "claude-3-5-sonnet-latest" : "gpt-4o-mini"}
-                hint="Optional. Leave blank if the compatible provider exposes models dynamically."
+                label="Default model"
+                value={form.defaultModel}
+                onChange={(event) => set({ defaultModel: event.target.value })}
+                placeholder={isAnthropic ? "claude-sonnet-4-5" : "gpt-4o-mini"}
+                hint="Optional. Leave empty if the provider lists its models."
               />
-            )}
+            ) : null}
 
-            {validationResult && (
-              <div>
-                <Badge variant={validationResult === "success" ? "success" : "error"}>
-                  {validationResult === "success" ? "Valid" : "Invalid"}
-                </Badge>
-              </div>
-            )}
+            {isCloudflare ? (
+              <Input
+                label="Account ID"
+                value={accountId}
+                onChange={(event) => editCredential(() => setAccountId(event.target.value))}
+                hint="In the right sidebar of dash.cloudflare.com."
+              />
+            ) : null}
 
-            {error && (
-              <p role="alert" className="text-xs text-destructive break-words">{error}</p>
-            )}
-
-            {isCloudflareAi && (
-              <div className="bg-muted/40 p-4 rounded-lg border border-border">
-                <h3 className="font-mono font-semibold mb-3 text-sm">Cloudflare Workers AI</h3>
+            {usesAws ? (
+              <FieldGroup title="AWS credentials">
                 <Input
-                  label="Account ID"
-                  value={cloudflareData.accountId}
-                  onChange={(e) => setCloudflareData({ ...cloudflareData, accountId: e.target.value })}
-                  placeholder="abc123def456..."
+                  label="AWS profile"
+                  value={aws.profile}
+                  onChange={(event) => editCredential(() => setAws({ ...aws, profile: event.target.value }))}
+                  placeholder="my-sso-profile"
+                  hint="From ~/.aws/config on this server. With a profile you need no keys; run aws sso login for it once."
                 />
-                <p className="text-xs text-muted-foreground mt-2">
-                  Find your Account ID in the right sidebar of{" "}
-                  <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">
-                    dash.cloudflare.com
-                  </a>
-                </p>
-              </div>
-            )}
+                <Input label="Region" value={aws.region} onChange={(event) => editCredential(() => setAws({ ...aws, region: event.target.value }))} placeholder="us-east-1" />
+                <Input
+                  label="Access key ID"
+                  value={aws.accessKeyId}
+                  onChange={(event) => editCredential(() => setAws({ ...aws, accessKeyId: event.target.value }))}
+                  placeholder="AKIA…"
+                  hint="Only without a profile. Put the secret access key in the field above."
+                />
+                <Input
+                  label="Session token"
+                  type="password"
+                  autoComplete="off"
+                  value={aws.sessionToken}
+                  onChange={(event) => editCredential(() => setAws({ ...aws, sessionToken: event.target.value }))}
+                  hint="Only for temporary keys, which start with ASIA."
+                />
+              </FieldGroup>
+            ) : null}
 
-            {usesAwsCredentialForm && (
-              <div className="bg-muted/40 p-4 rounded-lg border border-border">
-                <h3 className="font-semibold mb-3 text-sm">AWS Bedrock Credentials</h3>
-                <div className="flex flex-col gap-3">
-                  <Input
-                    label="AWS Profile (SSO — recommended)"
-                    value={bedrockData.profile}
-                    onChange={(e) => setBedrockData({ ...bedrockData, profile: e.target.value })}
-                    placeholder="my-sso-profile"
-                  />
-                  <Input
-                    label="Region"
-                    value={bedrockData.region}
-                    onChange={(e) => setBedrockData({ ...bedrockData, region: e.target.value })}
-                    placeholder="us-east-1"
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Set a profile from <code>~/.aws/config</code> and leave the API key empty, then run{" "}
-                  <code>aws sso login --profile {bedrockData.profile || "my-sso-profile"}</code>.
-                  Credentials refresh automatically.
-                </p>
-                <div className="flex flex-col gap-3 mt-4">
-                  <Input
-                    label="Access Key ID (only for static keys)"
-                    value={bedrockData.accessKeyId}
-                    onChange={(e) => setBedrockData({ ...bedrockData, accessKeyId: e.target.value })}
-                    placeholder="AKIA..."
-                  />
-                  <Input
-                    label="Session Token (only for temporary ASIA… keys)"
-                    type="password"
-                    value={bedrockData.sessionToken}
-                    onChange={(e) => setBedrockData({ ...bedrockData, sessionToken: e.target.value })}
-                    placeholder="FwoGZXIvYXdz..."
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  For static keys instead: put the AWS <strong>secret</strong> access key in the API Key
-                  field above and the access key id here. A profile, if set, takes precedence.
-                </p>
-              </div>
-            )}
+            {isAzure ? (
+              <FieldGroup title="Azure OpenAI resource">
+                <Input label="Endpoint" value={azure.azureEndpoint} onChange={(event) => editCredential(() => setAzure({ ...azure, azureEndpoint: event.target.value }))} placeholder="https://your-resource.openai.azure.com" />
+                <Input label="Deployment name" value={azure.deployment} onChange={(event) => editCredential(() => setAzure({ ...azure, deployment: event.target.value }))} placeholder="gpt-4o" />
+                <AzureDeploymentPoolFields data={azure} onChange={setAzure} />
+                <Input label="API version" value={azure.apiVersion} onChange={(event) => editCredential(() => setAzure({ ...azure, apiVersion: event.target.value }))} />
+                <Input label="Organization ID" value={azure.organization} onChange={(event) => setAzure({ ...azure, organization: event.target.value })} />
+              </FieldGroup>
+            ) : null}
 
-            {isAzure && (
-              <div className="bg-muted/40 p-4 rounded-lg border border-border">
-                <h3 className="font-mono font-semibold mb-3 text-sm">Azure OpenAI Configuration</h3>
-                <div className="flex flex-col gap-3">
-                  <Input
-                    label="Azure Endpoint"
-                    value={azureData.azureEndpoint}
-                    onChange={(e) => setAzureData({ ...azureData, azureEndpoint: e.target.value })}
-                    placeholder="https://your-resource.openai.azure.com"
-                  />
-                  <Input
-                    label="Deployment Name"
-                    value={azureData.deployment}
-                    onChange={(e) => setAzureData({ ...azureData, deployment: e.target.value })}
-                    placeholder="gpt-4"
-                  />
-                  <Input
-                    label="API Version"
-                    value={azureData.apiVersion}
-                    onChange={(e) => setAzureData({ ...azureData, apiVersion: e.target.value })}
-                    placeholder="2024-10-01-preview"
-                  />
-                  <Input
-                    label="Organization"
-                    value={azureData.organization}
-                    onChange={(e) => setAzureData({ ...azureData, organization: e.target.value })}
-                    placeholder="Organization ID"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
-                label="Priority"
+                label="Place in the order"
                 type="number"
-                value={formData.priority}
-                onChange={(e) => setFormData({ ...formData, priority: Number.parseInt(e.target.value, 10) || 1 })}
+                min="1"
+                value={form.priority}
+                onChange={(event) => set({ priority: event.target.value })}
+                hint="1 is tried first."
               />
-
-              <Select
-                label="Proxy Pool"
-                value={formData.proxyPoolId}
-                onChange={(e) => setFormData({ ...formData, proxyPoolId: e.target.value })}
-                options={[
-                  { value: NONE_PROXY_POOL_VALUE, label: "None" },
-                  ...(proxyPools || []).map((pool) => ({ value: pool.id, label: pool.name })),
-                ]}
-                placeholder="None"
-              />
+              {proxyPools.length > 0 ? (
+                <Select
+                  label="Proxy pool"
+                  value={form.proxyPoolId}
+                  onChange={(event) => set({ proxyPoolId: event.target.value })}
+                  options={[{ value: NO_POOL, label: "No pool" }, ...proxyPools.map((pool) => ({ value: pool.id, label: pool.name }))]}
+                />
+              ) : null}
             </div>
-
-            {(proxyPools || []).length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                No active proxy pools available. Create one in Proxy Pools page first.
-              </p>
-            )}
           </>
         )}
+
+        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       </div>
     </Modal>
   );
 }
 
 AddApiKeyModal.propTypes = {
-  isOpen: PropTypes.bool.isRequired,
-  provider: PropTypes.string,
+  provider: PropTypes.string.isRequired,
   providerName: PropTypes.string,
   isCompatible: PropTypes.bool,
   isAnthropic: PropTypes.bool,
   authType: PropTypes.string,
   authHint: PropTypes.string,
   website: PropTypes.string,
-  proxyPools: PropTypes.arrayOf(PropTypes.shape({
-    id: PropTypes.string,
-    name: PropTypes.string,
-  })),
-  error: PropTypes.string,
-  existingNames: PropTypes.arrayOf(PropTypes.string),
+  proxyPools: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, name: PropTypes.string })).isRequired,
+  existingNames: PropTypes.arrayOf(PropTypes.string).isRequired,
+  connectionCount: PropTypes.number.isRequired,
   onSave: PropTypes.func.isRequired,
   onBulkDone: PropTypes.func,
   onClose: PropTypes.func.isRequired,

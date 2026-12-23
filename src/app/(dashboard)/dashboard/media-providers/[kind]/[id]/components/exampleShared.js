@@ -1,98 +1,257 @@
 "use client";
 
-export function Row({ label, children }) {
+import { useEffect, useId, useState } from "react";
+import PropTypes from "prop-types";
+import { Check, Copy, Download, LoaderCircle, Play } from "lucide-react";
+
+import { Card, Select } from "@/shared/components";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
+import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+
+export { KIND_EXAMPLE_CONFIG } from "./exampleConfig";
+
+const maskKey = (key) => `${key.slice(0, 8)}${"•".repeat(12)}`;
+
+/** Keeps a value with an apostrophe intact inside a single-quoted shell argument. */
+export const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
+
+/** Replaces base64 payloads with their size, so a JSON response stays readable. */
+export function shortenBase64(value) {
+  if (Array.isArray(value)) return value.map(shortenBase64);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        (key === "b64_json" || key === "audio") && typeof item === "string" && item.length > 100 ? `<${item.length} chars base64>` : shortenBase64(item),
+      ]),
+    );
+  }
+  if (typeof value === "string" && value.length > 100 && /^data:[^,]+,/.test(value)) return `<${value.length} chars data URI>`;
+  return value;
+}
+
+/** Throws the message a failed gateway call carries. */
+export async function assertOk(response) {
+  if (response.ok) return;
+  const text = await response.text().catch(() => "");
+  let body = text;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // Plain text error.
+  }
+  const message = body?.error?.message || body?.error || body;
+  throw new Error(typeof message === "string" && message ? message.slice(0, 500) : `The request failed with status ${response.status}`);
+}
+
+/** The first active API key, this server's address, and the state of one run. */
+export function useTryIt() {
+  const [apiKey, setApiKey] = useState("");
+  const [address, setAddress] = useState("");
+  const [state, setState] = useState({ running: false, error: "", latency: null });
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/keys")
+      .then((response) => response.json())
+      .then((body) => {
+        if (!alive) return;
+        setAddress(window.location.origin);
+        setApiKey((body.keys || []).find((key) => key.isActive !== false)?.key || "");
+      })
+      .catch(() => alive && setAddress(window.location.origin));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /** `work` gets the auth headers and throws to fail. */
+  const run = async (work) => {
+    setState({ running: true, error: "", latency: null });
+    const start = Date.now();
+    let error = "";
+    try {
+      await work(apiKey ? { Authorization: `Bearer ${apiKey}` } : {});
+    } catch (reason) {
+      error = reason.message || "The request failed";
+    }
+    setState({ running: false, error, latency: Date.now() - start });
+  };
+
+  return { ...state, apiKey, setApiKey, address, setAddress, run };
+}
+
+export function TryItCard({ children }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-      <span className="w-full text-xs font-medium text-muted-foreground sm:w-20 sm:shrink-0">{label}</span>
-      <div className="w-full min-w-0 flex-1">{children}</div>
+    <Card>
+      <h2 className="mb-5 text-base font-semibold">Try it</h2>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    </Card>
+  );
+}
+
+TryItCard.propTypes = { children: PropTypes.node };
+
+export function Field({ label, htmlFor, hint, children }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {hint ? <p className="text-[13px] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
 
-export const KIND_EXAMPLE_CONFIG = {
-  webSearch: {
-    inputLabel: "Query",
-    inputPlaceholder: "What is the latest news about AI?",
-    defaultInput: "What is the latest news about AI?",
-    bodyKey: "query",
-    defaultResponse: `{\n  "results": [\n    { "title": "...", "url": "...", "snippet": "..." }\n  ]\n}`,
-    extraFields: [
-      { key: "search_type", label: "Type", type: "select", default: "web", options: ["web", "news"] },
-      { key: "max_results", label: "Max results", type: "number", default: 5, min: 1, max: 100 },
-      { key: "country", label: "Country", type: "text", default: "" },
-      { key: "language", label: "Language", type: "text", default: "" },
-    ],
-  },
-  webFetch: {
-    inputLabel: "URL",
-    inputPlaceholder: "https://example.com",
-    defaultInput: "https://example.com",
-    bodyKey: "url",
-    defaultResponse: `{\n  "content": "...",\n  "title": "...",\n  "url": "..."\n}`,
-    extraFields: [
-      { key: "format", label: "Format", type: "select", default: "markdown", options: ["markdown", "text", "html"] },
-      { key: "max_characters", label: "Max chars", type: "number", default: 0, min: 0 },
-    ],
-  },
-  image: {
-    inputLabel: "Prompt",
-    inputPlaceholder: "A cute cat wearing a hat",
-    defaultInput: "A cute cat wearing a hat",
-    bodyKey: "prompt",
-    defaultResponse: `{\n  "data": [\n    { "url": "...", "b64_json": "..." }\n  ]\n}`,
-    extraFields: [
-      { key: "n", label: "n", type: "number", default: 1, min: 1, max: 4 },
-      { key: "size", label: "Size", type: "select", default: "auto", options: ["auto", "1024x1024", "1024x1536", "1536x1024", "1024x1792", "1792x1024"] },
-      { key: "quality", label: "Quality", type: "select", default: "auto", options: ["auto", "low", "medium", "high", "standard", "hd"] },
-      { key: "background", label: "Background", type: "select", default: "auto", options: ["auto", "transparent", "opaque"] },
-      { key: "style", label: "Style", type: "select", default: "", options: ["", "vivid", "natural"] },
-      { key: "response_format", label: "Format", type: "select", default: "", options: ["", "url", "b64_json"] },
-      { key: "image_detail", label: "Image Detail", type: "select", default: "high", options: ["auto", "low", "high", "original"] },
-      { key: "output_format", label: "Codec", type: "select", default: "png", options: ["png", "jpeg", "webp"] },
-      { key: "watermark", label: "Watermark", type: "boolean", default: true },
-      { key: "prompt_extend", label: "Prompt Extend", type: "boolean", default: true },
-    ],
-  },
-  imageToText: {
-    inputLabel: "Image URL",
-    inputPlaceholder: "https://example.com/image.png",
-    defaultInput: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Cat03.jpg/1200px-Cat03.jpg",
-    bodyKey: "url",
-    extraBody: { prompt: "Describe this image in detail" },
-    defaultResponse: `{\n  "text": "A cat sitting on a windowsill...",\n  "model": "..."\n}`,
-  },
-  video: {
-    inputLabel: "Prompt",
-    inputPlaceholder: "A serene lake at sunset",
-    defaultInput: "A serene lake at sunset",
-    bodyKey: "prompt",
-    defaultResponse: `{\n  "data": [\n    { "url": "..." }\n  ]\n}`,
-    extraFields: [
-      // Image-to-video (muse-web and other executor-driven providers):
-      // an image URL or an uploaded file (sent as a data: URL).
-      { key: "image", label: "Image (URL or upload)", type: "image", default: "" },
-    ],
-  },
-  music: {
-    inputLabel: "Prompt",
-    inputPlaceholder: "A calm piano melody",
-    defaultInput: "A calm piano melody",
-    bodyKey: "prompt",
-    defaultResponse: `{\n  "data": [\n    { "url": "...", "format": "mp3" }\n  ]\n}`,
-  },
-  systemone: {
-    inputLabel: "State",
-    inputPlaceholder: "Situation, support ticket, or text to evaluate",
-    defaultInput: "My payments have failed for three days and I am losing sales. Please help now.",
-    bodyKey: "state",
-    extraBody: {
-      questions: {
-        is_urgent: {
-          type: "noul",
-          instructions: "Does this request require urgent attention?",
-        },
-      },
-    },
-    defaultResponse: `{\n  "model": "jev-1.13",\n  "answers": {\n    "is_urgent": { "type": "noul", "noul": 0.99 }\n  },\n  "usage": { "input_tokens": 312, "output_tokens": 48 }\n}`,
-  },
+Field.propTypes = { label: PropTypes.string.isRequired, htmlFor: PropTypes.string, hint: PropTypes.string, children: PropTypes.node };
+
+export function TextField({ label, hint, value, onChange, code = false, ...props }) {
+  const id = useId();
+  return (
+    <Field label={label} htmlFor={id} hint={hint}>
+      <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} className={code ? "font-mono" : undefined} {...props} />
+    </Field>
+  );
+}
+
+TextField.propTypes = {
+  label: PropTypes.string.isRequired,
+  hint: PropTypes.string,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  onChange: PropTypes.func.isRequired,
+  code: PropTypes.bool,
+};
+
+/** `options` are strings or { value, label }. */
+export function SelectField({ label, value, onChange, options }) {
+  return (
+    <Select
+      label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      options={options.map((option) => (typeof option === "string" ? { value: option, label: option || "Provider default" } : option))}
+    />
+  );
+}
+
+SelectField.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string, onChange: PropTypes.func.isRequired, options: PropTypes.array.isRequired };
+
+export function CheckField({ label, checked, onChange }) {
+  return (
+    <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+CheckField.propTypes = { label: PropTypes.string.isRequired, checked: PropTypes.bool, onChange: PropTypes.func.isRequired };
+
+/** Listed models as a select; a free text field when the provider has none listed. */
+export function ModelField({ models, value, onChange, placeholder = "Model ID from the provider" }) {
+  if (models.length === 0) return <TextField label="Model" value={value} onChange={onChange} placeholder={placeholder} code />;
+  return <SelectField label="Model" value={value} onChange={onChange} options={models.map((model) => ({ value: model.id, label: model.name || model.id }))} />;
+}
+
+ModelField.propTypes = { models: PropTypes.array.isRequired, value: PropTypes.string, onChange: PropTypes.func.isRequired, placeholder: PropTypes.string };
+
+function CopyButton({ text, label }) {
+  const { copied, copy } = useCopyToClipboard();
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={() => copy(text)}>
+      {copied ? <Check /> : <Copy />}
+      <span>{copied ? "Copied" : label}</span>
+    </Button>
+  );
+}
+
+CopyButton.propTypes = { text: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
+
+export function DownloadLink({ href, filename }) {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a href={href} download={filename}><Download /> Download</a>
+    </Button>
+  );
+}
+
+DownloadLink.propTypes = { href: PropTypes.string.isRequired, filename: PropTypes.string.isRequired };
+
+const codeBlock = "max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted px-4 py-3 font-mono text-xs text-foreground";
+
+/**
+ * The run button and the same request as a command. For the screen,
+ * `buildCommand(key, forScreen)` gets a masked key and may shorten the body;
+ * only the clipboard receives the real key.
+ */
+export function RequestSection({ tryIt, onRun, disabled, buildCommand, children }) {
+  const { apiKey, setApiKey, address, setAddress, running, error } = tryIt;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Button type="button" disabled={disabled || running} onClick={onRun} className="self-start">
+          {running ? <LoaderCircle className="animate-spin" /> : <Play />}
+          <span>{running ? "Sending" : "Send request"}</span>
+        </Button>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription className="break-words">{error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+
+      <details className="group border-t border-border pt-4">
+        <summary className="cursor-pointer rounded-sm text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">Request as a command</summary>
+        <div className="mt-3 flex min-w-0 flex-col gap-4">
+          <pre className={codeBlock}>{buildCommand(apiKey ? maskKey(apiKey) : "YOUR_KEY", true)}</pre>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] text-muted-foreground">{apiKey ? "The copied command contains your full API key." : "Replace YOUR_KEY with an API key."}</p>
+            <CopyButton text={buildCommand(apiKey || "YOUR_KEY", false)} label="Copy command" />
+          </div>
+          <TextField label="Address" value={address} onChange={setAddress} code />
+          <TextField label="API key" type="password" autoComplete="off" value={apiKey} onChange={setApiKey} placeholder="No key yet" code />
+          {children}
+        </div>
+      </details>
+    </>
+  );
+}
+
+RequestSection.propTypes = {
+  tryIt: PropTypes.object.isRequired,
+  onRun: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
+  buildCommand: PropTypes.func.isRequired,
+  children: PropTypes.node,
+};
+
+/** What came back, or a sample of it before the first run. */
+export function ResponseSection({ latency, text, copyText, sample, note, children }) {
+  const done = Boolean(text || children);
+  return (
+    <section className="flex min-w-0 flex-col gap-3 border-t border-border pt-4" aria-live="polite">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          <span>{done || note ? "Response" : "Sample response"}</span>
+          {done && latency != null ? <span className="ml-2 font-normal text-muted-foreground tabular-nums">{`${latency} ms`}</span> : null}
+        </h3>
+        {text ? <CopyButton text={copyText || text} label="Copy response" /> : null}
+      </div>
+      {children}
+      {!done && note ? <p className="text-[13px] text-muted-foreground">{note}</p> : null}
+      {text || (!done && sample) ? <pre className={codeBlock}>{text || sample}</pre> : null}
+    </section>
+  );
+}
+
+ResponseSection.propTypes = {
+  latency: PropTypes.number,
+  text: PropTypes.string,
+  copyText: PropTypes.string,
+  sample: PropTypes.string,
+  note: PropTypes.string,
+  children: PropTypes.node,
 };

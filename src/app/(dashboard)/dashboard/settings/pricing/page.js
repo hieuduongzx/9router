@@ -1,199 +1,329 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Card from "@/shared/components/Card";
-import Button from "@/shared/components/Button";
-import StatTile from "@/shared/components/StatTile";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, RotateCcw, Search } from "lucide-react";
+
+import { getDefaultPricing, getPricingForModel } from "open-sse/providers/pricing.js";
+import Badge from "@/shared/components/Badge";
 import EmptyState from "@/shared/components/EmptyState";
-import PricingModal from "@/shared/components/PricingModal";
-import { getDefaultPricing } from "open-sse/providers/pricing.js";
+import { ConfirmModal } from "@/shared/components/Modal";
+import PricingModal, { RATE_FIELDS, formatRateValue } from "@/shared/components/PricingModal";
+import SegmentedControl from "@/shared/components/SegmentedControl";
+import Select from "@/shared/components/Select";
+import { PageActions } from "@/shared/components/shell/PageTitle";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortButton, ariaSort } from "@/shared/components/ui/table";
+import { providerLabel } from "@/shared/utils/providerLabel";
 import { cn } from "@/shared/utils/cn";
+import { notify } from "@/store/notificationStore";
 
-const RATE_FIELDS = [
-  { id: "input", label: "Input" },
-  { id: "output", label: "Output" },
-  { id: "cached", label: "Cached" },
-  { id: "reasoning", label: "Reasoning" },
-  { id: "cache_creation", label: "Cache creation" },
-];
+const NARROW_HIDDEN = { input: "max-sm:hidden", output: "max-sm:hidden", cached: "max-lg:hidden", reasoning: "max-lg:hidden", cache_creation: "max-lg:hidden" };
 
-function countModels(pricing) {
-  return Object.values(pricing || {}).reduce(
-    (total, models) => total + Object.keys(models || {}).length,
-    0,
+/** One row per priced model, compared with the rates that ship with the app. */
+function buildRows(pricing) {
+  const shipped = getDefaultPricing();
+  return Object.entries(pricing || {}).flatMap(([provider, models]) =>
+    Object.entries(models || {}).map(([model, rates]) => {
+      const listed = shipped?.[provider]?.[model];
+      const defaults = listed || getPricingForModel(provider, model) || null;
+      const changed = RATE_FIELDS.filter(({ id }) => rates?.[id] !== undefined && Number(rates[id]) !== Number(defaults?.[id])).map(({ id }) => id);
+      return {
+        key: `${provider}/${model}`,
+        provider,
+        providerName: providerLabel(provider),
+        model,
+        rates: rates || {},
+        defaults,
+        changed,
+        longContext: rates?.long_context || null,
+        // A row the shipped table doesn't list can only have come from a saved override.
+        override: !listed || changed.length > 0,
+      };
+    }),
   );
 }
 
-/** Models whose stored rates differ from the catalog defaults. */
-function countCustomModels(pricing) {
-  const defaults = getDefaultPricing();
-  let count = 0;
-  for (const [provider, models] of Object.entries(pricing || {})) {
-    for (const [model, rates] of Object.entries(models || {})) {
-      const baseline = defaults?.[provider]?.[model];
-      if (!baseline) {
-        count += 1;
-        continue;
-      }
-      const differs = RATE_FIELDS.some(
-        ({ id }) => Number(rates?.[id] ?? 0) !== Number(baseline?.[id] ?? 0),
-      );
-      if (differs) count += 1;
-    }
-  }
-  return count;
+async function requestPricing(path, options) {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
 }
 
-export default function PricingSettingsPage() {
-  const [showModal, setShowModal] = useState(false);
-  const [pricing, setPricing] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+function RateCell({ row, field }) {
+  const changed = row.override && row.changed.includes(field.id);
+  return (
+    <TableCell numeric className={NARROW_HIDDEN[field.id]}>
+      <span className={cn("block", changed ? "font-semibold" : "text-foreground")}>{formatRateValue(row.rates[field.id])}</span>
+      {changed && row.defaults?.[field.id] !== undefined ? (
+        <span className="block text-xs text-muted-foreground">
+          <span className="sr-only">Default </span>
+          <s>{formatRateValue(row.defaults[field.id])}</s>
+        </span>
+      ) : null}
+    </TableCell>
+  );
+}
 
-  const loadPricing = useCallback(async () => {
-    setLoading(true);
+/** Rate columns, and the headers that sort them, are folded into the model cell on phones. */
+const PHONE_SORTS = [
+  { value: "model:asc", label: "Name, A to Z" },
+  { value: "model:desc", label: "Name, Z to A" },
+  { value: "input:asc", label: "Cheapest input" },
+  { value: "input:desc", label: "Most expensive input" },
+  { value: "output:asc", label: "Cheapest output" },
+  { value: "output:desc", label: "Most expensive output" },
+];
+
+/** Two hundred rows is a lot to scroll past; search is the way to a model, not scrolling. */
+const FIRST_ROWS = 50;
+
+export default function PricingSettingsPage() {
+  const [showAll, setShowAll] = useState(false);
+  const [pricing, setPricing] = useState(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [provider, setProvider] = useState("");
+  const [scope, setScope] = useState("all");
+  const [sort, setSort] = useState({ key: "model", direction: "asc" });
+  const [editing, setEditing] = useState(null);
+  const [resetting, setResetting] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const needle = useDeferredValue(query.trim().toLowerCase());
+
+  const load = useCallback(async () => {
     setError("");
     try {
-      const response = await fetch("/api/pricing", { cache: "no-store" });
-      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-      setPricing(await response.json());
-    } catch {
-      setError("Pricing data could not be loaded.");
-    } finally {
-      setLoading(false);
+      setPricing(await requestPricing("/api/pricing"));
+    } catch (failure) {
+      setError(failure.message);
     }
   }, []);
 
   useEffect(() => {
-    const timeoutId = setTimeout(loadPricing, 0);
-    return () => clearTimeout(timeoutId);
-  }, [loadPricing]);
+    const timer = setTimeout(load, 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
-  const providers = useMemo(() => Object.keys(pricing || {}).sort(), [pricing]);
-  const modelCount = useMemo(() => countModels(pricing), [pricing]);
-  const customCount = useMemo(
-    () => (pricing ? countCustomModels(pricing) : 0),
-    [pricing],
-  );
+  const rows = useMemo(() => buildRows(pricing), [pricing]);
+  const overrides = useMemo(() => rows.filter((row) => row.override).length, [rows]);
+  const providers = useMemo(() => {
+    const counts = new Map();
+    for (const row of rows) counts.set(row.provider, { name: row.providerName, count: (counts.get(row.provider)?.count || 0) + 1 });
+    return [...counts.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  }, [rows]);
+
+  const visible = useMemo(() => {
+    const sign = sort.direction === "asc" ? 1 : -1;
+    return rows
+      .filter((row) =>
+        (!provider || row.provider === provider)
+        && (scope === "all" || row.override)
+        && (!needle || `${row.model} ${row.provider} ${row.providerName}`.toLowerCase().includes(needle)))
+      .sort((a, b) => {
+        const byName = a.model.localeCompare(b.model) || a.providerName.localeCompare(b.providerName);
+        if (sort.key === "model") return sign * byName;
+        const left = a.rates[sort.key];
+        const right = b.rates[sort.key];
+        // Rows without that rate stay last in both directions.
+        if (left === undefined || right === undefined) return Number(left === undefined) - Number(right === undefined) || byName;
+        return sign * (left - right) || byName;
+      });
+  }, [rows, provider, scope, needle, sort]);
+
+  const saveRates = async (providerId, model, rates) => {
+    // Only this model is sent: a PATCH of the whole table would turn every default into an override.
+    await requestPricing("/api/pricing", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [providerId]: { [model]: rates } }),
+    });
+    await load();
+    notify.success("Rates saved");
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    const query = resetting.row ? `?provider=${encodeURIComponent(resetting.row.provider)}&model=${encodeURIComponent(resetting.row.model)}` : "";
+    try {
+      setPricing(await requestPricing(`/api/pricing${query}`, { method: "DELETE" }));
+      notify.success(resetting.row ? "Rate reset" : "All rates reset");
+      setResetting(null);
+    } catch (failure) {
+      notify.error(failure.message, "Rates not reset");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sortable = (key, label, numeric) => {
+    const direction = sort.key === key ? sort.direction : null;
+    return (
+      <TableHead key={key} numeric={numeric} aria-sort={ariaSort(direction)} className={NARROW_HIDDEN[key]}>
+        <TableSortButton
+          direction={direction}
+          onClick={() => setSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }))}
+        >
+          {label}
+        </TableSortButton>
+      </TableHead>
+    );
+  };
+
+  const clearFilters = () => {
+    setQuery("");
+    setProvider("");
+    setScope("all");
+  };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 pb-8">
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageActions>
+        <Button variant="outline" disabled={!overrides} onClick={() => setResetting({ row: null })}>Reset all</Button>
+        <Button onClick={() => setEditing({})}><Plus />Add rate</Button>
+      </PageActions>
+
       {error ? (
-        <div
-          role="status"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground"
-        >
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertTitle>Rates did not load</AlertTitle>
+          <AlertDescription>
+            <p>{error}</p>
+            <Button variant="outline" size="sm" className="mt-1" onClick={load}>Try again</Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      <div className="tile-grid grid-cols-1 sm:grid-cols-3">
-        <StatTile
-          chip="info"
-          label="Models priced"
-          value={loading ? "…" : String(modelCount)}
-          meta="catalog"
-        />
-        <StatTile
-          chip="requests"
-          label="Providers"
-          value={loading ? "…" : String(providers.length)}
-          meta="catalog"
-        />
-        <StatTile
-          chip="cost"
-          label="Custom rates"
-          value={loading ? "…" : String(customCount)}
-          meta={customCount ? "overrides" : "defaults"}
-          action={
-            <Button variant="outline" size="sm" icon="edit" onClick={() => setShowModal(true)}>
-              Edit pricing
-            </Button>
-          }
-        />
-      </div>
-
-      <Card title="Current pricing" subtitle="Rates are dollars per million tokens">
-        {loading ? (
-          <p className="py-4 text-sm text-muted-foreground">Loading pricing data…</p>
-        ) : providers.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] text-left text-sm">
-              <thead className="thead-data">
-                <tr>
-                  <th className="py-2 pr-4">Provider</th>
-                  <th className="py-2 pr-4 text-right">Models</th>
-                  <th className="py-2 text-right">Custom</th>
-                </tr>
-              </thead>
-              <tbody className="tbody-data">
-                {providers.map((provider) => {
-                  const models = pricing[provider] || {};
-                  const custom = Object.keys(models).length
-                    ? countCustomModels({ [provider]: models })
-                    : 0;
-                  return (
-                    <tr
-                      key={provider}
-                    >
-                      <td className="py-2.5 pr-4 font-medium text-foreground">{provider}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums text-muted-foreground">
-                        {Object.keys(models).length}
-                      </td>
-                      <td
-                        className={cn(
-                          "py-2.5 text-right tabular-nums",
-                          custom ? "text-foreground" : "text-muted-foreground/60",
-                        )}
-                      >
-                        {custom || "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {pricing || !error ? (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-6 lg:flex-row lg:items-center">
+            <label className="relative block lg:w-72">
+              <span className="sr-only">Search rates</span>
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model or provider" className="pl-9" />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
+                aria-label="Provider"
+                value={provider}
+                onChange={(event) => setProvider(event.target.value)}
+                options={[{ value: "", label: "All providers" }, ...providers.map(([id, item]) => ({ value: id, label: `${item.name} (${item.count})` }))]}
+                className="w-52 max-sm:flex-1"
+              />
+              <Select
+                aria-label="Sort by"
+                value={`${sort.key}:${sort.direction}`}
+                onChange={(event) => {
+                  const [key, direction] = event.target.value.split(":");
+                  setSort({ key, direction });
+                }}
+                options={PHONE_SORTS}
+                className="w-full sm:hidden"
+              />
+              <SegmentedControl
+                ariaLabel="Which rates"
+                value={scope}
+                onChange={setScope}
+                size="lg"
+                options={[{ value: "all", label: "All" }, { value: "override", label: "Overrides" }]}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground lg:ml-auto" aria-live="polite">
+              {pricing ? `${visible.length} of ${rows.length} models, ${overrides} ${overrides === 1 ? "override" : "overrides"}` : ""}
+            </p>
           </div>
-        ) : (
-          <EmptyState
-            title="No pricing data"
-            description="Pricing rates appear once the catalog is loaded."
-          />
-        )}
-      </Card>
 
-      <Card title="How pricing works" icon="payments">
-        <div className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            <strong className="text-foreground">Cost calculation:</strong> each request&apos;s cost is
-            (input tokens × input rate) + (output tokens × output rate) + (cached tokens × cached
-            rate).
-          </p>
-          <p>
-            <strong className="text-foreground">Pricing format:</strong> all rates are dollars per
-            million tokens ($/1M). An input rate of 2.50 means $2.50 per 1,000,000 input tokens.
-          </p>
-          <ul className="ml-4 list-disc space-y-1">
-            <li><strong className="text-foreground">Input:</strong> standard prompt tokens</li>
-            <li><strong className="text-foreground">Output:</strong> completion/response tokens</li>
-            <li><strong className="text-foreground">Cached:</strong> cached input tokens (typically 50% of input rate)</li>
-            <li><strong className="text-foreground">Reasoning:</strong> thinking tokens (falls back to output rate)</li>
-            <li><strong className="text-foreground">Cache creation:</strong> tokens used to create cache entries (falls back to input rate)</li>
-          </ul>
-          <p>
-            <strong className="text-foreground">Custom pricing:</strong> per-route overrides are
-            edited in Model Routes; this page edits the global rate table. Reset to defaults anytime.
-          </p>
+          {!pricing ? (
+            <div className="grid gap-3 p-6" role="status" aria-label="Loading rates">
+              {Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} className="h-11" />)}
+            </div>
+          ) : visible.length === 0 ? (
+            scope === "override" && !overrides ? (
+              <EmptyState compact title="No overrides" description="Every model uses its default rate. Edit a model to charge something else." />
+            ) : (
+              <EmptyState compact title="No model matches" description="Try a shorter name, or clear the filters." action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>} />
+            )
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {sortable("model", "Model")}
+                  {RATE_FIELDS.map((field) => sortable(field.id, field.label, true))}
+                  <TableHead className="max-md:hidden">Source</TableHead>
+                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(showAll ? visible : visible.slice(0, FIRST_ROWS)).map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="max-w-[18rem] max-sm:max-w-0 max-sm:w-full">
+                      <span className="block truncate font-semibold" title={row.model}>{row.model}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">
+                        {row.providerName}
+                        {row.override ? <span className="font-medium text-foreground md:hidden">, override</span> : null}
+                      </span>
+                      <span className="mt-1 block text-[13px] sm:hidden">{`${formatRateValue(row.rates.input)} in, ${formatRateValue(row.rates.output)} out`}</span>
+                    </TableCell>
+                    {RATE_FIELDS.map((field) => <RateCell key={field.id} row={row} field={field} />)}
+                    <TableCell className="max-md:hidden">
+                      {row.override ? <Badge variant="outline">Override</Badge> : <span className="text-muted-foreground">Default</span>}
+                    </TableCell>
+                    <TableCell className="text-right max-sm:pl-0">
+                      <span className="inline-flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={cn(!row.override && "invisible max-sm:hidden")}
+                          disabled={!row.override}
+                          onClick={() => setResetting({ row })}
+                          aria-label={`Reset ${row.model} to its default rate`}
+                          title="Reset to default"
+                        >
+                          <RotateCcw />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => setEditing(row)} aria-label={`Edit rates for ${row.model}`} title="Edit rates">
+                          <Pencil />
+                        </Button>
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {!showAll && visible.length > FIRST_ROWS ? (
+            <div className="border-t border-border px-4 py-3 sm:px-6">
+              <Button variant="outline" onClick={() => setShowAll(true)}>{`Show all ${visible.length} models`}</Button>
+            </div>
+          ) : null}
         </div>
-      </Card>
-
-      {showModal ? (
-        <PricingModal
-          isOpen={showModal}
-          onClose={() => setShowModal(false)}
-          onSave={loadPricing}
-        />
       ) : null}
+
+      <section className="max-w-[70ch] text-sm text-muted-foreground">
+        <h2 className="text-base font-semibold text-foreground">How a request is charged</h2>
+        <p className="mt-2">
+          Rates are US dollars per million tokens. A request costs its input tokens at the input rate plus its output tokens at the output rate. Tokens read from
+          a prompt cache use the cached rate, tokens written to it use the cache write rate, and reasoning tokens use the reasoning rate.
+        </p>
+        <p className="mt-2">A route that has its own price in Model Routes uses that price instead. New rates apply to new requests; past usage keeps its cost.</p>
+      </section>
+
+      {editing ? <PricingModal row={editing} onClose={() => setEditing(null)} onSave={saveRates} /> : null}
+      <ConfirmModal
+        isOpen={Boolean(resetting)}
+        onClose={() => !busy && setResetting(null)}
+        onConfirm={reset}
+        title={resetting?.row ? "Reset this rate?" : "Reset all rates?"}
+        message={
+          resetting?.row
+            ? `Your rates for ${resetting.row.model} are deleted. New requests are charged at the default rate.`
+            : `${overrides} ${overrides === 1 ? "override is" : "overrides are"} deleted, including prices set in Model Routes. New requests are charged at the default rates.`
+        }
+        confirmText={resetting?.row ? "Reset rate" : "Reset all rates"}
+        loading={busy}
+      />
     </div>
   );
 }

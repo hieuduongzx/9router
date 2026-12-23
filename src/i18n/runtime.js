@@ -2,8 +2,10 @@
 
 import { DEFAULT_LOCALE } from "./config";
 import { getPreferredLocale } from "./preference";
+import { createPatternTranslator } from "./patterns";
 
 let translationMap = {};
+let translatePattern = () => null;
 let currentLocale = DEFAULT_LOCALE;
 let reloadCallbacks = [];
 const translationCache = new Map();
@@ -12,6 +14,11 @@ let observer = null;
 
 // Load translation map once per locale
 async function loadTranslations(locale) {
+  await loadTranslationMap(locale);
+  translatePattern = createPatternTranslator(translationMap);
+}
+
+async function loadTranslationMap(locale) {
   if (locale === "en") {
     translationMap = {};
     return;
@@ -60,7 +67,7 @@ export function translate(text) {
   const core = text.trim();
   if (!core) return text;
   if (currentLocale === "en") return text;
-  const hit = translationMap[core];
+  const hit = translationMap[core] || translatePattern(core);
   if (!hit) return text;
   const start = text.indexOf(core);
   return text.slice(0, start) + hit + text.slice(start + core.length);
@@ -132,9 +139,6 @@ function processTextNode(node) {
     }
     element = element.parentElement;
   }
-
-  // Icon font ligatures carry their glyph name as text; never translate those.
-  if (parent.classList && parent.classList.contains("material-symbols-outlined")) return;
 
   const tagName = parent.tagName?.toLowerCase();
 
@@ -240,13 +244,23 @@ function stopObserver() {
   if (observer) observer.disconnect();
 }
 
+// React checks server text while it hydrates, so text must not change before that is done.
+// Hydration keeps the main thread busy; the first idle moment after load comes after it.
+async function whenHydrated() {
+  if (document.readyState !== "complete") {
+    await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+  }
+  if (typeof window.requestIdleCallback !== "function") return;
+  await new Promise((resolve) => window.requestIdleCallback(resolve, { timeout: 1500 }));
+}
+
 // Initialize runtime i18n
 export async function initRuntimeI18n() {
   if (typeof window === "undefined") return;
 
   currentLocale = getPreferredLocale();
-  await loadTranslations(currentLocale);
   if (currentLocale === "en") return;
+  await Promise.all([loadTranslations(currentLocale), whenHydrated()]);
 
   processElement(document.body);
   startObserver();

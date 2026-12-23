@@ -1,11 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Check, Loader2, Search } from "lucide-react";
+
 import Modal from "./Modal";
-import { Icon } from "@/shared/components/ui/icon";
+import SegmentedControl from "./SegmentedControl";
+import { Skeleton } from "./Loading";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { Input } from "./ui/input";
 
 const REGISTRY_ENDPOINT = "/api/cli-tools/cowork-mcp-registry";
 const TOOLS_ENDPOINT = "/api/cli-tools/cowork-mcp-tools";
+
+const FILTERS = [
+  { value: "all", label: "All" },
+  { value: "authless", label: "No sign-in" },
+  { value: "oauth", label: "Sign-in" },
+];
 
 export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames = [] }) {
   const [servers, setServers] = useState([]);
@@ -105,151 +118,127 @@ export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Browse MCP Marketplace" size="lg">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name or description..."
-            className="flex-1 px-2 py-1.5 bg-surface rounded text-xs border border-border focus:outline-none focus:ring-1 focus:ring-primary/50"
-          />
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="px-2 py-1.5 bg-surface rounded text-xs border border-border focus:outline-none focus:ring-1 focus:ring-primary/50"
-          >
-            <option value="all">All</option>
-            <option value="authless">Authless</option>
-            <option value="oauth">OAuth</option>
-          </select>
+    <Modal isOpen={isOpen} onClose={onClose} title="Browse MCP servers" size="xl">
+      <div className="grid min-w-0 gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search servers"
+              aria-label="Search servers"
+              className="pl-9"
+            />
+          </div>
+          <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} ariaLabel="Sign-in" />
         </div>
 
-        {error && (
-          <div className="px-2 py-1.5 rounded text-xs bg-destructive/10 text-destructive">{error}</div>
-        )}
+        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
 
-        {loading && (
-          <div className="flex items-center gap-2 text-muted-foreground text-xs py-4 justify-center">
-            <Icon name="progress_activity" className="animate-spin size-[18px]" />
-            <span>Loading registry...</span>
+        {loading ? (
+          <div className="grid gap-2" role="status" aria-label="Loading">
+            {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-16 rounded-lg" />)}
           </div>
-        )}
+        ) : null}
 
-        {!loading && (
-          <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto">
-            {filtered.length === 0 && (
-              <div className="text-center text-xs text-muted-foreground py-6">No servers match filter</div>
-            )}
-            {filtered.map((s) => {
-              const added = addedSet.has(s.slug || s.name);
-              const expanded = expandedUrl === s.url;
-              const cache = toolsCache[s.url];
-              const isLoadingTools = toolsLoading[s.url];
-              const sel = toolSelection[s.url] || {};
-              const toolKeys = Object.keys(sel);
-              const selectedCount = Object.values(sel).filter(Boolean).length;
+        {!loading && !error && filtered.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            {servers.length ? "No server matches. Try another word or filter." : "The server list is empty right now. Add a server by its address instead."}
+          </p>
+        ) : null}
+
+        {!loading && filtered.length > 0 ? (
+          <ul className="max-h-[60vh] divide-y overflow-y-auto border-y">
+            {filtered.map((server) => {
+              const added = addedSet.has(server.slug || server.name);
+              const expanded = expandedUrl === server.url;
+              const cache = toolsCache[server.url];
+              const probing = toolsLoading[server.url];
+              const selection = toolSelection[server.url] || {};
+              const toolKeys = Object.keys(selection);
               return (
-                <div key={s.url} className="rounded border border-transparent hover:border-border">
-                  <div className="flex items-start gap-2 px-2 py-2 hover:bg-black/5 dark:hover:bg-white/5">
-                    {s.iconUrl ? (
+                <li key={server.url} className="py-3 pr-1">
+                  <div className="flex items-start gap-3">
+                    {server.iconUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.iconUrl} alt="" className="size-7 rounded shrink-0 object-contain" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
+                      <img src={server.iconUrl} alt="" className="size-8 shrink-0 rounded-sm object-contain" onError={(event) => { event.target.style.visibility = "hidden"; }} loading="lazy" decoding="async" />
                     ) : (
-                      <div className="size-7 rounded bg-surface shrink-0" />
+                      <span aria-hidden className="size-8 shrink-0 rounded-sm bg-muted" />
                     )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-medium text-xs">{s.title}</span>
-                        {s.oauth ? (
-                          <span className="px-1 py-0.5 text-[9px] rounded bg-warning/10 text-warning">OAuth</span>
-                        ) : (
-                          <span className="px-1 py-0.5 text-[9px] rounded bg-success/10 text-success">Authless</span>
-                        )}
-                        {s.toolCount > 0 && (
-                          <span className="text-[10px] text-muted-foreground">{s.toolCount} tools</span>
-                        )}
-                      </div>
-                      {s.description && (
-                        <p className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">{s.description}</p>
-                      )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold" data-i18n-skip="true">{server.title}</p>
+                      {server.description ? <p className="line-clamp-2 text-[13px] text-muted-foreground">{server.description}</p> : null}
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        <span>{server.oauth ? "Sign-in required" : "No sign-in"}</span>
+                        {server.toolCount > 0 ? <span> · {server.toolCount} tools</span> : null}
+                      </p>
                     </div>
-                    <button
-                      onClick={() => added ? null : expandServer(s)}
+                    <Button
+                      type="button"
+                      variant={added ? "ghost" : "outline"}
+                      size="sm"
                       disabled={added}
-                      className={`shrink-0 px-2 py-1 rounded text-[10px] font-medium transition-colors ${
-                        added
-                          ? "bg-success/10 text-success cursor-default"
-                          : expanded
-                          ? "bg-surface border border-border text-muted-foreground hover:bg-black/5"
-                          : "bg-primary/10 border border-primary/40 text-primary hover:bg-primary/20"
-                      }`}
+                      aria-expanded={added ? undefined : expanded}
+                      onClick={() => expandServer(server)}
                     >
-                      {added ? "Added" : expanded ? "Cancel" : "+ Add"}
-                    </button>
+                      {added ? <Check aria-hidden /> : null}
+                      <span>{added ? "Added" : expanded ? "Close" : "Choose tools"}</span>
+                    </Button>
                   </div>
-                  {expanded && (
-                    <div className="px-3 py-2 bg-surface/40 border-t border-border flex flex-col gap-2">
-                      {isLoadingTools && (
-                        <div className="flex items-center gap-2 text-muted-foreground text-[10px] py-1">
-                          <Icon name="progress_activity" className="animate-spin size-[14px]" />
-                          <span>Probing server for tools...</span>
-                        </div>
-                      )}
-                      {!isLoadingTools && cache?.requiresAuth && (
-                        <p className="text-[10px] text-warning bg-warning/10 px-2 py-1 rounded">
-                          🔐 OAuth required. Add now and authenticate after Apply; tool list will be discovered after first connect.
+                  {expanded ? (
+                    <div className="mt-3 grid gap-3 rounded-lg bg-muted p-4 sm:ml-11">
+                      {probing ? (
+                        <p className="flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+                          <Loader2 aria-hidden className="size-4 animate-spin" />
+                          <span>Asking the server for its tools</span>
                         </p>
-                      )}
-                      {!isLoadingTools && cache?.error && !cache?.requiresAuth && (
-                        <p className="text-[10px] text-destructive bg-destructive/10 px-2 py-1 rounded">Probe failed: {cache.error}</p>
-                      )}
-                      {!isLoadingTools && toolKeys.length === 0 && !cache?.requiresAuth && !cache?.error && (
-                        <p className="text-[10px] text-muted-foreground">No tools advertised by server.</p>
-                      )}
-                      {!isLoadingTools && toolKeys.length > 0 && (
+                      ) : null}
+                      {!probing && cache?.requiresAuth ? (
+                        <p className="text-[13px] text-muted-foreground">
+                          This server needs a sign-in. Add it, apply the settings, then sign in from Cowork. Its tools show up after the first connection.
+                        </p>
+                      ) : null}
+                      {!probing && cache?.error && !cache?.requiresAuth ? (
+                        <p className="text-[13px] text-destructive">The server did not answer: {cache.error}</p>
+                      ) : null}
+                      {!probing && toolKeys.length === 0 && cache && !cache.requiresAuth && !cache.error ? (
+                        <p className="text-[13px] text-muted-foreground">This server lists no tools.</p>
+                      ) : null}
+                      {!probing && toolKeys.length > 0 ? (
                         <>
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] text-muted-foreground">{selectedCount}/{toolKeys.length} tools enabled</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[13px] text-muted-foreground">
+                              {toolKeys.filter((key) => selection[key]).length} of {toolKeys.length} tools on
+                            </p>
                             <div className="flex gap-1">
-                              <button onClick={() => setAllTools(s.url, true)} className="text-[10px] text-primary hover:underline">All</button>
-                              <span className="text-[10px] text-muted-foreground">·</span>
-                              <button onClick={() => setAllTools(s.url, false)} className="text-[10px] text-primary hover:underline">None</button>
+                              <Button type="button" variant="ghost" size="sm" onClick={() => setAllTools(server.url, true)}>Select all</Button>
+                              <Button type="button" variant="ghost" size="sm" onClick={() => setAllTools(server.url, false)}>Select none</Button>
                             </div>
                           </div>
-                          <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto">
-                            {toolKeys.map((t) => (
-                              <label key={t} className="flex items-center gap-1.5 text-[10px] cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 px-1 rounded">
-                                <input
-                                  type="checkbox"
-                                  checked={!!sel[t]}
-                                  onChange={() => toggleTool(s.url, t)}
-                                  className="size-3"
-                                />
-                                <span className="truncate">{t}</span>
+                          <div className="grid max-h-56 gap-x-4 overflow-y-auto sm:grid-cols-2">
+                            {toolKeys.map((tool) => (
+                              <label key={tool} className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 text-[13px]">
+                                <Checkbox checked={!!selection[tool]} onCheckedChange={() => toggleTool(server.url, tool)} />
+                                <span className="min-w-0 break-all" data-i18n-skip="true">{tool}</span>
                               </label>
                             ))}
                           </div>
                         </>
-                      )}
-                      <button
-                        onClick={() => confirmAdd(s)}
-                        className="self-end px-2 py-1 rounded text-[10px] font-medium bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        ✓ Confirm Add
-                      </button>
+                      ) : null}
+                      <Button type="button" className="w-fit" onClick={() => confirmAdd(server)} disabled={probing}>Add server</Button>
                     </div>
-                  )}
-                </div>
+                  ) : null}
+                </li>
               );
             })}
-          </div>
-        )}
+          </ul>
+        ) : null}
 
-        <div className="text-[10px] text-muted-foreground text-right">
-          {filtered.length} of {servers.length} servers
-        </div>
+        {!loading && servers.length > 0 ? (
+          <p className="text-[13px] text-muted-foreground">{filtered.length} of {servers.length} servers</p>
+        ) : null}
       </div>
     </Modal>
   );

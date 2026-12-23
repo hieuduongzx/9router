@@ -1,6 +1,15 @@
 # Unreleased (Router2k)
 
 ## Security
+- **Token saver**: only an administrator can set the compression service address
+  (`headroomUrl`). Any signed-in account could set it before, which let that
+  account make the server send requests to an internal address. Addresses that
+  ordinary accounts already stored are ignored, and the address must be http(s)
+- **Translator**: the provider request preview hides keys and tokens in headers
+  and in the URL. They were shown in full and saved to `logs/translator`.
+  **If you used this page before, delete the old files in that folder**
+- **Admin pages** always need an administrator session, even with sign-in turned
+  off for the dashboard
 - **Forced password change is enforced server-side**: a session whose account
   carries `mustChangePassword` can only reach `/api/account/password`, login,
   logout and status; every other API returns 403 and dashboard/admin pages
@@ -30,6 +39,16 @@
   administrator's user id)
 
 ## Features
+- **New interface**: every page is rebuilt in a black and white design, with
+  light and dark themes and phone layouts: the home page, sign-in, ranking,
+  model catalog, the account dashboard and the whole admin area. Color marks
+  status only
+- **Model routes**: a full-height editor with members, behaviour and price;
+  reorder by drag, buttons or menu; search, filters and bulk actions on the list
+- **Model picker**: one searchable picker for routes, CLI tools and media, with
+  multi-select and typing a model ID by hand
+- **Vietnamese**: the rebuilt interface is translated. Other languages show
+  English where a new string has no translation yet
 - **Combos**: the Smart Router (System One) strategy from upstream v0.5.109 is
   available in the route table — pick the router model and the routing policy
   (Smart / Strict Lock / Per-Turn / Custom) inline, next to the strategy
@@ -109,6 +128,20 @@
   the other way — out of the header and into the foot of the rail
 
 ## Fixes
+- **Model routes**: renaming a route or media combo keeps its routing strategy and
+  custom price, and a new route no longer inherits a deleted route's strategy
+- **Usage**: daily chart bars are calendar days ending today; they were one day off
+- **Accounts**: an account's key list no longer shows usage that belongs to other
+  keys sharing the same first characters
+- **Token saver**: the server's compression timeout applies to account traffic
+- **Sign-in**: with dashboard sign-in turned off, the login page no longer
+  redirects away before an administrator can sign in
+- **Build**: `npm run build` no longer scans the whole home folder and runs out of
+  memory when the repository is outside it
+- **Language**: translated pages no longer cause a React hydration error, and text
+  built around a number or name is translated
+- **Provider logos**: black logos stay visible in the dark theme. Deepgram and
+  AssemblyAI show initials instead of another company's logo
 - **Gemini API**: native `/v1beta/models/*:generateContent` calls authenticated
   with `x-goog-api-key` or `?key=` (how Google SDKs send the key) were rejected
   as "Missing API key"; the route now hands the client key to the chat handler

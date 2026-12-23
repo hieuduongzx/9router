@@ -3,82 +3,38 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Card from "./Card";
+import { CircleX, TriangleAlert } from "lucide-react";
 import CursorPagination from "./CursorPagination";
+import EmptyState from "./EmptyState";
 import RequestDetailDrawer, { useRequestDetailDrawer } from "./RequestDetailDrawer";
 import RequestTableColumnSettings, { useRequestTableColumns } from "./RequestTableColumnSettings";
-import StatusPill from "./StatusPill";
+import RequestTable from "./RequestTable";
+import Toggle from "./Toggle";
 import UsageFilterBar, { countActiveUsageFilters, useUsageFacets } from "./UsageFilterBar";
-import { Icon } from "./ui/icon";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Button } from "./ui/button";
+import { Card } from "./ui/card";
+import { formatCount } from "./usageFormat";
 
-const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
-const MONEY_FORMAT = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-
-function formatCost(value) {
-  return Number.isFinite(value) ? MONEY_FORMAT.format(value) : "—";
-}
-
-function formatTiming(ms) {
-  const value = Number(ms);
-  if (!Number.isFinite(value)) return "—";
-  return value >= 1000 ? `${(value / 1000).toFixed(3)}s` : `${Math.round(value)}ms`;
-}
-
-function activityCell(id, log) {
-  switch (id) {
-    case "time":
-      return new Date(log.timestamp).toLocaleString();
-    case "account":
-      return (
-        <>
-          <span className="block truncate font-medium text-foreground" title={log.username}>{log.username}</span>
-          {log.email && <span className="block truncate text-[10px] text-muted-foreground" title={log.email}>{log.email}</span>}
-        </>
-      );
-    case "apiKey":
-      return log.apiKeyName || "No API key";
-    case "cost":
-      return formatCost(log.cost);
-    case "input":
-      return NUMBER_FORMAT.format(log.inputTokens || 0);
-    case "cached":
-      return NUMBER_FORMAT.format(log.cachedTokens || 0);
-    case "cacheWrite":
-      return NUMBER_FORMAT.format(log.cacheCreationTokens || 0);
-    case "output":
-      return NUMBER_FORMAT.format(log.outputTokens || 0);
-    case "timing":
-      return formatTiming(log.timingMs);
-    case "model":
-      return log.model;
-    case "mode":
-      return log.mode || "—";
-    case "status":
-      return <StatusPill status={log.status} />;
-    default:
-      return "—";
-  }
-}
-
-function activityCellClass(id) {
-  if (id === "account") return "max-w-[190px] px-4 py-2.5";
-  if (id === "apiKey") return "max-w-[180px] truncate px-4 py-2.5 font-mono text-foreground";
-  if (id === "model") return "max-w-[190px] truncate px-4 py-2.5 font-mono text-foreground";
-  if (id === "status") return "whitespace-nowrap px-4 py-2.5";
-  if (id === "cost") return "whitespace-nowrap px-4 py-2.5 font-mono font-medium tabular-nums text-foreground";
-  if (id === "timing" || id === "mode") return "whitespace-nowrap px-4 py-2.5 font-mono tabular-nums text-muted-foreground";
-  return "whitespace-nowrap px-4 py-2.5 font-mono tabular-nums text-foreground";
-}
-
-function activityCellTitle(id, log) {
-  if (id === "apiKey") return log.apiKeyName || "No API key";
-  if (id === "model") return log.model;
-  return undefined;
+function toRow(log) {
+  return {
+    id: log.detailId,
+    time: log.timestamp,
+    account: log.username,
+    email: log.email,
+    apiKey: log.apiKeyName || "No API key",
+    model: log.model,
+    provider: log.providerName || log.provider,
+    status: log.status,
+    input: log.inputTokens,
+    cached: log.cachedTokens,
+    cacheWrite: log.cacheCreationTokens,
+    output: log.outputTokens,
+    durationMs: log.timingMs,
+    cost: log.cost,
+    mode: log.mode,
+    source: log,
+  };
 }
 
 /** Filters the log keeps in the URL, so a filtered view can be linked and reloaded. */
@@ -86,8 +42,8 @@ const URL_FILTER_KEYS = ["userId", "model", "provider", "status"];
 
 /** Keyless rows have no owner; these sentinels let the account filter reach them. */
 const SYSTEM_ACCOUNT_OPTIONS = [
-  { value: "__local__", label: "Local / system (no key)" },
-  { value: "__unassigned__", label: "Unassigned keys" },
+  { value: "__local__", label: "Local, no key" },
+  { value: "__unassigned__", label: "Keys without an owner" },
 ];
 
 function useAccountOptions() {
@@ -203,120 +159,93 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
-    const interval = setInterval(() => fetchLogs(false), 3000);
-    return () => clearInterval(interval);
+    // Waits for each answer before the next round: on a slow server a fixed interval
+    // piles up requests until the browser has no connection left to open a detail.
+    let timer;
+    let stopped = false;
+    const next = () => {
+      timer = setTimeout(async () => {
+        if (!document.hidden) await fetchLogs(false);
+        if (!stopped) next();
+      }, 3000);
+    };
+    next();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [autoRefresh, fetchLogs]);
 
+  const rows = useMemo(() => logs.map(toRow), [logs]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-mono text-lg font-semibold text-foreground">Request Logs</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Account ownership is resolved from the API key used for each request.</p>
+    <Card className="min-w-0 gap-0 overflow-hidden py-0">
+      <div className="flex flex-col gap-4 border-b border-border px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-foreground">
+            Requests{" "}
+            <span className="ml-1 text-sm font-normal text-muted-foreground">{loading && !logs.length ? "" : formatCount(pagination.totalItems)}</span>
+          </h2>
+          <div className="flex items-center gap-3">
+            <Toggle size="sm" checked={autoRefresh} onChange={setAutoRefresh} label="Live" title="Refresh every 3 seconds" />
+            <RequestTableColumnSettings table="activity" className="max-md:hidden" />
+            {onToggleExpanded ? (
+              <Button variant="outline" size="sm" onClick={onToggleExpanded} aria-pressed={expanded}>
+                {expanded ? "Show overview" : "Expand requests"}
+              </Button>
+            ) : null}
+          </div>
         </div>
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          {onToggleExpanded && (
-            <button
-              type="button"
-              onClick={onToggleExpanded}
-              aria-pressed={expanded}
-              className="inline-flex min-h-9 items-center gap-2 rounded-sm border border-border px-3 text-xs font-medium text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              <Icon name={expanded ? "expand_less" : "expand_more"} className="size-4" aria-hidden="true" />
-              {expanded ? "Show overview" : "Expand requests"}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setAutoRefresh((value) => !value)}
-            aria-pressed={autoRefresh}
-            className="inline-flex items-center gap-2 font-mono text-xs font-medium text-muted-foreground"
-          >
-            <span>Auto refresh</span>
-            <span className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors ${
-              autoRefresh ? "border-primary bg-primary" : "border-border bg-surface-2"
-            }`}>
-              <span className={`inline-block size-3 rounded-full bg-white transition-transform ${
-                autoRefresh ? "translate-x-5" : "translate-x-1"
-              }`} />
-            </span>
-          </button>
-          <RequestTableColumnSettings table="activity" />
-        </div>
+        <UsageFilterBar
+          value={filters}
+          onChange={setFilters}
+          facets={facets}
+          users={accountOptions}
+          fields={["user", "model", "provider", "status"]}
+        />
       </div>
 
-      <UsageFilterBar
-        value={filters}
-        onChange={setFilters}
-        facets={facets}
-        users={accountOptions}
-        fields={["user", "model", "provider", "status"]}
-        trailing={
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {(pagination.totalItems || 0).toLocaleString()} {activeFilterCount ? "matching " : ""}requests
-          </span>
-        }
-      />
+      {error && !loading && logs.length > 0 ? (
+        <Alert variant="warning" className="m-4 w-auto">
+          <TriangleAlert aria-hidden />
+          <AlertTitle>The list stopped refreshing</AlertTitle>
+          <AlertDescription><span>{error}.</span> <span>These are the last requests that loaded.</span></AlertDescription>
+        </Alert>
+      ) : null}
+      {detailError ? (
+        <Alert variant="destructive" className="m-4 w-auto">
+          <CircleX aria-hidden />
+          <AlertTitle>That request did not open</AlertTitle>
+          <AlertDescription>{detailError}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      {error && !loading && logs.length > 0 && (
-        <div className="rounded-sm border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground" role="status">
-          Refresh failed ({error}). Showing the last loaded page.
-        </div>
+      {error && logs.length === 0 && !loading ? (
+        <EmptyState
+          title="Requests did not load"
+          description={error}
+          action={<Button variant="outline" onClick={() => fetchLogs()}>Try again</Button>}
+        />
+      ) : !loading && logs.length === 0 ? (
+        <EmptyState
+          title={activeFilterCount ? "No request matches these filters" : "No requests in this period"}
+          description={activeFilterCount
+            ? "Clear the filters or pick a longer time range."
+            : "Requests appear here as they come in, as long as request logging is on in Settings."}
+          action={activeFilterCount ? <Button variant="outline" onClick={() => setFilters({})}>Clear filters</Button> : null}
+        />
+      ) : (
+        <RequestTable
+          rows={rows}
+          columns={visibleColumns}
+          loading={loading && logs.length === 0}
+          busyId={loadingDetailId}
+          onOpen={viewDetail}
+          caption="Requests from every account in this period"
+        />
       )}
 
-      {detailError && (
-        <div className="rounded-sm border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
-          {detailError}
-        </div>
-      )}
-
-      <Card padding="none" className="overflow-hidden">
-        <div className={expanded ? "overflow-x-auto" : "max-h-[600px] overflow-auto"}>
-          {loading && logs.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">Loading logs...</div>
-          ) : error && logs.length === 0 ? (
-            <div className="p-8 text-center text-sm text-danger" role="alert">Request logs could not be loaded: {error}</div>
-          ) : logs.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
-              {activeFilterCount ? "No requests match these filters in this period." : "No request details recorded yet."}
-              {activeFilterCount > 0 && (
-                <button type="button" onClick={() => setFilters({})} className="text-xs font-medium text-primary hover:underline">
-                  Clear filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <table className="w-full min-w-max border-collapse text-left text-xs">
-              <thead className="thead-data">
-                <tr>
-                  {visibleColumns.map((column) => (
-                    <th key={column.id} className="whitespace-nowrap px-4 py-2.5">
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="tbody-data">
-                {logs.map((log) => (
-                  <tr
-                    key={log.detailId}
-                    onClick={() => viewDetail(log)}
-                    className={`cursor-pointer ${
-                      loadingDetailId === log.detailId ? "opacity-60" : ""
-                    }`}
-                  >
-                    {visibleColumns.map((column) => (
-                      <td key={column.id} className={activityCellClass(column.id)} title={activityCellTitle(column.id, log)}>
-                        {activityCell(column.id, log)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+      {logs.length > 0 ? (
         <CursorPagination
           count={logs.length}
           page={pagination.page}
@@ -330,7 +259,7 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
           pageSizeOptions={[10, 30, 50, 100]}
           className="border-t border-border"
         />
-      </Card>
+      ) : null}
 
       <RequestDetailDrawer
         detail={selectedDetail}
@@ -342,7 +271,7 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
         hasPrev={hasPrevLog}
         hasNext={hasNextLog}
       />
-    </div>
+    </Card>
   );
 }
 

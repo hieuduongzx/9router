@@ -526,12 +526,12 @@ devin --version`,
     docsUrl: "https://github.com/manalkaff/opendesign",
     configType: "guide",
     notes: [
-      { type: "info", text: "OpenDesign ships as a plugin/skills pack installed into Claude Code, Cursor, OpenAI Codex, Gemini CLI, or OpenCode. It inherits the host agent's model config, so once your host points at 9Router, /opendesign design sessions route through 9Router automatically — no extra env vars needed." },
+      { type: "info", text: "OpenDesign ships as a plugin/skills pack installed into Claude Code, Cursor, OpenAI Codex, Gemini CLI, or OpenCode. It inherits the host agent's model config, so once your host points at Router2k, /opendesign design sessions route through Router2k automatically — no extra env vars needed." },
       { type: "info", text: "Invoke with /opendesign <brief>. Covers decks, wireframes, interactive prototypes, design-system extraction, and brand systems, with a verifier subagent that checks output against the brief." },
     ],
     guideSteps: [
       { step: 1, title: "Install the plugin", desc: "Pick your host below and run the matching install command from the matrix." },
-      { step: 2, title: "No config needed", desc: "OpenDesign runs inside your host agent and uses its model config. If the host already routes through 9Router, /opendesign traffic does too." },
+      { step: 2, title: "No config needed", desc: "OpenDesign runs inside your host agent and uses its model config. If the host already routes through Router2k, /opendesign traffic does too." },
       { step: 3, title: "Start designing", desc: "Invoke OpenDesign from your agent:", value: "/opendesign make a pitch deck for a seed-stage AI company, 10 slides", copyable: true },
     ],
     codeBlock: {
@@ -567,7 +567,7 @@ gemini extensions install https://github.com/manalkaff/opendesign
     notes: [
       {
         type: "info",
-        text: "Pi uses ~/.pi/agent/models.json. 9Router is configured under providers.9router as an OpenAI-compatible endpoint.",
+        text: "Pi uses ~/.pi/agent/models.json. Router2k is configured under providers.9router as an OpenAI-compatible endpoint.",
       },
     ],
   },
@@ -582,7 +582,7 @@ gemini extensions install https://github.com/manalkaff/opendesign
     notes: [
       {
         type: "info",
-        text: "Oh My Pi uses ~/.omp/agent/models.yml and agent.db. 9Router is configured with proxy discovery so all models appear automatically under /model.",
+        text: "Oh My Pi uses ~/.omp/agent/models.yml and agent.db. Router2k is configured with proxy discovery so all models appear automatically under /model.",
       },
     ],
   },
@@ -597,7 +597,7 @@ gemini extensions install https://github.com/manalkaff/opendesign
     notes: [
       {
         type: "info",
-        text: "Crush uses ~/.config/crush/crush.json. 9Router registers as an openai-compat provider.",
+        text: "Crush uses ~/.config/crush/crush.json. Router2k registers as an openai-compat provider.",
       },
     ],
   },
@@ -612,7 +612,7 @@ gemini extensions install https://github.com/manalkaff/opendesign
     notes: [
       {
         type: "info",
-        text: "ForgeCode uses ~/.forge/config.toml. 9Router updates the [openai] section with your baseUrl, apiKey, and model.",
+        text: "ForgeCode uses ~/.forge/config.toml. Router2k updates the [openai] section with your baseUrl, apiKey, and model.",
       },
     ],
   },
@@ -642,7 +642,7 @@ gemini extensions install https://github.com/manalkaff/opendesign
     notes: [
       {
         type: "info",
-        text: "CodeWhale uses ~/.codewhale/config.toml. 9Router configures the [openai] provider with your base_url, api_key, and model.",
+        text: "CodeWhale uses ~/.codewhale/config.toml. Router2k configures the [openai] provider with your base_url, api_key, and model.",
       },
     ],
   },

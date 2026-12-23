@@ -1,172 +1,139 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
-import { Modal, Input, Button, Badge } from "@/shared/components";
+import { Badge, Button, Input, Modal } from "@/shared/components";
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 
 const DEFAULT_BASE_URL = "https://api.openai.com/v1";
 
-// Dual-mode modal: edit when `node` provided, add otherwise
-export default function AddCustomEmbeddingModal({ isOpen, onClose, onCreated, onSaved, node }) {
-  const isEdit = !!node;
-  const [formData, setFormData] = useState({
-    name: "",
-    prefix: "",
-    baseUrl: DEFAULT_BASE_URL,
+async function sendJson(url, method, body) {
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
-  const [submitting, setSubmitting] = useState(false);
-  const [checkKey, setCheckKey] = useState("");
-  const [checkModelId, setCheckModelId] = useState("");
-  const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState(null);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Could not save the provider");
+  return data;
+}
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setValidationResult(null);
-    setCheckKey("");
-    setCheckModelId("");
-    if (isEdit) {
-      setFormData({
-        name: node.name || "",
-        prefix: node.prefix || "",
-        baseUrl: node.baseUrl || DEFAULT_BASE_URL,
-      });
-    } else {
-      setFormData({ name: "", prefix: "", baseUrl: DEFAULT_BASE_URL });
-    }
-  }, [isOpen, isEdit, node]);
+function EmbeddingForm({ node, onClose, onCreated, onSaved }) {
+  const isEdit = Boolean(node);
+  const [form, setForm] = useState({
+    name: node?.name || "",
+    prefix: node?.prefix || "",
+    baseUrl: node?.baseUrl || DEFAULT_BASE_URL,
+  });
+  const [apiKey, setApiKey] = useState("");
+  const [modelId, setModelId] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = async () => {
-    if (!formData.name.trim() || !formData.prefix.trim() || !formData.baseUrl.trim()) return;
-    setSubmitting(true);
+  const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
+  const complete = Object.values(form).every((value) => value.trim());
+
+  const save = async () => {
+    if (!complete || saving) return;
+    setSaving(true);
+    setError("");
     try {
-      const url = isEdit ? `/api/provider-nodes/${node.id}` : "/api/provider-nodes";
-      const method = isEdit ? "PUT" : "POST";
-      const payload = {
-        name: formData.name,
-        prefix: formData.prefix,
-        baseUrl: formData.baseUrl,
-      };
-      if (!isEdit) payload.type = "custom-embedding";
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        if (isEdit) onSaved?.(data.node);
-        else onCreated?.(data.node);
-      }
-    } catch (error) {
-      console.log("Error saving custom embedding node:", error);
+      const data = isEdit
+        ? await sendJson(`/api/provider-nodes/${node.id}`, "PUT", form)
+        : await sendJson("/api/provider-nodes", "POST", { ...form, type: "custom-embedding" });
+      if (isEdit) onSaved?.(data.node);
+      else onCreated?.(data.node);
+    } catch (saveError) {
+      setError(saveError.message);
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
-  const handleValidate = async () => {
-    setValidating(true);
+  const check = async () => {
+    setChecking(true);
     try {
-      const res = await fetch("/api/provider-nodes/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: formData.baseUrl,
-          apiKey: checkKey,
-          type: "custom-embedding",
-          modelId: checkModelId.trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      setValidationResult(data);
-    } catch {
-      setValidationResult({ valid: false, error: "Network error" });
+      setCheckResult(await sendJson("/api/provider-nodes/validate", "POST", {
+        baseUrl: form.baseUrl,
+        apiKey,
+        type: "custom-embedding",
+        modelId: modelId.trim() || undefined,
+      }));
+    } catch (checkError) {
+      setCheckResult({ valid: false, error: checkError.message });
     } finally {
-      setValidating(false);
+      setChecking(false);
     }
-  };
-
-  const renderValidationResult = () => {
-    if (!validationResult) return null;
-    const { valid, error, dimensions } = validationResult;
-    if (valid) {
-      return (
-        <>
-          <Badge variant="success">Valid</Badge>
-          {dimensions && <span className="text-sm text-muted-foreground">{dimensions} dims</span>}
-        </>
-      );
-    }
-    return (
-      <div className="flex flex-col gap-1">
-        <Badge variant="error">Invalid</Badge>
-        {error && <span className="text-sm text-destructive">{error}</span>}
-      </div>
-    );
   };
 
   return (
-    <Modal isOpen={isOpen} title={isEdit ? "Edit Custom Embedding" : "Add Custom Embedding"} onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        <Input
-          label="Name"
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="Voyage AI"
-          hint="Required. A friendly label for this embedding provider."
-        />
+    <Modal
+      isOpen
+      title={isEdit ? "Edit embedding provider" : "Add an embedding provider"}
+      onClose={saving ? undefined : onClose}
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={save} loading={saving} disabled={!complete}>{isEdit ? "Save" : "Add provider"}</Button>
+        </>
+      )}
+    >
+      <div className="flex flex-col gap-5">
+        <Input label="Name" value={form.name} onChange={(event) => set({ name: event.target.value })} placeholder="Voyage AI" />
         <Input
           label="Prefix"
-          value={formData.prefix}
-          onChange={(e) => setFormData({ ...formData, prefix: e.target.value })}
+          value={form.prefix}
+          onChange={(event) => set({ prefix: event.target.value })}
           placeholder="voyage"
-          hint="Required. Used as the provider prefix for model IDs (e.g. voyage/voyage-3)."
+          hint={`Goes before each model name, like ${form.prefix.trim() || "voyage"}/voyage-3.`}
         />
         <Input
           label="Base URL"
-          value={formData.baseUrl}
-          onChange={(e) => setFormData({ ...formData, baseUrl: e.target.value })}
+          value={form.baseUrl}
+          onChange={(event) => { setCheckResult(null); set({ baseUrl: event.target.value }); }}
           placeholder="https://api.voyageai.com/v1"
-          hint="Most embedding APIs are OpenAI-compatible: Voyage, Cohere, Jina, Mistral, Together..."
+          hint="Any API that follows OpenAI's embeddings format, such as Voyage, Jina or Mistral."
         />
-        <Input
-          label="API Key (for Check)"
-          type="password"
-          value={checkKey}
-          onChange={(e) => setCheckKey(e.target.value)}
-        />
-        <Input
-          label="Model ID (for Check)"
-          value={checkModelId}
-          onChange={(e) => setCheckModelId(e.target.value)}
-          placeholder="e.g. voyage-3, embed-english-v3.0, text-embedding-3-small"
-          hint="Required for validation. Will send a test embeddings request."
-        />
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={handleValidate}
-            disabled={!checkKey || !checkModelId.trim() || validating || !formData.baseUrl.trim()}
-            variant="secondary"
-          >
-            {validating ? "Checking..." : "Check"}
-          </Button>
-          {renderValidationResult()}
+        <div className="flex flex-col gap-5 border-t pt-5">
+          <p className="text-sm text-muted-foreground">Check it with one test request. The key is not saved.</p>
+          <Input label="API key" type="password" autoComplete="off" value={apiKey} onChange={(event) => { setCheckResult(null); setApiKey(event.target.value); }} />
+          <Input label="Model name" value={modelId} onChange={(event) => { setCheckResult(null); setModelId(event.target.value); }} placeholder="voyage-3" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" variant="outline" onClick={check} loading={checking} disabled={!apiKey || !modelId.trim() || !form.baseUrl.trim()}>Check</Button>
+            {checkResult ? (
+              <span role="status" className="flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
+                <Badge variant={checkResult.valid ? "success" : "error"} dot>{checkResult.valid ? "Working" : "Failed"}</Badge>
+                {checkResult.valid && checkResult.dimensions ? <span className="text-muted-foreground">{`${checkResult.dimensions} dimensions`}</span> : null}
+                {!checkResult.valid && checkResult.error ? <span className="min-w-0 break-words text-destructive">{checkResult.error}</span> : null}
+              </span>
+            ) : null}
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            onClick={handleSubmit}
-            fullWidth
-            disabled={!formData.name.trim() || !formData.prefix.trim() || !formData.baseUrl.trim() || submitting}
-          >
-            {submitting ? (isEdit ? "Saving..." : "Creating...") : (isEdit ? "Save" : "Create")}
-          </Button>
-          <Button onClick={onClose} variant="ghost" fullWidth>Cancel</Button>
-        </div>
+        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       </div>
     </Modal>
   );
+}
+
+const nodeShape = PropTypes.shape({
+  id: PropTypes.string,
+  name: PropTypes.string,
+  prefix: PropTypes.string,
+  baseUrl: PropTypes.string,
+});
+
+EmbeddingForm.propTypes = {
+  node: nodeShape,
+  onClose: PropTypes.func.isRequired,
+  onCreated: PropTypes.func,
+  onSaved: PropTypes.func,
+};
+
+/** Adds a custom embedding endpoint, or edits `node`. The form mounts per opening. */
+export default function AddCustomEmbeddingModal({ isOpen, ...props }) {
+  return isOpen ? <EmbeddingForm {...props} /> : null;
 }
 
 AddCustomEmbeddingModal.propTypes = {
@@ -174,10 +141,5 @@ AddCustomEmbeddingModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func,
   onSaved: PropTypes.func,
-  node: PropTypes.shape({
-    id: PropTypes.string,
-    name: PropTypes.string,
-    prefix: PropTypes.string,
-    baseUrl: PropTypes.string,
-  }),
+  node: nodeShape,
 };

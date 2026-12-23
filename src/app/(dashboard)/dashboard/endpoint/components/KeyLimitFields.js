@@ -1,10 +1,9 @@
 "use client";
 
-// Usage limit (USD or tokens per reset period) + expiry fields, shared by the
-// Create and Edit API key modals. Form state is kept as strings; the helpers
-// below convert it to/from the API shape ({ limit, expiresAt }).
+// Usage limit (USD or tokens per reset period) and expiry fields for the key
+// editor. Form state is kept as strings; the helpers below convert it to and
+// from the API shape ({ limit, expiresAt }).
 import PropTypes from "prop-types";
-import styles from "./KeyEditor.module.css";
 import { Input, Select, SegmentedControl } from "@/shared/components";
 import {
   KEY_LIMIT_RESETS,
@@ -17,11 +16,12 @@ import { formatLimitAmount } from "@/shared/utils/keyLimits.js";
 const NO_LIMIT = "none";
 const MODE_OPTIONS = [
   { value: NO_LIMIT, label: "No limit" },
-  { value: "usd", label: "USD" },
+  { value: "usd", label: "US dollars" },
   { value: "tokens", label: "Tokens" },
 ];
-const RESET_OPTIONS = KEY_LIMIT_RESETS.map(({ value, label }) => ({ value, label }));
-const EXPIRY_OPTIONS = KEY_EXPIRY_PRESETS.map(({ value, label }) => ({ value, label }));
+// "Never" alone reads (and translates) as "not yet", so say what never happens.
+const RESET_OPTIONS = KEY_LIMIT_RESETS.map(({ value, label }) => ({ value, label: value === "never" ? "No reset" : label }));
+const EXPIRY_OPTIONS = KEY_EXPIRY_PRESETS.map(({ value, label }) => ({ value, label: value === "never" ? "No expiry" : label }));
 
 const pad = (n) => String(n).padStart(2, "0");
 const toDateInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -30,7 +30,8 @@ const fmtDate = (d) => d.toLocaleDateString("en-US", { month: "short", day: "num
 export function limitFormFromKey(key) {
   const expires = key?.expiresAt ? new Date(key.expiresAt) : null;
   return {
-    mode: key?.limit?.type || NO_LIMIT,
+    // Anything that isn't tokens is counted in dollars, as `usageForLimit` does.
+    mode: !key?.limit ? NO_LIMIT : key.limit.type === "tokens" ? "tokens" : "usd",
     amount: key?.limit ? String(key.limit.value) : "",
     reset: key?.limit?.reset || KEY_LIMIT_DEFAULT_RESET,
     expiry: expires ? "custom" : "never",
@@ -73,51 +74,27 @@ export function limitPayloadFromForm(form) {
   };
 }
 
-function summary(form) {
-  const parts = [];
-  if (form.mode !== NO_LIMIT && Number(form.amount) > 0) {
-    const amount = formatLimitAmount(form.mode, Number(form.amount));
-    const per = KEY_LIMIT_RESETS.find((r) => r.value === form.reset)?.per || "";
-    parts.push(`Requests are blocked once this key uses ${amount} ${per}.`);
-  }
-  const expires = expiryDate(form);
-  if (expires) parts.push(`Expires ${fmtDate(expires)}.`);
-  return parts.join(" ");
-}
-
 export default function KeyLimitFields({ value, onChange, idPrefix }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const hasLimit = value.mode !== NO_LIMIT;
   const custom = value.expiry === "custom";
-  const description = summary(value);
+  const expires = custom ? null : expiryDate(value);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className={styles.fields}>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-sm font-medium text-text-main">Usage limit</span>
+    <>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold">Usage limit</span>
           <SegmentedControl
-            size="sm"
             ariaLabel="Usage limit type"
             options={MODE_OPTIONS}
             value={value.mode}
             onChange={(mode) => set({ mode, amount: mode === value.mode ? value.amount : "" })}
-            className={styles.segments}
           />
         </div>
-        <Select
-          id={`${idPrefix}-expiry`}
-          label="Expires"
-          options={EXPIRY_OPTIONS}
-          value={value.expiry}
-          onChange={(e) => set({ expiry: e.target.value })}
-        />
-      </div>
-
-      {(hasLimit || custom) && (
-        <div className={hasLimit && custom ? styles.details : styles.fields}>
-          {hasLimit && (
-            <>
+        {hasLimit ? (
+          <>
+            <div className="grid grid-cols-2 gap-3">
               <Input
                 id={`${idPrefix}-limit-amount`}
                 label={value.mode === "usd" ? "Amount (USD)" : "Amount (tokens)"}
@@ -127,33 +104,48 @@ export default function KeyLimitFields({ value, onChange, idPrefix }) {
                 step={value.mode === "usd" ? "any" : "1"}
                 placeholder={value.mode === "usd" ? "10.00" : "1000000"}
                 value={value.amount}
-                onChange={(e) => set({ amount: e.target.value })}
+                onChange={(event) => set({ amount: event.target.value })}
               />
               <Select
                 id={`${idPrefix}-limit-reset`}
-                label="Resets"
+                label="Starts over"
                 options={RESET_OPTIONS}
                 value={value.reset}
-                onChange={(e) => set({ reset: e.target.value })}
+                onChange={(event) => set({ reset: event.target.value })}
               />
-            </>
-          )}
-          {custom && (
+            </div>
+            <p className="text-[13px] text-muted-foreground">At the limit, calls with this key are refused until the count starts over.</p>
+          </>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className={custom ? "grid grid-cols-2 gap-3" : undefined}>
+          <Select
+            id={`${idPrefix}-expiry`}
+            label="Expires"
+            options={EXPIRY_OPTIONS}
+            value={value.expiry}
+            onChange={(event) => set({ expiry: event.target.value })}
+          />
+          {custom ? (
             <Input
               id={`${idPrefix}-expiry-date`}
-              label="Expiry date"
-              className={!hasLimit ? styles.dateOnly : undefined}
+              label="Last day"
               type="date"
               min={toDateInput(new Date())}
               value={value.customDate}
-              onChange={(e) => set({ customDate: e.target.value })}
+              onChange={(event) => set({ customDate: event.target.value })}
             />
-          )}
+          ) : null}
         </div>
-      )}
-
-      {description && <p className="text-xs text-text-muted">{description}</p>}
-    </div>
+        {expires ? (
+          <p className="text-[13px] text-muted-foreground">
+            <span>Stops working on</span> <span>{fmtDate(expires)}</span>
+          </p>
+        ) : null}
+      </div>
+    </>
   );
 }
 

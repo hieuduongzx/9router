@@ -14,7 +14,7 @@ import { getModelInfo, getComboModels, getComboRoute } from "../services/model.j
 import { comboRoutedModels } from "open-sse/services/comboMembers.js";
 import { handleChatCore } from "open-sse/handlers/chatCore.js";
 import { maybeExecuteMediaGenTool } from "../services/mediaGenTool.js";
-import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
+import { resolveHeadroomUrl } from "@/lib/tokenSaver/headroomUrl";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
@@ -172,7 +172,7 @@ export async function handleChat(request, clientRawRequest = null) {
 
   const context = {
     clientRawRequest, request, apiKey, settings, keyAccess, sessionId,
-    accountTokenSaver, modelThinking: "auto",
+    accountTokenSaver, ownerRole: auth.owner?.role, modelThinking: "auto",
   };
   const comboModels = await getComboModels(modelStr);
   if (comboModels) return handleChatCombo(body, modelStr, comboModels, context);
@@ -288,7 +288,7 @@ async function handleChatCombo(body, modelStr, comboModels, context) {
 }
 
 async function handleSingleModelChat(body, modelStr, context, requestedModel = null) {
-  const { clientRawRequest, request, apiKey, comboLookup, path, accountTokenSaver, modelThinking } = context;
+  const { clientRawRequest, request, apiKey, comboLookup, path, accountTokenSaver, ownerRole, modelThinking } = context;
   if (path?.has(modelStr)) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Circular combo reference");
   if (comboLookup && Object.hasOwn(comboLookup, modelStr) && !modelStr.includes("/")) {
     return handleChatCombo(body, modelStr, comboLookup[modelStr], context);
@@ -365,9 +365,9 @@ async function handleSingleModelChat(body, modelStr, context, requestedModel = n
       ccFilterNaming: !!chatSettings.ccFilterNaming,
       rtkEnabled: !!ts.rtkEnabled,
       headroomEnabled: !!ts.headroomEnabled,
-      headroomUrl: ts.headroomUrl || DEFAULT_HEADROOM_URL,
+      headroomUrl: resolveHeadroomUrl({ role: ownerRole, prefs: accountTokenSaver, settings: chatSettings }),
       headroomCompressUserMessages: !!ts.headroomCompressUserMessages,
-      headroomTimeoutMs: ts.headroomTimeoutMs,
+      headroomTimeoutMs: ts.headroomTimeoutMs ?? chatSettings.headroomTimeoutMs,
       cavemanEnabled: !!ts.cavemanEnabled,
       cavemanLevel: ts.cavemanLevel || "full",
       ponytailEnabled: !!ts.ponytailEnabled,

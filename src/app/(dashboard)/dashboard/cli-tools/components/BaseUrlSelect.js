@@ -1,33 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Select } from "@/shared/components";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
 import { UPDATER_CONFIG } from "@/shared/constants/config";
 import { readPresets, upsertPreset, deletePreset, subscribePresets, stripSlash } from "./cliEndpointPresets";
-import { Icon } from "@/shared/components/ui/icon";
 
 const CUSTOM_VALUE = "__custom__";
-const SAVE_VALUE = "__save__";
 
 const ensureV1 = (url) => {
   const trimmed = (url || "").replace(/\/+$/, "");
   if (!trimmed) return "";
   return /\/v1$/.test(trimmed) ? trimmed : `${trimmed}/v1`;
-};
-
-const readSavedPresets = () => {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((p) => p?.name && p?.baseUrl);
-  } catch {
-    return [];
-  }
-};
-
-const writeSavedPresets = (presets) => {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
 };
 
 const buildOptions = ({ requiresExternalUrl, cloudEnabled, cloudUrl, savedPresets, withV1 }) => {
@@ -44,7 +30,7 @@ const buildOptions = ({ requiresExternalUrl, cloudEnabled, cloudUrl, savedPreset
   savedPresets.forEach((p) => {
     opts.push({ value: `saved:${p.name}`, label: p.baseUrl, url: p.baseUrl, saved: true });
   });
-  opts.push({ value: CUSTOM_VALUE, label: "Custom URL...", url: "" });
+  opts.push({ value: CUSTOM_VALUE, label: "Another address…", url: "" });
   return opts;
 };
 
@@ -56,6 +42,7 @@ export default function BaseUrlSelect({
   cloudUrl = "",
   withV1 = true,
   currentUrl = "",
+  id,
 }) {
   const [savedPresets, setSavedPresets] = useState([]);
   const [presetsLoaded, setPresetsLoaded] = useState(false);
@@ -122,16 +109,6 @@ export default function BaseUrlSelect({
 
   const handleSelect = (e) => {
     const next = e.target.value;
-    if (next === SAVE_VALUE) {
-      const trimmed = (value || "").trim();
-      if (!trimmed) return;
-      let defaultName = trimmed;
-      try { defaultName = new URL(trimmed).host; } catch {}
-      const name = window.prompt("Save endpoint as:", defaultName);
-      const saved = name?.trim() ? upsertPreset(trimmed, name.trim()) : null;
-      if (saved) setMode(`saved:${saved}`);
-      return;
-    }
     setMode(next);
     if (next === CUSTOM_VALUE) {
       setCustomInput("");
@@ -147,6 +124,17 @@ export default function BaseUrlSelect({
     customInputRef.current = v;
     setCustomInput(v);
     onChange(v);
+  };
+
+  const handleSave = () => {
+    const trimmed = (value || "").trim();
+    if (!trimmed) return;
+    let name = trimmed;
+    try { name = new URL(trimmed).host; } catch {}
+    // Two addresses on one host must not overwrite each other.
+    if (savedPresets.some((p) => p.name === name && stripSlash(p.baseUrl) !== stripSlash(trimmed))) name = trimmed;
+    const saved = upsertPreset(trimmed, name);
+    if (saved) setMode(`saved:${saved}`);
   };
 
   const handleDeleteSaved = () => {
@@ -168,33 +156,37 @@ export default function BaseUrlSelect({
   const canSave = isCustom && (customInput || "").trim().length > 0;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <select
+    <div className="grid gap-2">
+      <div className="flex items-start gap-2">
+        <Select
+          id={id}
           value={mode}
           onChange={handleSelect}
-          className="flex-1 min-w-0 px-2 py-2 bg-surface rounded font-mono text-xs border border-border focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-          {canSave && <option value={SAVE_VALUE}>+ Save current as...</option>}
-        </select>
-        {isSaved && (
-          <button type="button" onClick={handleDeleteSaved} className="p-1 text-muted-foreground hover:text-destructive rounded transition-colors shrink-0" title="Delete saved endpoint">
-            <Icon name="delete" className="size-[14px]" />
-          </button>
-        )}
-      </div>
-      {isCustom && (
-        <input
-          type="text"
-          value={customInput}
-          onChange={handleCustomInput}
-          placeholder={withV1 ? "https://example.com/v1" : "https://example.com"}
-          className="w-full min-w-0 px-2 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
+          options={options}
+          placeholder=""
+          aria-label={id ? undefined : "Endpoint"}
+          className="min-w-0 flex-1"
         />
-      )}
+        {isSaved ? (
+          <Button type="button" variant="outline" size="icon" onClick={handleDeleteSaved} aria-label="Delete saved address">
+            <Trash2 aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+      {isCustom ? (
+        <div className="flex gap-2">
+          <Input
+            type="url"
+            value={customInput}
+            onChange={handleCustomInput}
+            placeholder={withV1 ? "https://example.com/v1" : "https://example.com"}
+            aria-label="Endpoint address"
+            spellCheck={false}
+            className="font-mono text-[13px] md:text-[13px]"
+          />
+          <Button type="button" variant="outline" onClick={handleSave} disabled={!canSave}>Save address</Button>
+        </div>
+      ) : null}
     </div>
   );
 }

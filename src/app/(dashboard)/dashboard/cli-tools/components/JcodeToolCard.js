@@ -1,26 +1,20 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Card, Button, ModelSelectModal, ManualConfigModal, TerminalBlock } from "@/shared/components";
-import Image from "next/image";
-import BaseUrlSelect from "./BaseUrlSelect";
 import { rememberEndpoint } from "./cliEndpointPresets";
-import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
-import { Icon } from "@/shared/components/ui/icon";
+import { ModelSelectModal, TerminalBlock } from "@/shared/components";
+import ConnectionFields from "./ConnectionFields";
+import ToolLayout, { Field, ModelField, previewKey } from "./ToolLayout";
 
 export default function JcodeToolCard({
   tool,
-  isExpanded,
-  onToggle,
-  baseUrl,
   hasActiveProviders,
   apiKeys,
   activeProviders,
   cloudEnabled,
-  initialStatus,
 }) {
-  const [jcodeStatus, setJcodeStatus] = useState(initialStatus || null);
+  const [jcodeStatus, setJcodeStatus] = useState(null);
   const [checkingJcode, setCheckingJcode] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -29,7 +23,6 @@ export default function JcodeToolCard({
   const [selectedModel, setSelectedModel] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [modelAliases, setModelAliases] = useState({});
-  const [showManualConfigModal, setShowManualConfigModal] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
   const hasInitializedModel = useRef(false);
 
@@ -52,15 +45,9 @@ export default function JcodeToolCard({
   }, [apiKeys, selectedApiKey]);
 
   useEffect(() => {
-    if (initialStatus) setJcodeStatus(initialStatus);
-  }, [initialStatus]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      if (!jcodeStatus) checkJcodeStatus();
-      fetchModelAliases();
-    }
-  }, [isExpanded]);
+    checkJcodeStatus();
+    fetchModelAliases();
+  }, []);
 
   const fetchModelAliases = async () => {
     try {
@@ -68,7 +55,7 @@ export default function JcodeToolCard({
       const data = await res.json();
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
-      console.log("Error fetching model aliases:", error);
+      console.error("Error fetching model aliases:", error);
     }
   };
 
@@ -142,7 +129,7 @@ export default function JcodeToolCard({
       if (res.ok) {
         // Remember the endpoint so it stays selectable next time
         rememberEndpoint(getEffectiveBaseUrl());
-        setMessage({ type: "success", text: "Settings applied successfully!" });
+        setMessage({ type: "success", text: "Settings applied" });
         checkJcodeStatus();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to apply settings" });
@@ -161,7 +148,7 @@ export default function JcodeToolCard({
       const res = await fetch("/api/cli-tools/jcode-settings", { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: "Settings reset successfully!" });
+        setMessage({ type: "success", text: "Settings reset" });
         setSelectedModel("");
         setSelectedApiKey("");
         checkJcodeStatus();
@@ -212,147 +199,51 @@ id = "${selectedModel || "cc/claude-opus-4-7"}"`;
   };
 
   return (
-    <Card padding="xs" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-3 hover:cursor-pointer sm:items-center" onClick={onToggle}>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-8 flex items-center justify-center shrink-0">
-            <Image src={tool.image || "/providers/jcode.png"} alt={tool.name} width={32} height={32} className="size-8 object-contain" sizes="32px" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
+    <>
+      <ToolLayout
+        tool={tool}
+        ready={Boolean(jcodeStatus)}
+        checking={checkingJcode}
+        installed={jcodeStatus?.installed}
+        state={configStatus}
+        currentUrl={currentBaseUrl}
+        statusError={jcodeStatus?.error}
+        install={{ command: "curl -fsSL https://raw.githubusercontent.com/1jehuang/jcode/master/scripts/install.sh | bash" }}
+        notes={tool.notes}
+        message={message}
+        onApply={handleApplySettings}
+        applying={applying}
+        applyDisabled={!selectedModel}
+        applyHint="Choose a model before applying."
+        onReset={handleResetSettings}
+        resetting={restoring}
+        resetDisabled={!jcodeStatus?.has9Router}
+        configs={getManualConfigs()}
+        secret={previewKey(selectedApiKey, cloudEnabled)}
+      >
+        <ConnectionFields
+          url={{ value: customBaseUrl || getDisplayUrl(), onChange: setCustomBaseUrl, requiresExternalUrl: tool.requiresExternalUrl }}
+          apiKey={selectedApiKey}
+          onApiKeyChange={setSelectedApiKey}
+          apiKeys={apiKeys}
+        />
+        <ModelField
+          label="Default model"
+          value={selectedModel}
+          onChange={setSelectedModel}
+          onPick={() => setModalOpen(true)}
+          canPick={hasActiveProviders}
+          placeholder="cc/claude-opus-4-7"
+        />
+        <Field label="Run it" hint="Start jcode with the Router2k profile.">
+          <div className="grid gap-2">
+            <TerminalBlock command="jcode --provider-profile 9router" />
+            <TerminalBlock command={`jcode --provider-profile 9router --model ${selectedModel || "cc/claude-opus-4-7"}`} />
           </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="font-mono font-medium text-sm">{tool.name}</h3>
-              {configStatus === "configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-success/30 bg-success/10 text-success dark:text-success">Connected</span>}
-              {configStatus === "not_configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-warning/30 bg-warning/10 text-warning dark:text-warning">Not configured</span>}
-              {configStatus === "other" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-info/30 bg-info/10 text-info dark:text-info">Other</span>}
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{tool.description}</p>
-          </div>
-        </div>
-        <Icon name="expand_more" className={`text-muted-foreground size-[20px] transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-      </div>
+        </Field>
+      </ToolLayout>
 
-      {isExpanded && (
-        <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4">
-          {checkingJcode && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Icon name="progress_activity" className="animate-spin" />
-              <span>Checking jcode CLI...</span>
-            </div>
-          )}
-
-          {!checkingJcode && jcodeStatus && !jcodeStatus.installed && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30">
-                <div className="flex items-start gap-3">
-                  <Icon name="warning" className="text-yellow-500" />
-                  <div className="flex-1">
-                    <p className="font-medium text-yellow-600 dark:text-yellow-400">jcode CLI not detected locally</p>
-                    <p className="text-sm text-muted-foreground mt-1">Install jcode to enable automatic configuration:</p>
-                    <div className="mt-2">
-                      <TerminalBlock command="curl -fsSL https://raw.githubusercontent.com/1jehuang/jcode/master/scripts/install.sh | bash" />
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-2">Manual configuration is still available if 9router is deployed on a remote server.</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pl-9">
-                  <Button variant="secondary" size="sm" onClick={() => setShowManualConfigModal(true)} className="!bg-yellow-500/20 !border-yellow-500/40 !text-yellow-700 dark:!text-yellow-300 hover:!bg-yellow-500/30">
-                    <Icon name="content_copy" className="size-[18px] mr-1" />
-                    Manual Config
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!checkingJcode && jcodeStatus?.installed && (
-            <>
-              <div className="flex flex-col gap-2">
-                {/* Info notes */}
-                {tool.notes && tool.notes.length > 0 && (
-                  <div className="flex flex-col gap-2 mb-2">
-                    {tool.notes.map((note, idx) => (
-                      <div key={idx} className={`flex items-start gap-2 p-2 rounded text-xs ${
-                        note.type === "info" ? "bg-info/10 text-info dark:text-info" :
-                        note.type === "warning" ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" :
-                        "bg-gray-500/10 text-muted-foreground"
-                      }`}>
-                        <Icon name={note.type === "info" ? "info" : note.type === "warning" ? "warning" : "help"} className="size-[14px] mt-0.5" />
-                        <span>{note.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Endpoint (selector) */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Select Endpoint</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <BaseUrlSelect value={customBaseUrl || getDisplayUrl()}
-                  onChange={setCustomBaseUrl}
-                  requiresExternalUrl={tool.requiresExternalUrl}  />
-                </div>
-
-                {/* Current configured */}
-                {jcodeStatus?.config?.providers?.["9router"]?.base_url && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                    <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Current</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <span className="min-w-0 truncate rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5">
-                      {jcodeStatus.config.providers["9router"].base_url}
-                    </span>
-                  </div>
-                )}
-
-                {/* API Key */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">API Key</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <ApiKeySelect value={selectedApiKey} onChange={setSelectedApiKey} apiKeys={apiKeys} cloudEnabled={cloudEnabled} />
-                </div>
-
-                {/* Default Model */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Default Model</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <div className="relative w-full min-w-0">
-                    <input type="text" value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} placeholder="cc/claude-opus-4-7" className="w-full min-w-0 pl-2 pr-7 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5" />
-                    {selectedModel && <button onClick={() => setSelectedModel("")} className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-destructive rounded transition-colors" title="Clear"><Icon name="close" className="size-[14px]" /></button>}
-                  </div>
-                  <button onClick={() => setModalOpen(true)} disabled={!hasActiveProviders} className={`w-full sm:w-auto rounded border px-2 py-2 font-mono text-xs transition-colors sm:py-1.5 whitespace-nowrap sm:shrink-0 ${hasActiveProviders ? "bg-surface border-border text-foreground hover:border-primary cursor-pointer" : "opacity-50 cursor-not-allowed border-border"}`}>Select</button>
-                </div>
-
-                {/* Usage hint */}
-                <div className="flex flex-col gap-2 p-3 bg-info/5 border border-info/20">
-                  <p className="font-mono text-xs font-medium text-info dark:text-info">Usage:</p>
-                  <TerminalBlock command="jcode --provider-profile 9router" />
-                  <TerminalBlock command={`jcode --provider-profile 9router --model ${selectedModel || "cc/claude-opus-4-7"}`} />
-                </div>
-              </div>
-
-              {message && (
-                <div className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs ${message.type === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
-                  <Icon name={message.type === "success" ? "check_circle" : "error"} className="size-[14px]" />
-                  <span>{message.text}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-                <Button variant="primary" size="sm" onClick={handleApplySettings} disabled={!selectedModel} loading={applying}>
-                  <Icon name="save" className="size-[14px] mr-1" />Apply
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleResetSettings} disabled={!jcodeStatus?.has9Router} loading={restoring}>
-                  <Icon name="restore" className="size-[14px] mr-1" />Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setShowManualConfigModal(true)}>
-                  <Icon name="content_copy" className="size-[14px] mr-1" />Manual Config
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {modalOpen && (
+      {modalOpen ? (
         <ModelSelectModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
@@ -360,16 +251,9 @@ id = "${selectedModel || "cc/claude-opus-4-7"}"`;
           selectedModel={selectedModel}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title="Select Model for jcode"
+          title="Choose a model for jcode"
         />
-      )}
-
-      <ManualConfigModal
-        isOpen={showManualConfigModal}
-        onClose={() => setShowManualConfigModal(false)}
-        title="jcode - Manual Configuration"
-        configs={getManualConfigs()}
-      />
-    </Card>
+      ) : null}
+    </>
   );
 }

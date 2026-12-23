@@ -1,99 +1,161 @@
 "use client";
 
-// Per-API-key access control on the Endpoint page.
-// "Restrict access" toggle per key; when on, the key may call only the listed
-// combos/models, shown as removable badges. Entries are picked with the same
-// shared ModelSelectModal the combo editor uses (combos first, then models).
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { Toggle, ModelSelectModal } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import { Plus, Search, X } from "lucide-react";
 
-export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict }) {
-  const access = apiKey.access || { restricted: false, allow: [] };
+import { ModelSelectModal, SegmentedControl } from "@/shared/components";
+import { Button } from "@/shared/components/ui/button";
+import { Checkbox } from "@/shared/components/ui/checkbox";
+import { Input } from "@/shared/components/ui/input";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
+import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
+import { updateSelection } from "./keyAccessDraft";
+
+const SCOPES = [
+  { value: "all", label: "All models" },
+  { value: "selected", label: "Only chosen" },
+];
+const SEARCH_FROM = 8;
+
+/**
+ * Which models a key may call. A draft only: nothing changes on the server
+ * until the key editor is saved. Everyone picks from the published catalog;
+ * administrators can also allow provider models, whose APIs are admin-only.
+ */
+export default function KeyAccessControls({ access, onChange }) {
+  const { models, loading, error } = usePublishedModels();
+  const { account } = useAuthStatus();
+  const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [activeProviders, setActiveProviders] = useState([]);
   const [modelAliases, setModelAliases] = useState({});
+
+  const allowed = useMemo(() => new Set(access.allow.map((entry) => entry.toLowerCase())), [access.allow]);
+  const published = useMemo(() => new Set(models.map((model) => model.id.toLowerCase())), [models]);
+  const others = access.allow.filter((entry) => !published.has(entry.toLowerCase()));
+  const needle = query.trim().toLowerCase();
+  const visible = models.filter((model) => !needle || `${model.id} ${model.provider}`.toLowerCase().includes(needle));
+
+  const select = (targets, selected) => {
+    onChange({ restricted: true, allow: updateSelection(access.allow, targets, selected) });
+  };
 
   const openPicker = async () => {
     setPickerOpen(true);
-    // Same sources the combo editor feeds the picker with.
     try {
-      const [providersRes, aliasRes] = await Promise.all([fetch("/api/providers"), fetch("/api/models/alias")]);
-      if (providersRes.ok) setActiveProviders((await providersRes.json()).connections || []);
-      if (aliasRes.ok) setModelAliases((await aliasRes.json()).aliases || {});
-    } catch (error) {
-      console.log("Error loading picker data:", error);
+      const response = await fetch("/api/models/alias");
+      if (response.ok) setModelAliases((await response.json()).aliases || {});
+    } catch {
+      // Aliases only add shortcuts to the picker; it works without them.
     }
   };
 
-  const setAllow = (allow) => onChange({ restricted: true, allow });
-  const add = (model) => {
-    const value = model?.value;
-    if (value && !access.allow.some((e) => e.toLowerCase() === value.toLowerCase())) setAllow([...access.allow, value]);
-  };
-  const remove = (value) => setAllow(access.allow.filter((e) => e !== value));
-
   return (
-    <div className="mt-2" data-testid="key-access">
-      <Toggle
-        size="sm"
-        checked={access.restricted}
-        label="Restrict access"
-        onChange={(checked) => (checked ? onRequestRestrict() : onChange({ restricted: false, allow: access.allow }))}
-      />
-      {access.restricted && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {access.allow.length === 0 && (
-            <span className="text-xs text-orange-500">No combos or models allowed — this key can call nothing.</span>
-          )}
-          {access.allow.map((entry) => (
-            <span key={entry} className="flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-text-main">
-              {entry}
-              <button
-                type="button"
-                onClick={() => remove(entry)}
-                className="rounded text-text-muted hover:text-red-500"
-                title={`Remove ${entry}`}
-                aria-label={`Remove ${entry}`}
-              >
-                <Icon name="close" className="size-3" />
-              </button>
-            </span>
-          ))}
-          <button
-            type="button"
-            onClick={openPicker}
-            className="flex items-center gap-1 rounded-xl border border-dashed border-black/10 px-2 py-0.5 text-xs font-medium text-primary hover:border-primary/50 dark:border-white/10"
-          >
-            <Icon name="add" className="size-3.5" />
-            Add combo or model
-          </button>
-        </div>
-      )}
-      {pickerOpen && (
+    <div className="flex flex-col gap-3" data-testid="key-access">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Model access</span>
+        <SegmentedControl
+          ariaLabel="Model access"
+          options={SCOPES}
+          value={access.restricted ? "selected" : "all"}
+          onChange={(scope) => onChange({ ...access, restricted: scope === "selected" })}
+        />
+      </div>
+
+      {access.restricted ? (
+        <>
+          <div className="overflow-hidden rounded-lg border">
+            {models.length > SEARCH_FROM ? (
+              <label className="relative block border-b">
+                <span className="sr-only">Search models</span>
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Model or provider"
+                  className="rounded-none border-0 pl-9 focus-visible:ring-inset"
+                />
+              </label>
+            ) : null}
+            <ul className="max-h-52 divide-y overflow-y-auto">
+              {loading ? (
+                <li className="p-3"><Skeleton className="h-24" /></li>
+              ) : visible.length ? (
+                visible.map((model) => {
+                  const checked = allowed.has(model.id.toLowerCase());
+                  return (
+                    <li key={model.id}>
+                      <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent">
+                        <Checkbox checked={checked} onCheckedChange={(next) => select([{ value: model.id }], next === true)} />
+                        <span className="min-w-0 flex-1 truncate font-medium">{model.id}</span>
+                        <span className="shrink-0 text-[13px] text-muted-foreground">{model.provider}</span>
+                      </label>
+                    </li>
+                  );
+                })
+              ) : (
+                <li className="px-3 py-4 text-sm text-muted-foreground">
+                  {error ? "The model list did not load. Close this dialog and try again." : needle ? "No model matches" : "No models are published yet"}
+                </li>
+              )}
+            </ul>
+          </div>
+
+          {others.length && !loading ? (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Other allowed models">
+              {others.map((entry) => (
+                <li key={entry} className="flex max-w-full items-center gap-1 rounded-sm bg-secondary pl-2.5 text-[13px]">
+                  <span className="min-w-0 break-all">{entry}</span>
+                  <button
+                    type="button"
+                    onClick={() => select([{ value: entry }], false)}
+                    aria-label={`Remove ${entry}`}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  >
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {account?.role === "admin" ? (
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={openPicker}>
+              <Plus />
+              Add a provider model
+            </Button>
+          ) : null}
+
+          {access.allow.length === 0 ? (
+            <p role="status" className="text-[13px] text-warning">Nothing is chosen, so this key could not make any call.</p>
+          ) : null}
+        </>
+      ) : null}
+
+      {pickerOpen ? (
         <ModelSelectModal
-          isOpen={pickerOpen}
+          isOpen
           onClose={() => setPickerOpen(false)}
-          onSelect={add}
-          onDeselect={(model) => remove(access.allow.find((e) => e.toLowerCase() === String(model?.value).toLowerCase()))}
-          activeProviders={activeProviders}
+          onSelect={(model) => select([model], true)}
+          onDeselect={(model) => select([model], false)}
+          onSelectBatch={(batch) => select(batch, true)}
+          onDeselectBatch={(batch) => select(batch, false)}
           modelAliases={modelAliases}
-          title={`Allowed for "${apiKey.name}"`}
+          title="Allowed routes and models"
           addedModelValues={access.allow}
           closeOnSelect={false}
         />
-      )}
+      ) : null}
     </div>
   );
 }
 
 KeyAccessControls.propTypes = {
-  apiKey: PropTypes.shape({
-    id: PropTypes.string.isRequired,
-    name: PropTypes.string,
-    access: PropTypes.shape({ restricted: PropTypes.bool, allow: PropTypes.arrayOf(PropTypes.string) }),
+  access: PropTypes.shape({
+    restricted: PropTypes.bool.isRequired,
+    allow: PropTypes.arrayOf(PropTypes.string).isRequired,
   }).isRequired,
   onChange: PropTypes.func.isRequired,
-  onRequestRestrict: PropTypes.func.isRequired,
 };

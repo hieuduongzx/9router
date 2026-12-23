@@ -1,41 +1,43 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import PropTypes from "prop-types";
 import Toggle from "./Toggle";
-import { cn } from "@/shared/utils/cn";
-import { Icon } from "@/shared/components/ui/icon";
+import { Columns3 } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/components/ui/popover";
 
 export const REQUEST_TABLE_COLUMN_STORAGE_KEY = "9router.requestTable.columns";
 
 export const HISTORY_COLUMNS = [
   { id: "time", label: "Time", defaultVisible: true, align: "left" },
-  { id: "apiKey", label: "API key", defaultVisible: false, align: "left" },
-  { id: "input", label: "Input Tokens", defaultVisible: true, align: "right" },
+  { id: "model", label: "Model", defaultVisible: true, align: "left" },
+  { id: "apiKey", label: "Key", defaultVisible: true, align: "left" },
+  { id: "status", label: "Outcome", defaultVisible: true, align: "left" },
+  { id: "input", label: "Input", defaultVisible: true, align: "right" },
   { id: "cached", label: "Cached", defaultVisible: true, align: "right" },
   { id: "cacheWrite", label: "Cache write", defaultVisible: false, align: "right" },
-  { id: "output", label: "Output Tokens", defaultVisible: true, align: "right" },
-  { id: "timing", label: "Timing", defaultVisible: true, align: "right" },
-  { id: "model", label: "Model", defaultVisible: true, align: "left" },
-  { id: "mode", label: "Mode", defaultVisible: true, align: "left" },
-  { id: "status", label: "Status", defaultVisible: true, align: "left" },
-  { id: "credits", label: "Credits", defaultVisible: true, align: "right" },
-  { id: "trace", label: "Trace ID", defaultVisible: true, align: "left" },
+  { id: "output", label: "Output", defaultVisible: true, align: "right" },
+  { id: "timing", label: "Duration", defaultVisible: true, align: "right" },
+  { id: "credits", label: "Cost", defaultVisible: true, align: "right" },
+  { id: "mode", label: "Mode", defaultVisible: false, align: "left" },
+  { id: "trace", label: "Request ID", defaultVisible: false, align: "left" },
 ];
 
 export const ACTIVITY_COLUMNS = [
   { id: "time", label: "Time", defaultVisible: true, align: "left" },
   { id: "account", label: "Account", defaultVisible: true, align: "left" },
   { id: "apiKey", label: "API key", defaultVisible: false, align: "left" },
-  { id: "cost", label: "Total Cost", defaultVisible: true, align: "left" },
-  { id: "input", label: "Input Tokens", defaultVisible: true, align: "left" },
-  { id: "cached", label: "Cached", defaultVisible: true, align: "left" },
-  { id: "cacheWrite", label: "Cache write", defaultVisible: false, align: "left" },
-  { id: "output", label: "Output Tokens", defaultVisible: true, align: "left" },
-  { id: "timing", label: "Timing", defaultVisible: true, align: "left" },
   { id: "model", label: "Model", defaultVisible: true, align: "left" },
-  { id: "mode", label: "Mode", defaultVisible: true, align: "left" },
-  { id: "status", label: "Status", defaultVisible: true, align: "left" },
+  { id: "provider", label: "Provider", defaultVisible: true, align: "left" },
+  { id: "status", label: "Outcome", defaultVisible: true, align: "left" },
+  { id: "input", label: "Input", defaultVisible: true, align: "right" },
+  { id: "cached", label: "Cached", defaultVisible: true, align: "right" },
+  { id: "cacheWrite", label: "Cache write", defaultVisible: false, align: "right" },
+  { id: "output", label: "Output", defaultVisible: true, align: "right" },
+  { id: "timing", label: "Duration", defaultVisible: true, align: "right" },
+  { id: "cost", label: "Cost", defaultVisible: true, align: "right" },
+  { id: "mode", label: "Mode", defaultVisible: false, align: "left" },
 ];
 
 const DEFAULT_COLUMNS = {
@@ -94,6 +96,7 @@ function getSnapshot() {
 function getServerSnapshot() {
   return SERVER_SNAPSHOT;
 }
+
 function subscribe(onChange) {
   listeners.add(onChange);
   return () => listeners.delete(onChange);
@@ -133,65 +136,38 @@ export function useRequestTableColumns(table) {
 
 export default function RequestTableColumnSettings({ table, className }) {
   const { columns, visibility, setColumnVisible } = useRequestTableColumns(table);
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointerDown = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  // The last visible column stays on, or the table has nothing to show.
+  const visibleCount = columns.filter((column) => visibility[column.id] !== false).length;
 
   return (
-    <div ref={rootRef} className={cn("relative shrink-0", className)}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-haspopup="true"
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 font-mono text-xs font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
-        title="Choose which columns to show"
-      >
-        <Icon name="tune" className="size-[16px]" aria-hidden />
-        Columns
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label="Table columns"
-          className="absolute right-0 z-20 mt-1 w-56 rounded-sm border border-border bg-surface p-2 shadow-lg"
-        >
-          <p className="px-1 pb-2 text-xs font-medium text-muted-foreground tracking-wide text-muted-foreground">Visible columns</p>
-          <ul className="flex flex-col gap-1">
-            {columns.map((column) => (
-              <li key={column.id} role="none">
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className={className}>
+          <Columns3 aria-hidden />
+          Columns
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-60 p-3">
+        <p className="mb-1 px-1 text-[13px] font-semibold text-foreground">Columns to show</p>
+        <ul className="flex flex-col">
+          {columns.map((column) => {
+            const checked = visibility[column.id] !== false;
+            return (
+              <li key={column.id}>
                 <Toggle
                   size="sm"
-                  className="w-full flex-row-reverse justify-between px-1 py-1"
-                  checked={visibility[column.id] !== false}
-                  onChange={(checked) => setColumnVisible(column.id, checked)}
+                  className="w-full flex-row-reverse justify-between px-1 py-2"
+                  checked={checked}
+                  disabled={checked && visibleCount === 1}
+                  onChange={(next) => setColumnVisible(column.id, next)}
                   label={column.label}
-                  ariaLabel={`Show ${column.label} column`}
                 />
               </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+            );
+          })}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 

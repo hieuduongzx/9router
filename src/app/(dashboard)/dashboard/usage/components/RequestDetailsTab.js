@@ -1,107 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import {
-  RequestDetailDrawer,
-  CursorPagination,
-  RequestTableColumnSettings,
-  useRequestTableColumns,
-  StatusPill,
-  EmptyState,
-  Spinner,
-  Button,
-  UsageFilterBar,
-  useUsageFacets,
-  usageFiltersToParams,
+import { Download } from "lucide-react";
+import CursorPagination from "@/shared/components/CursorPagination";
+import EmptyState from "@/shared/components/EmptyState";
+import RequestDetailDrawer from "@/shared/components/RequestDetailDrawer";
+import RequestTable from "@/shared/components/RequestTable";
+import RequestTableColumnSettings, { useRequestTableColumns } from "@/shared/components/RequestTableColumnSettings";
+import UsageFilterBar, {
   countActiveUsageFilters,
-} from "@/shared/components";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/shared/components/ui/card";
+  EMPTY_USAGE_FILTERS,
+  usageFiltersToParams,
+  useUsageFacets,
+} from "@/shared/components/UsageFilterBar";
+import { Button } from "@/shared/components/ui/button";
+import { Card } from "@/shared/components/ui/card";
+import { formatCount } from "@/shared/components/usageFormat";
 import { getCachedTokens, getCacheCreationTokens, getInputTokens, getOutputTokens } from "@/shared/utils/requestTokens";
-import { Icon } from "@/shared/components/ui/icon";
 
-const MONEY_FORMAT = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-
-function formatCost(value) {
-  return Number.isFinite(value) ? MONEY_FORMAT.format(value) : "—";
-}
-function formatTiming(ms) {
-  const value = Number(ms);
-  if (!Number.isFinite(value)) return "—";
-  return value >= 1000 ? `${(value / 1000).toFixed(3)}s` : `${Math.round(value)}ms`;
-}
-function formatRequestTime(timestamp) {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-}
-function formatTraceId(value) {
-  const traceId = String(value || "");
-  if (!traceId) return "—";
-  return traceId.length > 12 ? `${traceId.slice(0, 8)}…${traceId.slice(-4)}` : traceId;
+function toRow(detail) {
+  const stream = detail.request?.stream;
+  return {
+    id: detail.id,
+    time: detail.timestamp,
+    apiKey: detail.apiKeyName || "No API key",
+    model: detail.model,
+    status: detail.status,
+    input: getInputTokens(detail.tokens),
+    cached: getCachedTokens(detail.tokens),
+    cacheWrite: getCacheCreationTokens(detail.tokens),
+    output: getOutputTokens(detail.tokens),
+    durationMs: detail.latency?.total,
+    cost: detail.cost,
+    mode: stream === true ? "stream" : stream === false ? "sync" : "",
+    source: detail,
+  };
 }
 
-function historyCell(id, detail) {
-  switch (id) {
-    case "time":
-      return formatRequestTime(detail.timestamp);
-    case "apiKey":
-      return detail.apiKeyName || "No API key";
-    case "input":
-      return getInputTokens(detail.tokens).toLocaleString();
-    case "cached":
-      return getCachedTokens(detail.tokens).toLocaleString();
-    case "cacheWrite":
-      return getCacheCreationTokens(detail.tokens).toLocaleString();
-    case "output":
-      return getOutputTokens(detail.tokens).toLocaleString();
-    case "timing":
-      return formatTiming(detail.latency?.total);
-    case "model":
-      return detail.model || "—";
-    case "mode":
-      return detail.request?.stream === true
-        ? "stream"
-        : detail.request?.stream === false
-        ? "sync"
-        : "—";
-    case "status":
-      return <StatusPill status={detail.status} />;
-    case "credits":
-      return formatCost(detail.cost);
-    case "trace":
-      return formatTraceId(detail.id);
-    default:
-      return "—";
-  }
-}
-
-function getEmptyMessage(filters) {
-  if (countActiveUsageFilters(filters) > 0) return "No model requests match these filters.";
-  return filters.period === "all"
-    ? "No model requests have been recorded yet."
-    : "No model requests were recorded in this period.";
-}
-
-/** One CSV cell: quoted, with embedded quotes doubled. */
+/**
+ * One CSV cell: quoted, with embedded quotes doubled. Model and key names are
+ * free text, so a leading formula character is escaped before a spreadsheet can run it.
+ */
 function csvCell(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const text = String(value ?? "");
+  const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function downloadCsv(details) {
@@ -129,219 +73,170 @@ function downloadCsv(details) {
 }
 
 /**
+ * The request list for one account, newest first, with details in a drawer.
+ *
+ * On the Usage page the filters belong to the page (`filters` /
+ * `onFiltersChange`). Elsewhere the list owns them and starts from `period`.
+ *
  * @param {object} props
  * @param {string} [props.period] initial (or, with showPeriodFilter=false, fixed) time range
- * @param {boolean} [props.showPeriodFilter] let the tab own its time range, including custom dates
+ * @param {boolean} [props.showPeriodFilter] let the list own its time range, including custom dates
  */
-export default function RequestDetailsTab({ period = "all", apiKeyId = "all", userId = "", showPeriodFilter = true }) {
-  const facets = useUsageFacets({ userId });
-  const [filters, setFilters] = useState({ period, startDate: "", endDate: "", model: "", provider: "", status: "" });
+export default function RequestDetailsTab({
+  period = "all",
+  apiKeyId = "all",
+  userId = "",
+  showPeriodFilter = true,
+  filters: controlledFilters,
+  onFiltersChange,
+}) {
+  const controlled = Boolean(controlledFilters);
+  const facets = useUsageFacets({ userId, enabled: !controlled });
+  const [localFilters, setLocalFilters] = useState({ ...EMPTY_USAGE_FILTERS, period });
   // The parent's period wins whenever it changes (the account page drives it).
   const [lastPeriodProp, setLastPeriodProp] = useState(period);
   if (period !== lastPeriodProp) {
     setLastPeriodProp(period);
-    setFilters((previous) => ({ ...previous, period, startDate: "", endDate: "" }));
+    setLocalFilters((previous) => ({ ...previous, period, startDate: "", endDate: "" }));
   }
+  const filters = controlledFilters || localFilters;
+  const setFilters = onFiltersChange || setLocalFilters;
+  const activeCount = countActiveUsageFilters(filters);
+
   const { columns, visibility } = useRequestTableColumns("history");
   const visibleColumns = columns.filter((column) => visibility[column.id] !== false);
-  const colSpan = Math.max(visibleColumns.length, 1);
   const [details, setDetails] = useState([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    pageSize: 50,
-    totalItems: 0,
-    totalPages: 0,
-  });
-  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 20, totalItems: 0, totalPages: 0 });
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const filterKey = [filters.period, filters.startDate, filters.endDate, filters.model, filters.provider, filters.status, apiKeyId, userId].join("|");
+  const filterKey = JSON.stringify([filters.period, filters.startDate, filters.endDate, filters.model, filters.provider, filters.status, filters.apiKeyId, apiKeyId, userId]);
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (filterKey !== lastFilterKey) {
     setLastFilterKey(filterKey);
     if (pagination.page !== 1) setPagination((previous) => ({ ...previous, page: 1 }));
   }
 
-  const fetchDetails = useCallback(async () => {
+  const fetchDetails = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        page: pagination.page.toString(),
-        pageSize: pagination.pageSize.toString(),
-      });
       // Converted here, not at render: a rolling window's start is "now minus N",
       // so a render-time string would change every render and refetch forever.
-      const filterParams = usageFiltersToParams(filters, { periodParam: false });
-      Object.keys(filterParams).forEach((key) => params.append(key, filterParams[key]));
-      if (userId) params.append("userId", userId);
-      if (apiKeyId && apiKeyId !== "all") params.append("apiKeyId", apiKeyId);
+      const params = new URLSearchParams({
+        ...usageFiltersToParams(filters, { periodParam: false }),
+        page: String(pagination.page),
+        pageSize: String(pagination.pageSize),
+      });
+      if (userId) params.set("userId", userId);
+      if (apiKeyId && apiKeyId !== "all") params.set("apiKeyId", apiKeyId);
 
-      const response = await fetch(`/api/usage/request-details?${params}`, { cache: "no-store" });
+      const response = await fetch(`/api/usage/request-details?${params}`, { cache: "no-store", signal });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Unable to load model request history");
+      if (!response.ok) throw new Error(data.error || "The server did not answer");
       setDetails(data.details || []);
       setPagination((previous) => ({ ...previous, ...data.pagination }));
       setError("");
+      setLoading(false);
     } catch (reason) {
+      if (reason?.name === "AbortError") return;
       setDetails([]);
-      setError(reason.message || "Unable to load model request history");
-    } finally {
+      setError(reason.message || "The server did not answer");
       setLoading(false);
     }
-  }, [pagination.page, pagination.pageSize, filters, userId, apiKeyId, setPagination]);
+  }, [pagination.page, pagination.pageSize, filters, userId, apiKeyId]);
 
   useEffect(() => {
-    const id = setTimeout(fetchDetails, 0);
-    return () => clearTimeout(id);
+    const controller = new AbortController();
+    const id = setTimeout(() => fetchDetails(controller.signal), 0);
+    return () => {
+      clearTimeout(id);
+      controller.abort();
+    };
   }, [fetchDetails]);
 
-  const handlePageSizeChange = (pageSize) => {
-    setPagination((previous) => ({ ...previous, pageSize, page: 1 }));
-  };
+  const rows = useMemo(() => details.map(toRow), [details]);
+  const activeIndex = selectedDetail ? details.findIndex((detail) => detail.id === selectedDetail.id) : -1;
+  const hasPrev = activeIndex > 0;
+  const hasNext = activeIndex >= 0 && activeIndex < details.length - 1;
 
   const openDetail = (detail) => {
     setSelectedDetail(detail);
     setIsDrawerOpen(true);
   };
-
-  const activeIndex = selectedDetail
-    ? details.findIndex((d) => d.id === selectedDetail.id)
-    : -1;
-  const hasPrev = activeIndex > 0;
-  const hasNext = activeIndex >= 0 && activeIndex < details.length - 1;
+  const clearFilters = () => setFilters({ ...filters, model: "", provider: "", status: "", apiKeyId: "" });
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <div className="min-w-0">
-            <CardTitle>Model request history</CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Token, timing, and price details for requests in your current account scope.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {(pagination.totalItems || 0).toLocaleString()} requests
-            </span>
+    <Card className="min-w-0 gap-0 overflow-hidden py-0">
+      <div className="flex flex-col gap-4 border-b border-border px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-foreground">
+            Requests{" "}
+            <span className="ml-1 text-sm font-normal text-muted-foreground">{loading && !details.length ? "" : formatCount(pagination.totalItems)}</span>
+          </h2>
+          <div className="flex items-center gap-2">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              icon="download"
               disabled={details.length === 0}
               onClick={() => downloadCsv(details)}
-              title="Download the rows on this page as CSV"
+              title="Download the rows on this page"
             >
+              <Download aria-hidden />
               CSV
             </Button>
-            <RequestTableColumnSettings table="history" />
+            <RequestTableColumnSettings table="history" className="max-md:hidden" />
           </div>
-        </CardHeader>
-        <div className="border-b border-border px-4 py-3">
+        </div>
+        {controlled ? null : (
           <UsageFilterBar
             value={filters}
             onChange={setFilters}
             facets={facets}
             fields={showPeriodFilter ? ["period", "model", "provider", "status"] : ["model", "provider", "status"]}
           />
-        </div>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-max text-left text-xs">
-              <caption className="sr-only">
-                Model request history for the current account and date filters
-              </caption>
-              <thead className="thead-data">
-                <tr>
-                  {visibleColumns.map((column) => (
-                    <th
-                      key={column.id}
-                      scope="col"
-                      className={`px-4 py-2.5 ${column.align === "right" ? "text-right" : "text-left"}`}
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="tbody-data">
-                {loading ? (
-                  <tr>
-                    <td colSpan={colSpan} className="px-4 py-12 text-center">
-                      <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                        <Spinner size="sm" /> Loading model requests…
-                      </span>
-                    </td>
-                  </tr>
-                ) : error ? (
-                  <tr>
-                    <td colSpan={colSpan} className="px-0 py-12 text-center">
-                      <EmptyState
-                        compact
-                        icon="error"
-                        title="Model request history could not be loaded"
-                        description={error}
-                      />
-                    </td>
-                  </tr>
-                ) : details.length === 0 ? (
-                  <tr>
-                    <td colSpan={colSpan} className="px-0 py-12 text-center">
-                      <EmptyState
-                        compact
-                        icon="history"
-                        title={getEmptyMessage(filters)}
-                        description={countActiveUsageFilters(filters) > 0 ? "Remove a filter or widen the time range." : "Try a wider period or another API key."}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  details.map((detail, index) => (
-                    <tr
-                      key={`${detail.id}-${index}`}
-                      tabIndex={0}
-                      onClick={() => openDetail(detail)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          openDetail(detail);
-                        }
-                      }}
-                      aria-label={`Open request ${detail.id || index + 1}`}
-                      className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
-                    >
-                      {visibleColumns.map((column) => (
-                        <td
-                          key={column.id}
-                          className={cellClass(column.id)}
-                          title={cellTitle(column.id, detail)}
-                        >
-                          {historyCell(column.id, detail)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+        )}
+      </div>
 
-          {!loading && details.length > 0 ? (
-            <CursorPagination
-              count={details.length}
-              page={pagination.page}
-              pageSize={pagination.pageSize}
-              totalPages={pagination.totalPages}
-              onPageChange={(page) => setPagination((previous) => ({ ...previous, page }))}
-              onPageSizeChange={handlePageSizeChange}
-              pageSizeOptions={[10, 30, 50, 100]}
-              className="border-t"
-            />
-          ) : null}
-        </CardContent>
-      </Card>
+      {error ? (
+        <EmptyState
+          title="Requests did not load"
+          description={error}
+          action={<Button variant="outline" onClick={() => fetchDetails()}>Try again</Button>}
+        />
+      ) : !loading && details.length === 0 ? (
+        <EmptyState
+          title={activeCount ? "No request matches these filters" : "No request details in this period"}
+          description={activeCount
+            ? "Clear the filters or pick a longer time range."
+            : "Only the most recent requests keep their details, and only while request logging is on for this server."}
+          action={activeCount ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : null}
+        />
+      ) : (
+        <div className={loading && details.length ? "opacity-60 transition-opacity" : "transition-opacity"}>
+          <RequestTable
+            rows={rows}
+            columns={visibleColumns}
+            loading={loading && details.length === 0}
+            onOpen={openDetail}
+            caption="Requests matching the current filters"
+          />
+        </div>
+      )}
+
+      {details.length > 0 ? (
+        <CursorPagination
+          count={details.length}
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalPages={pagination.totalPages}
+          onPageChange={(page) => setPagination((previous) => ({ ...previous, page }))}
+          onPageSizeChange={(pageSize) => setPagination((previous) => ({ ...previous, pageSize, page: 1 }))}
+          pageSizeOptions={[10, 20, 50, 100]}
+          className="border-t border-border"
+        />
+      ) : null}
 
       <RequestDetailDrawer
         detail={selectedDetail}
@@ -353,34 +248,8 @@ export default function RequestDetailsTab({ period = "all", apiKeyId = "all", us
         hasPrev={hasPrev}
         hasNext={hasNext}
       />
-    </div>
+    </Card>
   );
-}
-
-const NUMERIC_CELLS = new Set(["input", "cached", "cacheWrite", "output", "timing", "credits"]);
-const TRUNCATE_CELLS = new Set(["apiKey", "model", "trace"]);
-
-function cellClass(id) {
-  const numeric = NUMERIC_CELLS.has(id);
-  const truncate = TRUNCATE_CELLS.has(id);
-  return [
-    "whitespace-nowrap px-4 py-3",
-    numeric ? "text-right tabular-nums" : "",
-    id === "credits" ? "font-medium" : numeric && id !== "timing" ? "font-medium" : "text-muted-foreground",
-    id === "timing" ? "text-muted-foreground" : "",
-    truncate ? "max-w-[200px] truncate" : "",
-    id === "model" ? "max-w-[260px]" : "",
-    id === "trace" ? "max-w-[180px]" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function cellTitle(id, detail) {
-  if (id === "apiKey") return detail.apiKeyName || "No API key";
-  if (id === "model") return detail.model || "Unknown model";
-  if (id === "trace") return String(detail.id || "");
-  return undefined;
 }
 
 RequestDetailsTab.propTypes = {
@@ -388,4 +257,6 @@ RequestDetailsTab.propTypes = {
   apiKeyId: PropTypes.string,
   userId: PropTypes.string,
   showPeriodFilter: PropTypes.bool,
+  filters: PropTypes.object,
+  onFiltersChange: PropTypes.func,
 };

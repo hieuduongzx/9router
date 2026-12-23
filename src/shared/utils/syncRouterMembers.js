@@ -5,14 +5,14 @@ export async function syncRouterMembers(providerId, enabled) {
     body: JSON.stringify({ providerId, enabled: enabled === true }),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || "Failed to update router models");
+  if (!response.ok) throw new Error(body.error || "Failed to update model routes");
   return body;
 }
 
 export function routerSyncNotice(enabled, updated) {
   const count = Number(updated) || 0;
   if (count < 1) return "";
-  const routes = count === 1 ? "1 router" : `${count} routers`;
+  const routes = count === 1 ? "1 route" : `${count} routes`;
   return enabled
     ? `Turned this provider's models back on in ${routes}`
     : `Turned this provider's models off in ${routes}`;

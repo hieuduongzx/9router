@@ -1,26 +1,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Button, ModelSelectModal, ManualConfigModal } from "@/shared/components";
-import Image from "next/image";
-import BaseUrlSelect from "./BaseUrlSelect";
 import { rememberEndpoint } from "./cliEndpointPresets";
-import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
-import { Icon } from "@/shared/components/ui/icon";
+import { ModelSelectModal } from "@/shared/components";
+import ConnectionFields from "./ConnectionFields";
+import ToolLayout, { ModelField, previewKey } from "./ToolLayout";
 
-export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, apiKeys, activeProviders, cloudEnabled, initialStatus }) {
-  const [status, setStatus] = useState(initialStatus || null);
+export default function ClineToolCard({ tool, baseUrl, apiKeys, activeProviders, cloudEnabled }) {
+  const [status, setStatus] = useState(null);
   const [checking, setChecking] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState(null);
-  const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [selectedApiKey, setSelectedApiKey] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [modelAliases, setModelAliases] = useState({});
-  const [showManualConfigModal, setShowManualConfigModal] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
 
   useEffect(() => {
@@ -28,15 +24,9 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
   }, [apiKeys, selectedApiKey]);
 
   useEffect(() => {
-    if (initialStatus) setStatus(initialStatus);
-  }, [initialStatus]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      if (!status) checkStatus();
-      fetchModelAliases();
-    }
-  }, [isExpanded]);
+    checkStatus();
+    fetchModelAliases();
+  }, []);
 
   useEffect(() => {
     if (status?.settings?.openAiModelId) setSelectedModel(status.settings.openAiModelId);
@@ -48,7 +38,7 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
       const data = await res.json();
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
-      console.log("Error fetching model aliases:", error);
+      console.error("Error fetching model aliases:", error);
     }
   };
 
@@ -100,7 +90,7 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
       if (res.ok) {
         // Remember the endpoint so it stays selectable next time
         rememberEndpoint(getEffectiveBaseUrl());
-        setMessage({ type: "success", text: "Settings applied successfully!" });
+        setMessage({ type: "success", text: "Settings applied" });
         checkStatus();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to apply settings" });
@@ -119,7 +109,7 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
       const res = await fetch("/api/cli-tools/cline-settings", { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: "Settings reset successfully!" });
+        setMessage({ type: "success", text: "Settings reset" });
         setSelectedModel("");
         checkStatus();
       } else {
@@ -158,128 +148,44 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
   };
 
   return (
-    <Card padding="xs" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-3 hover:cursor-pointer sm:items-center" onClick={onToggle}>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-8 flex items-center justify-center shrink-0">
-            <Image src="/providers/cline.png" alt={tool.name} width={32} height={32} className="size-8 object-contain" sizes="32px" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="font-mono font-medium text-sm">{tool.name}</h3>
-              {configStatus === "configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-success/30 bg-success/10 text-success dark:text-success">Connected</span>}
-              {configStatus === "not_configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-warning/30 bg-warning/10 text-warning dark:text-warning">Not configured</span>}
-              {configStatus === "other" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-info/30 bg-info/10 text-info dark:text-info">Other</span>}
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{tool.description}</p>
-          </div>
-        </div>
-        <Icon name="expand_more" className={`text-muted-foreground size-[20px] transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-      </div>
+    <>
+      <ToolLayout
+        tool={tool}
+        ready={Boolean(status)}
+        checking={checking}
+        installed={status?.installed}
+        state={configStatus}
+        currentUrl={currentBaseUrl}
+        statusError={status?.error}
+        install={{ docsUrl: "https://docs.cline.bot/" }}
+        notes={tool.notes}
+        message={message}
+        onApply={handleApply}
+        applying={applying}
+        applyDisabled={(!selectedApiKey && cloudEnabled && apiKeys.length > 0) || !selectedModel}
+        applyHint="Choose a model before applying."
+        onReset={handleReset}
+        resetting={restoring}
+        resetDisabled={false}
+        configs={getManualConfigs()}
+        secret={previewKey(selectedApiKey, cloudEnabled)}
+      >
+        <ConnectionFields
+          url={{ value: customBaseUrl || getDisplayUrl(), onChange: setCustomBaseUrl, requiresExternalUrl: tool.requiresExternalUrl }}
+          apiKey={selectedApiKey}
+          onApiKeyChange={setSelectedApiKey}
+          apiKeys={apiKeys}
+        />
+        <ModelField
+          label="Model"
+          value={selectedModel}
+          onChange={setSelectedModel}
+          onPick={() => setModalOpen(true)}
+          canPick={Boolean(activeProviders?.length)}
+        />
+      </ToolLayout>
 
-      {isExpanded && (
-        <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4">
-          {checking && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Icon name="progress_activity" className="animate-spin" />
-              <span>Checking Cline...</span>
-            </div>
-          )}
-
-          {!checking && status && !status.installed && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30">
-                <div className="flex items-start gap-3">
-                  <Icon name="warning" className="text-yellow-500" />
-                  <div className="flex-1">
-                    <p className="font-medium text-yellow-600 dark:text-yellow-400">Cline not detected locally</p>
-                    <p className="text-sm text-muted-foreground">Manual configuration is still available if 9router is deployed on a remote server.</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pl-9">
-                  <Button variant="secondary" size="sm" onClick={() => setShowManualConfigModal(true)} className="!bg-yellow-500/20 !border-yellow-500/40 !text-yellow-700 dark:!text-yellow-300 hover:!bg-yellow-500/30">
-                    <Icon name="content_copy" className="size-[18px] mr-1" />
-                    Manual Config
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setShowInstallGuide(!showInstallGuide)}>
-                    <Icon name={showInstallGuide ? "expand_less" : "help"} className="size-[18px] mr-1" />
-                    {showInstallGuide ? "Hide" : "How to Install"}
-                  </Button>
-                </div>
-              </div>
-              {showInstallGuide && (
-                <div className="p-4 bg-surface border border-border">
-                  <h4 className="font-mono font-medium mb-3">Installation Guide</h4>
-                  <div className="space-y-3 text-sm">
-                    <p className="text-muted-foreground">Install Cline VS Code extension or CLI from <a className="text-primary underline" href="https://docs.cline.bot/" target="_blank" rel="noreferrer">docs.cline.bot</a>.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {!checking && status?.installed && (
-            <>
-              <div className="flex flex-col gap-2">
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Select Endpoint</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <BaseUrlSelect value={customBaseUrl || getDisplayUrl()}
-                  onChange={setCustomBaseUrl}
-                  requiresExternalUrl={tool.requiresExternalUrl}  />
-                </div>
-
-                {status?.settings?.openAiBaseUrl && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                    <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Current</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <span className="min-w-0 truncate rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5">
-                      {status.settings.openAiBaseUrl}
-                    </span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">API Key</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <ApiKeySelect value={selectedApiKey} onChange={setSelectedApiKey} apiKeys={apiKeys} cloudEnabled={cloudEnabled} />
-                </div>
-
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Model</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <div className="relative w-full min-w-0">
-                    <input type="text" value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} placeholder="provider/model-id" className="w-full min-w-0 pl-2 pr-7 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5" />
-                    {selectedModel && <button onClick={() => setSelectedModel("")} className="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-destructive rounded transition-colors" title="Clear"><Icon name="close" className="size-[14px]" /></button>}
-                  </div>
-                  <button onClick={() => setModalOpen(true)} disabled={!activeProviders?.length} className={`w-full sm:w-auto rounded border px-2 py-2 font-mono text-xs transition-colors sm:py-1.5 whitespace-nowrap sm:shrink-0 ${activeProviders?.length ? "bg-surface border-border text-foreground hover:border-primary cursor-pointer" : "opacity-50 cursor-not-allowed border-border"}`}>Select Model</button>
-                </div>
-              </div>
-
-              {message && (
-                <div className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs ${message.type === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
-                  <Icon name={message.type === "success" ? "check_circle" : "error"} className="size-[14px]" />
-                  <span>{message.text}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-                <Button variant="primary" size="sm" onClick={handleApply} disabled={(!selectedApiKey && (cloudEnabled && apiKeys.length > 0)) || !selectedModel} loading={applying}>
-                  <Icon name="save" className="size-[14px] mr-1" />Apply
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleReset} disabled={restoring} loading={restoring}>
-                  <Icon name="restore" className="size-[14px] mr-1" />Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setShowManualConfigModal(true)}>
-                  <Icon name="content_copy" className="size-[14px] mr-1" />Manual Config
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {modalOpen && (
+      {modalOpen ? (
         <ModelSelectModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
@@ -287,16 +193,9 @@ export default function ClineToolCard({ tool, isExpanded, onToggle, baseUrl, api
           selectedModel={selectedModel}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title="Select Model for Cline"
+          title="Choose a model for Cline"
         />
-      )}
-
-      <ManualConfigModal
-        isOpen={showManualConfigModal}
-        onClose={() => setShowManualConfigModal(false)}
-        title="Cline - Manual Configuration"
-        configs={getManualConfigs()}
-      />
-    </Card>
+      ) : null}
+    </>
   );
 }

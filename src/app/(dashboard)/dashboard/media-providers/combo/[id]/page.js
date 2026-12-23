@@ -1,416 +1,366 @@
 "use client";
 
-import { useParams, notFound, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Card, Button, Input, Toggle, ModelSelectModal } from "@/shared/components";
-import ProviderIcon from "@/shared/components/ProviderIcon";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { notFound, useParams, useRouter } from "next/navigation";
+import PropTypes from "prop-types";
+import { Plus } from "lucide-react";
+
+import { ConfirmModal, Input, ModelSelectModal, PageActions } from "@/shared/components";
+import EmptyState from "@/shared/components/EmptyState";
+import MemberOrderEditor from "@/shared/components/MemberOrderEditor";
+import SegmentedControl from "@/shared/components/SegmentedControl";
+import { Button } from "@/shared/components/ui/button";
+import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
 import { useShellPath } from "@/shared/hooks/useShellPath";
-import { AI_PROVIDERS, MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
-import { Icon } from "@/shared/components/ui/icon";
+import { updateComboStrategies } from "@/shared/utils/comboStrategies";
+import { describeMember, memberHealth } from "@/shared/utils/memberHealth";
+import { notify } from "@/store/notificationStore";
+import { comboRoutedModels, normalizeDisabledMembers } from "open-sse/services/comboMembers.js";
+import { ListingError, ListingSkeleton } from "../../components/ListingState";
+import {
+  DownloadLink,
+  RequestSection,
+  ResponseSection,
+  TryItCard,
+  assertOk,
+  shellQuote,
+  shortenBase64,
+  useTryIt,
+} from "../../[kind]/[id]/components/exampleShared";
 
-// Parse "providerId/model" or just "providerId" → { providerId, model }
-function parseModelEntry(entry) {
-  if (typeof entry !== "string") return { providerId: "", model: "" };
-  const idx = entry.indexOf("/");
-  if (idx < 0) return { providerId: entry, model: "" };
-  return { providerId: entry.slice(0, idx), model: entry.slice(idx + 1) };
+const NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
+
+const EXAMPLES = {
+  webSearch: { path: "/v1/search", body: { query: "What is the latest news about AI?", search_type: "web", max_results: 5 } },
+  webFetch: { path: "/v1/web/fetch", body: { url: "https://example.com", format: "markdown" } },
+  image: { path: "/v1/images/generations", body: { prompt: "A cat playing the piano", n: 1, size: "1024x1024" } },
+  tts: { path: "/v1/audio/speech", body: { input: "Hello, this is a test.", voice: "alloy" } },
+};
+
+const valueOf = (model) => model?.value || model?.name || model;
+
+async function getJson(url, message) {
+  const response = await fetch(url, { cache: "no-store" });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error || message);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
 }
 
-const VALID_NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
+function TryCombo({ combo, disabled }) {
+  const { path, body } = EXAMPLES[combo.kind];
+  const tryIt = useTryIt();
+  const [result, setResult] = useState(null);
+  const request = { model: combo.name, ...body };
 
-const KIND_LABELS = {
-  webSearch: "Web Search",
-  webFetch: "Web Fetch",
-  image: "Text to Image",
-  tts: "Text To Speech",
-};
+  const blobUrl = result?.blobUrl;
+  useEffect(() => () => blobUrl && URL.revokeObjectURL(blobUrl), [blobUrl]);
 
-const EXAMPLE_PATHS = {
-  webSearch: "/v1/search",
-  webFetch: "/v1/web/fetch",
-  image: "/v1/images/generations",
-  tts: "/v1/audio/speech",
-};
+  const send = () => {
+    setResult(null);
+    return tryIt.run(async (headers) => {
+      const response = await fetch(`/api${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(request),
+      });
+      await assertOk(response);
+      const type = response.headers.get("content-type") || "";
+      if (type.startsWith("image/") || type.startsWith("audio/") || type === "application/octet-stream") {
+        setResult({ blobUrl: URL.createObjectURL(await response.blob()), isImage: type.startsWith("image/") });
+        return;
+      }
+      const json = await response.json();
+      const first = combo.kind === "image" ? json?.data?.[0] : null;
+      setResult({ json, isImage: true, imageUrl: first?.b64_json ? `data:image/png;base64,${first.b64_json}` : first?.url || "" });
+    });
+  };
 
-const EXAMPLE_BODIES = {
-  webSearch: (n) => ({ model: n, query: "What is the latest news about AI?", search_type: "web", max_results: 5 }),
-  webFetch: (n) => ({ model: n, url: "https://example.com", format: "markdown" }),
-  image: (n) => ({ model: n, prompt: "A cute cat playing piano", n: 1, size: "1024x1024" }),
-  tts: (n) => ({ model: n, input: "Hello, this is a test.", voice: "alloy" }),
-};
-
-// Map combo.kind → listing route to go back to, in the current shell.
-function getListingHref(basePath, kind) {
-  if (kind === "webSearch" || kind === "webFetch") return `${basePath}/web`;
-  return `${basePath}/${kind}`;
+  const mediaUrl = result?.blobUrl || result?.imageUrl;
+  return (
+    <TryItCard>
+      <RequestSection
+        tryIt={tryIt}
+        onRun={send}
+        disabled={disabled}
+        buildCommand={(key) => `curl -X POST ${tryIt.address}${path} \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${key}" \\
+  -d ${shellQuote(JSON.stringify(request))}`}
+      />
+      {result ? (
+        <ResponseSection
+          latency={tryIt.latency}
+          text={result.json ? JSON.stringify(shortenBase64(result.json), null, 2) : ""}
+          copyText={result.json ? JSON.stringify(result.json, null, 2) : ""}
+        >
+          {mediaUrl ? (
+            <div className="flex min-w-0 flex-col items-start gap-3">
+              {result.isImage ? (
+                <img src={mediaUrl} alt="Generated result" decoding="async" className="max-w-full rounded-lg border border-border" />
+              ) : (
+                <audio controls src={mediaUrl} className="w-full" />
+              )}
+              <DownloadLink href={mediaUrl} filename={result.isImage ? "image.png" : "speech.mp3"} />
+            </div>
+          ) : null}
+        </ResponseSection>
+      ) : null}
+    </TryItCard>
+  );
 }
 
-export default function ComboDetailPage() {
+TryCombo.propTypes = { combo: PropTypes.object.isRequired, disabled: PropTypes.bool };
+
+export default function MediaComboPage() {
   const { id } = useParams();
   const router = useRouter();
-  const shellPath = useShellPath();
-  const basePath = shellPath("/dashboard/media-providers");
-  const [combo, setCombo] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const basePath = useShellPath()("/dashboard/media-providers");
+  const [combo, setCombo] = useState(undefined);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
-  const [providers, setProviders] = useState([]);
-  const [roundRobin, setRoundRobin] = useState(false);
-  const [showPicker, setShowPicker] = useState(false);
-  const [logs, setLogs] = useState([]);
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState(null);
-  const [testError, setTestError] = useState("");
-  const [apiKey, setApiKey] = useState("");
+  const [strategy, setStrategy] = useState("fallback");
   const [connections, setConnections] = useState([]);
-  const [modelAliases, setModelAliases] = useState({});
+  const [aliases, setAliases] = useState({});
+  const [logs, setLogs] = useState([]);
+  const [error, setError] = useState("");
+  const [picking, setPicking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Every change saves at once. Saves run one after another so a slow one can't undo a later one.
+  const queue = useRef(Promise.resolve());
 
-  const fetchAll = async () => {
+  const load = useCallback(async () => {
     try {
-      const [comboRes, settingsRes, logsRes, keysRes, connsRes, aliasesRes] = await Promise.all([
-        fetch(`/api/combos/${id}`, { cache: "no-store" }),
-        fetch("/api/settings", { cache: "no-store" }),
-        fetch("/api/usage/logs", { cache: "no-store" }),
-        fetch("/api/keys", { cache: "no-store" }),
-        fetch("/api/providers", { cache: "no-store" }),
-        fetch("/api/models/alias", { cache: "no-store" }),
+      const [loaded, settings, providers] = await Promise.all([
+        getJson(`/api/combos/${id}`, "The combo could not be loaded"),
+        getJson("/api/settings", "Settings could not be loaded"),
+        getJson("/api/providers", "Providers could not be loaded"),
       ]);
-      if (aliasesRes.ok) setModelAliases((await aliasesRes.json()).aliases || {});
-      if (keysRes.ok) {
-        const k = await keysRes.json();
-        setApiKey((k.keys || []).find((x) => x.isActive !== false)?.key || "");
-      }
-      if (connsRes.ok) setConnections(((await connsRes.json()).connections || []).filter((x) => x.isActive !== false));
-      if (!comboRes.ok) { setCombo(null); setLoading(false); return; }
-      const c = await comboRes.json();
-      setCombo(c);
-      setName(c.name);
-      setProviders(c.models || []);
-      const s = settingsRes.ok ? await settingsRes.json() : {};
-      setRoundRobin(s.comboStrategies?.[c.name]?.fallbackStrategy === "round-robin");
-      const allLogs = logsRes.ok ? await logsRes.json() : [];
-      setLogs(allLogs.filter((l) => typeof l === "string" && l.includes(c.name)).slice(0, 50));
-    } catch { /* noop */ }
-    setLoading(false);
-  };
+      setCombo(loaded);
+      setName(loaded.name);
+      setStrategy(settings.comboStrategies?.[loaded.name]?.fallbackStrategy || settings.comboStrategy || "fallback");
+      setConnections(providers.connections || []);
+      setError("");
+      // Neither of these is needed to edit the combo.
+      getJson("/api/models/alias").then((body) => setAliases(body.aliases || {})).catch(() => {});
+      getJson("/api/usage/logs")
+        .then((lines) => setLogs(lines.filter((line) => typeof line === "string" && line.includes(loaded.name)).slice(0, 50)))
+        .catch(() => {});
+    } catch (reason) {
+      if (reason.status === 404) setCombo(null);
+      else setError(reason.message);
+    }
+  }, [id]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { fetchAll(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
 
-  const validateName = (v) => {
-    if (!v.trim()) { setNameError("Name is required"); return false; }
-    if (!VALID_NAME_REGEX.test(v)) { setNameError("Only letters, numbers, -, _ and ."); return false; }
-    setNameError("");
-    return true;
-  };
+  if (error) return <ListingError message={error} onRetry={load} />;
+  if (combo === undefined) return <ListingSkeleton />;
+  if (combo === null) return notFound();
 
-  const saveCombo = async (patch) => {
-    const res = await fetch(`/api/combos/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
+  const kindLabel = MEDIA_PROVIDER_KINDS.find((item) => item.id === combo.kind)?.label || "Media";
+  const isWeb = combo.kind === "webSearch" || combo.kind === "webFetch";
+  const listing = isWeb ? `${basePath}/web?kind=${combo.kind}` : `${basePath}/${combo.kind}`;
+  const members = combo.models || [];
+  const disabledMembers = combo.disabledMembers || [];
+  const context = { connections };
+
+  const save = (patch) => {
+    const work = queue.current.then(async () => {
+      const response = await fetch(`/api/combos/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "The combo could not be saved");
+      return body;
     });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to save"); return false; }
-    return true;
+    queue.current = work.catch(() => {});
+    return work;
   };
 
-  const handleSaveName = async () => {
-    if (!validateName(name)) return;
-    if (name === combo.name) return;
-    const ok = await saveCombo({ name });
-    if (ok) await fetchAll();
-  };
-
-  const handleAddModel = async (model) => {
-    const value = model?.value || model;
-    if (!value || providers.includes(value)) return;
-    const next = [...providers, value];
-    setProviders(next);
-    await saveCombo({ models: next });
-  };
-
-  const handleDeselectModel = async (model) => {
-    const value = model?.value || model;
-    if (!value || !providers.includes(value)) return;
-    const next = providers.filter((p) => p !== value);
-    setProviders(next);
-    await saveCombo({ models: next });
-  };
-
-  const handleRemoveProvider = async (idx) => {
-    const next = providers.filter((_, i) => i !== idx);
-    setProviders(next);
-    await saveCombo({ models: next });
-  };
-
-  const handleMove = async (idx, dir) => {
-    const next = [...providers];
-    const swap = idx + dir;
-    if (swap < 0 || swap >= next.length) return;
-    [next[idx], next[swap]] = [next[swap], next[idx]];
-    setProviders(next);
-    await saveCombo({ models: next });
-  };
-
-  const handleToggleRoundRobin = async (enabled) => {
-    setRoundRobin(enabled);
-    const settingsRes = await fetch("/api/settings", { cache: "no-store" });
-    const s = settingsRes.ok ? await settingsRes.json() : {};
-    const updated = { ...(s.comboStrategies || {}) };
-    if (enabled) updated[combo.name] = { fallbackStrategy: "round-robin" };
-    else delete updated[combo.name];
-    await fetch("/api/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ comboStrategies: updated }),
-    });
-  };
-
-  const handleDelete = async () => {
-    if (!confirm(`Delete combo "${combo.name}"?`)) return;
-    const res = await fetch(`/api/combos/${id}`, { method: "DELETE" });
-    if (res.ok) router.push(getListingHref(basePath, combo.kind));
-  };
-
-  const handleTest = async () => {
-    setTesting(true);
-    setTestResult(null);
-    setTestError("");
-    if (testResult?.audioUrl) { try { URL.revokeObjectURL(testResult.audioUrl); } catch {} }
-    if (testResult?.imageUrl?.startsWith("blob:")) { try { URL.revokeObjectURL(testResult.imageUrl); } catch {} }
-    const start = Date.now();
+  const updateMembers = async (nextMembers, nextDisabled = disabledMembers) => {
+    const patch = { models: nextMembers, disabledMembers: normalizeDisabledMembers(nextDisabled, nextMembers) };
+    setCombo((current) => ({ ...current, ...patch }));
     try {
-      const path = EXAMPLE_PATHS[combo.kind];
-      const body = EXAMPLE_BODIES[combo.kind](combo.name);
-      const headers = { "Content-Type": "application/json" };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
-      const res = await fetch(`/api${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-      const latencyMs = Date.now() - start;
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        setTestError(d?.error?.message || d?.error || `HTTP ${res.status}`);
-        setTestResult({ json: JSON.stringify(d, null, 2), latencyMs });
-        return;
-      }
-      const ctype = res.headers.get("content-type") || "";
-      // Binary image
-      if (ctype.startsWith("image/")) {
-        const blob = await res.blob();
-        setTestResult({ imageUrl: URL.createObjectURL(blob), latencyMs });
-        return;
-      }
-      // Binary audio
-      if (ctype.startsWith("audio/") || ctype === "application/octet-stream") {
-        const blob = await res.blob();
-        setTestResult({ audioUrl: URL.createObjectURL(blob), latencyMs });
-        return;
-      }
-      // JSON — could be image (data[0].b64_json/url) or generic
-      const data = await res.json();
-      const first = data?.data?.[0];
-      const imageUrl = first?.b64_json
-        ? `data:image/png;base64,${first.b64_json}`
-        : (first?.url || "");
-      setTestResult({ json: JSON.stringify(maskB64(data), null, 2), imageUrl, latencyMs });
-    } catch (e) {
-      setTestError(e.message || "Network error");
+      await save(patch);
+    } catch (reason) {
+      notify.error(reason.message);
+      load();
     }
-    setTesting(false);
   };
 
-  // Mask large b64_json strings to keep JSON view readable
-  function maskB64(obj) {
-    if (!obj || typeof obj !== "object") return obj;
-    if (Array.isArray(obj)) return obj.map(maskB64);
-    const out = {};
-    for (const [k, v] of Object.entries(obj)) {
-      out[k] = (k === "b64_json" && typeof v === "string" && v.length > 100)
-        ? `<${v.length} chars base64>`
-        : maskB64(v);
+  const add = (models) => updateMembers([...new Set([...members, ...[models].flat().map(valueOf).filter(Boolean)])]);
+  const remove = (models) => {
+    const gone = new Set([models].flat().map(valueOf));
+    updateMembers(members.filter((member) => !gone.has(member)));
+  };
+
+  const rename = async () => {
+    const next = name.trim();
+    if (next === combo.name) return;
+    if (!NAME_REGEX.test(next)) {
+      setNameError(next ? "Use letters, numbers, hyphens, underscores and dots only." : "Enter a name.");
+      return;
     }
-    return out;
-  }
+    const previous = combo.name;
+    try {
+      await save({ name: next });
+      setCombo((current) => ({ ...current, name: next }));
+      setNameError("");
+      // The strategy is stored under the name, so it has to move with it.
+      await updateComboStrategies((all) => {
+        if (all[previous]) all[next] = all[previous];
+        delete all[previous];
+      });
+      notify.success(`Renamed to ${next}`);
+    } catch (reason) {
+      setNameError(reason.message);
+    }
+  };
 
-  if (loading) return <div className="text-muted-foreground text-sm">Loading...</div>;
-  if (!combo) return notFound();
+  const changeStrategy = async (next) => {
+    const previous = strategy;
+    setStrategy(next);
+    try {
+      await updateComboStrategies((all) => {
+        all[combo.name] = { ...all[combo.name], fallbackStrategy: next };
+      });
+    } catch (reason) {
+      setStrategy(previous);
+      notify.error(reason.message);
+    }
+  };
 
-  const kindLabel = KIND_LABELS[combo.kind] || MEDIA_PROVIDER_KINDS.find((k) => k.id === combo.kind)?.label || "Combo";
-  const examplePath = EXAMPLE_PATHS[combo.kind];
-  const exampleBody = combo.kind && EXAMPLE_BODIES[combo.kind] ? EXAMPLE_BODIES[combo.kind](combo.name) : null;
-  const curlExample = examplePath
-    ? `curl -X POST http://localhost:20128${examplePath} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${apiKey || "YOUR_KEY"}" \\\n  -d '${JSON.stringify(exampleBody)}'`
-    : "";
-  const backHref = getListingHref(basePath, combo.kind);
+  const deleteCombo = async () => {
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/combos/${id}`, { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "The combo could not be deleted");
+      notify.success(`Deleted ${combo.name}`);
+      router.push(listing);
+    } catch (reason) {
+      notify.error(reason.message);
+      setDeleting(false);
+      setConfirming(false);
+    }
+  };
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href={backHref} className="text-muted-foreground hover:text-primary">
-            <Icon name="arrow_back" />
-          </Link>
-          <div className="size-10 flex items-center justify-center border border-border bg-surface-2 text-foreground">
-            <Icon name="layers" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">{kindLabel} Combo</p>
-            <code className="text-lg font-semibold font-mono">{combo.name}</code>
-          </div>
+    <div className="flex min-w-0 flex-col gap-10">
+      <PageActions>
+        <Button variant="outline" onClick={() => setConfirming(true)}>Delete combo</Button>
+      </PageActions>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              rename();
+            }}
+            className="flex items-start gap-2 sm:max-w-md"
+          >
+            <Input
+              label="Name"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameError("");
+              }}
+              hint={`Send this as the model in ${kindLabel.toLowerCase()} requests.`}
+              error={nameError}
+              spellCheck={false}
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" variant="outline" disabled={name.trim() === combo.name} className="mt-[1.375rem]">Rename</Button>
+          </form>
+
+          <section className="min-w-0">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold">Order</h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {strategy === "round-robin" ? "Providers take turns going first. If one fails, the rest are tried in order." : "Tried from top to bottom until one answers. Changes save as you make them."}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setPicking(true)}><Plus /> Add providers</Button>
+            </div>
+            <SegmentedControl
+              ariaLabel="Routing"
+              value={strategy === "round-robin" ? "round-robin" : "fallback"}
+              onChange={changeStrategy}
+              options={[
+                { value: "fallback", label: "Fallback" },
+                { value: "round-robin", label: "Round robin" },
+              ]}
+              className="mb-4"
+            />
+            {members.length > 0 ? (
+              <MemberOrderEditor
+                members={members}
+                disabledMembers={disabledMembers}
+                onChange={(next) => updateMembers(next)}
+                onRemove={(index) => updateMembers(members.filter((_, position) => position !== index))}
+                onToggle={(member, enabled) =>
+                  updateMembers(members, enabled ? disabledMembers.filter((item) => item !== member) : [...disabledMembers, member])
+                }
+                describe={(member) => describeMember(member, context)}
+                getStatus={(member) => memberHealth(member, context)}
+              />
+            ) : (
+              <div className="rounded-lg border border-border">
+                <EmptyState compact title="No providers yet" description="Add the providers this combo should try. The first one goes first." />
+              </div>
+            )}
+          </section>
+
+          <section className="min-w-0">
+            <h2 className="mb-3 text-base font-semibold">Recent requests</h2>
+            {logs.length > 0 ? (
+              <pre className="max-h-96 overflow-auto rounded-lg bg-muted px-4 py-3 font-mono text-xs">{logs.join("\n")}</pre>
+            ) : (
+              <p className="text-sm text-muted-foreground">No requests have used this combo yet.</p>
+            )}
+          </section>
         </div>
-        <Button variant="outline" icon="delete" onClick={handleDelete} className="text-destructive border-destructive/30 hover:bg-destructive/5">
-          Delete
-        </Button>
+
+        {EXAMPLES[combo.kind] ? <TryCombo combo={combo} disabled={comboRoutedModels(combo).length === 0} /> : null}
       </div>
 
-      {/* Settings Card */}
-      <Card>
-        <h2 className="font-mono text-sm font-semibold mb-3">Settings</h2>
-        <div className="flex flex-col gap-4">
-          <div>
-            <Input label="Combo Name" value={name} onChange={(e) => { setName(e.target.value); validateName(e.target.value); }} onBlur={handleSaveName} error={nameError} />
-            <p className="text-[10px] text-muted-foreground mt-0.5">Only letters, numbers, -, _ and .</p>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Round Robin</p>
-              <p className="text-xs text-muted-foreground">Rotate providers across requests instead of strict fallback order.</p>
-            </div>
-            <Toggle checked={roundRobin} onChange={handleToggleRoundRobin} />
-          </div>
-        </div>
-      </Card>
-
-      {/* Providers Card */}
-      <Card>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
-          <div>
-            <h2 className="font-mono text-sm font-semibold">Providers</h2>
-            <p className="text-xs text-muted-foreground">Tried in order (top-down) or rotated when round-robin is on.</p>
-          </div>
-          <Button size="sm" icon="add" onClick={() => setShowPicker(true)}>Add Provider</Button>
-        </div>
-        {providers.length === 0 ? (
-          <div className="text-center py-6 border border-dashed border-border text-muted-foreground text-sm">
-            No providers yet.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {providers.map((entry, idx) => {
-              const { providerId, model } = parseModelEntry(entry);
-              const p = AI_PROVIDERS[providerId];
-              return (
-                <div key={`${entry}-${idx}`} className="flex items-center gap-3 p-2 bg-black/[0.02] dark:bg-white/[0.02]">
-                  <span className="text-xs text-muted-foreground w-5 text-center">{idx + 1}</span>
-                  <ProviderIcon
-                    src={`/providers/${providerId}.png`}
-                    alt={p?.name || providerId}
-                    size={24}
-                    className="object-contain rounded-sm shrink-0"
-                    fallbackText={p?.textIcon || providerId.slice(0, 2).toUpperCase()}
-                    fallbackColor={p?.color}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-mono text-sm font-medium truncate">{p?.name || providerId}</div>
-                    {model && <code className="text-[10px] text-muted-foreground font-mono truncate block">{model}</code>}
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    <button onClick={() => handleMove(idx, -1)} disabled={idx === 0} className={`p-1 rounded-sm ${idx === 0 ? "text-muted-foreground/20" : "text-muted-foreground hover:text-primary hover:bg-black/5"}`} title="Move up">
-                      <Icon name="arrow_upward" className="size-[16px]" />
-                    </button>
-                    <button onClick={() => handleMove(idx, 1)} disabled={idx === providers.length - 1} className={`p-1 rounded-sm ${idx === providers.length - 1 ? "text-muted-foreground/20" : "text-muted-foreground hover:text-primary hover:bg-black/5"}`} title="Move down">
-                      <Icon name="arrow_downward" className="size-[16px]" />
-                    </button>
-                    <button onClick={() => handleRemoveProvider(idx)} className="p-1 rounded-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10" title="Remove">
-                      <Icon name="close" className="size-[16px]" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      {/* Test Example Card */}
-      {combo.kind && examplePath && (
-        <Card>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
-            <h2 className="font-mono text-sm font-semibold">Test Example</h2>
-            <Button size="sm" icon="play_arrow" onClick={handleTest} disabled={testing || providers.length === 0}>
-              {testing ? "Running..." : "Run"}
-            </Button>
-          </div>
-          <pre className="text-xs font-mono bg-black/[0.03] dark:bg-white/[0.03] p-3 overflow-x-auto whitespace-pre-wrap break-all">
-            {curlExample}
-          </pre>
-          {testError && (
-            <p className="mt-3 text-xs text-destructive break-words">{testError}</p>
-          )}
-          {testResult && (
-            <div className="mt-3 flex flex-col gap-3">
-              {testResult.latencyMs != null && (
-                <span className="text-[11px] text-muted-foreground">⚡ {testResult.latencyMs}ms</span>
-              )}
-              {testResult.imageUrl && (
-                <div>
-                  <div className="flex items-center justify-end mb-1.5">
-                    <a href={testResult.imageUrl} download="image.png" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
-                      <Icon name="download" className="size-[14px]" />
-                      Download
-                    </a>
-                  </div>
-                  <img src={testResult.imageUrl} alt="Generated" className="max-w-full border border-border" loading="lazy" decoding="async" />
-                </div>
-              )}
-              {testResult.audioUrl && (
-                <div>
-                  <div className="flex items-center justify-end mb-1.5">
-                    <a href={testResult.audioUrl} download="speech.mp3" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
-                      <Icon name="download" className="size-[14px]" />
-                      Download
-                    </a>
-                  </div>
-                  <audio controls src={testResult.audioUrl} className="w-full" />
-                </div>
-              )}
-              {testResult.json && (
-                <pre className="text-xs font-mono bg-black/[0.03] dark:bg-white/[0.03] p-3 overflow-auto max-h-[300px] whitespace-pre-wrap break-all">
-                  {testResult.json}
-                </pre>
-              )}
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* Usage Logs Card */}
-      <Card>
-        <h2 className="font-mono text-sm font-semibold mb-3">Usage Logs</h2>
-        {logs.length === 0 ? (
-          <p className="text-xs text-muted-foreground italic">No usage yet.</p>
-        ) : (
-          <pre className="text-[11px] font-mono bg-black/[0.03] dark:bg-white/[0.03] p-3 overflow-auto max-h-[400px] whitespace-pre-wrap">
-            {logs.join("\n")}
-          </pre>
-        )}
-      </Card>
-
-      {showPicker && (
+      {picking ? (
         <ModelSelectModal
-          isOpen={showPicker}
-          onClose={() => setShowPicker(false)}
-          onSelect={handleAddModel}
-          onDeselect={handleDeselectModel}
-          activeProviders={connections}
-          modelAliases={modelAliases}
-          title={`Add ${kindLabel} Model`}
+          isOpen
+          onClose={() => setPicking(false)}
+          onSelect={add}
+          onDeselect={remove}
+          onSelectBatch={add}
+          onDeselectBatch={remove}
+          activeProviders={connections.filter((item) => item.isActive !== false)}
+          modelAliases={aliases}
+          title="Add providers"
           kindFilter={combo.kind}
-          addedModelValues={providers}
+          addedModelValues={members}
           closeOnSelect={false}
         />
-      )}
+      ) : null}
+      <ConfirmModal
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={deleteCombo}
+        loading={deleting}
+        title="Delete combo"
+        message={`Requests that use ${combo.name} will fail once it is deleted. This can't be undone.`}
+        confirmText="Delete combo"
+      />
     </div>
   );
 }

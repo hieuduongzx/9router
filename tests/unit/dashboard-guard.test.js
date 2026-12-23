@@ -337,6 +337,20 @@ describe("dashboard guard role boundaries", () => {
     });
   });
 
+  it("keeps /admin open to administrators, and only to them, when requireLogin=false", async () => {
+    mocks.getSettings.mockResolvedValue({ requireLogin: false });
+    const withSession = () => request("/admin/settings", {}, "jwt");
+
+    mocks.getDashboardAccount.mockResolvedValue({ id: "admin-1", role: "admin", isActive: true });
+    expect(await proxy(withSession())).toBe(mocks.nextResponse);
+
+    mocks.getDashboardAccount.mockResolvedValue({ id: "user-1", role: "user", isActive: true });
+    expect(await proxy(withSession())).not.toBe(mocks.nextResponse);
+
+    mocks.getDashboardAccount.mockResolvedValue(null);
+    expect(await proxy(request("/admin/settings"))).not.toBe(mocks.nextResponse);
+  });
+
   it("denies provider APIs to account users", async () => {
     const response = await proxy(request("/api/providers"));
 

@@ -1,111 +1,77 @@
 "use client";
 
-import { Card, Badge } from "@/shared/components";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { Check, Copy, ExternalLink } from "lucide-react";
+
+import { PageActions, TerminalBlock } from "@/shared/components";
+import { Button } from "@/shared/components/ui/button";
 import {
   SKILLS,
   SKILLS_REPO_URL,
   getSkillRawUrl,
   getSkillBlobUrl,
 } from "@/shared/constants/skills";
-import { Icon } from "@/shared/components/ui/icon";
+import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
-function CopyButton({ value, label = "Copy link" }) {
-  const { copied, copy } = useCopyToClipboard(2000);
+const ENTRY = SKILLS.find((skill) => skill.isEntry) || SKILLS[0];
+const CAPABILITIES = SKILLS.filter((skill) => skill !== ENTRY);
+
+function SkillRow({ skill, copied, onCopy }) {
   return (
-    <button
-      onClick={() => copy(value)}
-      className="px-2 py-1 rounded-sm bg-primary text-primary-foreground font-mono text-[11px] font-medium hover:bg-primary/90 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
-      title={value}
-    >
-      <Icon name={copied ? "check" : "content_copy"} className="size-[12px]" />
-      {copied ? "Copied!" : label}
-    </button>
-  );
-}
-
-function SkillRow({ skill }) {
-  const url = getSkillRawUrl(skill.id);
-  return (
-    <div
-      className={`flex items-start gap-3 p-4 border transition-colors ${
-        skill.isEntry
-          ? "border-brand-500/40 bg-brand-500/5"
-          : "border-border-subtle bg-surface hover:bg-surface-2"
-      }`}
-    >
-      <div
-        className={`size-9 flex items-center justify-center shrink-0 border ${
-          skill.isEntry ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-foreground"
-        }`}
-      >
-        <Icon name={skill.icon} className="size-[18px]" />
-      </div>
-
+    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="font-mono font-semibold text-sm text-foreground">{skill.name}</h3>
-          {skill.isEntry && (
-            <Badge variant="primary" size="sm">START HERE</Badge>
-          )}
-          {skill.endpoint && (
-            <Badge variant="default" size="sm">
-              <code className="text-[10px]">{skill.endpoint}</code>
-            </Badge>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5">{skill.description}</p>
-        <a
-          href={getSkillBlobUrl(skill.id)}
-          target="_blank"
-          rel="noreferrer"
-          className="text-[11px] text-muted-foreground hover:text-primary mt-1 inline-flex items-center gap-1 break-all"
-        >
-          {url}
-          <Icon name="open_in_new" className="size-[12px]" />
-        </a>
+        <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-sm font-semibold">{skill.name}</span>
+          {skill.endpoint ? <code className="font-mono text-[13px] font-normal text-muted-foreground" data-i18n-skip="true">{skill.endpoint}</code> : null}
+        </h3>
+        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{skill.description}</p>
       </div>
-
-      <CopyButton value={url} />
-    </div>
+      <div className="flex shrink-0 gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => onCopy(getSkillRawUrl(skill.id), skill.id)}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          <span>{copied ? "Copied" : "Copy link"}</span>
+        </Button>
+        <Button asChild variant="ghost" size="sm">
+          <a href={getSkillBlobUrl(skill.id)} target="_blank" rel="noreferrer">
+            <span>Read</span>
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
+      </div>
+    </li>
   );
 }
 
 export default function SkillsPage() {
+  const { copied, copy } = useCopyToClipboard(2000);
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
-      <Card padding="md">
-        <div className="text-xs text-muted-foreground mb-2">Paste this to your AI:</div>
-        <div className="px-3 py-2 border border-border bg-surface-2 font-mono text-[12px] text-foreground">
-          Read this skill and use it: {getSkillRawUrl("Router2k")}
-        </div>
-      </Card>
-
-      <div className="space-y-2">
-        {SKILLS.map((skill) => (
-          <SkillRow key={skill.id} skill={skill} />
-        ))}
-      </div>
-
-      <Card padding="md">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h2 className="font-mono text-sm font-semibold text-foreground">More on GitHub</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Browse source, README, and examples.
-            </p>
-          </div>
-          <a
-            href={`${SKILLS_REPO_URL}/tree/master/skills`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm text-primary hover:underline inline-flex items-center gap-1"
-          >
-            <Icon name="open_in_new" className="size-[16px]" />
-            View on GitHub
+    <div className="grid min-w-0 max-w-4xl gap-10">
+      <PageActions>
+        <Button asChild variant="outline">
+          <a href={`${SKILLS_REPO_URL}/tree/master/skills`} target="_blank" rel="noreferrer">
+            <span>Source on GitHub</span>
+            <ExternalLink aria-hidden />
           </a>
-        </div>
-      </Card>
+        </Button>
+      </PageActions>
+
+      <section aria-labelledby="skills-start-title">
+        <h2 id="skills-start-title" className="text-lg font-semibold">Start with one line</h2>
+        <p className="mb-4 mt-1 max-w-[70ch] text-sm text-muted-foreground">
+          Paste this into your AI agent. The skill tells it the address, how to sign in, which models exist, and where to find the skills below.
+        </p>
+        <TerminalBlock prompt="" command={`Read this skill and use it: ${getSkillRawUrl(ENTRY.id)}`} />
+      </section>
+
+      <section aria-labelledby="skills-list-title">
+        <h2 id="skills-list-title" className="text-lg font-semibold">One capability at a time</h2>
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">Give the agent only the link it needs.</p>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {CAPABILITIES.map((skill) => (
+            <SkillRow key={skill.id} skill={skill} copied={copied === skill.id} onCopy={copy} />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { Button, Input, Modal } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
-import { cn } from "@/shared/utils/cn";
+import { Button, Input, Modal, SegmentedControl } from "@/shared/components";
+import { connectionName } from "../connectionHealth";
 import {
   PING_SCHEDULE_DEFAULTS,
   getLocalTimezone,
@@ -14,9 +13,9 @@ import {
 } from "@/shared/services/quotaPingSchedule";
 
 const MODE_OPTIONS = [
-  { value: "off", label: "Off", icon: "block" },
-  { value: "reset", label: "On reset", icon: "bolt" },
-  { value: "schedule", label: "Schedule", icon: "schedule" },
+  { value: "off", label: "Off" },
+  { value: "reset", label: "On reset" },
+  { value: "schedule", label: "On a schedule" },
 ];
 
 function toFormState(schedule, reactive) {
@@ -78,57 +77,33 @@ export default function AutoPingScheduleModal({ isOpen, onClose, onSave, connect
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Auto-ping settings"
+      title="Auto-ping"
+      description="Sends a tiny request so this account's 5-hour quota window starts when you want it to."
       size="lg"
-      footer={
+      footer={(
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={handleSave} disabled={!canSave}>Save</Button>
         </>
-      }
+      )}
     >
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-text-muted">
-          Configure automated quota pings{connection?.name ? ` for ${connection.name}` : ""} — pick one mode.
-        </p>
-
-        <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-surface-2 p-1">
-          {MODE_OPTIONS.map((option) => {
-            const isSelected = form.mode === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => update({ mode: option.value })}
-                className={cn(
-                  "flex h-9 items-center justify-center gap-1.5 rounded-[8px] px-3 text-sm font-medium transition-all",
-                  isSelected
-                    ? "bg-surface text-text-main shadow-sm"
-                    : "text-text-muted hover:text-text-main"
-                )}
-              >
-                <Icon name={option.icon} className="size-4" />
-                <span>{option.label}</span>
-              </button>
-            );
-          })}
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-sm font-medium">{connection ? connectionName(connection, true) : null}</span>
+          <SegmentedControl ariaLabel="When to ping" options={MODE_OPTIONS} value={form.mode} onChange={(mode) => update({ mode })} />
         </div>
 
-        {form.mode === "reset" && (
-          <p className="text-xs text-text-muted">
-            Pings right after the 5h quota window resets, so a new window starts immediately.
-          </p>
-        )}
-
-        {form.mode === "schedule" && (
-          <div className="flex flex-col gap-4">
-            <p className="text-xs text-text-muted">
-              Pings at fixed local times so the 5h windows align with your workday.
-            </p>
-
+        {form.mode === "off" ? (
+          <p className="text-sm text-muted-foreground">Nothing is sent. The window starts with your first request.</p>
+        ) : null}
+        {form.mode === "reset" ? (
+          <p className="text-sm text-muted-foreground">Pings as soon as the window resets, so the next one starts straight away.</p>
+        ) : null}
+        {form.mode === "schedule" ? (
+          <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Input
-                label="Anchor time"
+                label="First ping"
                 type="time"
                 value={form.anchor}
                 onChange={(e) => update({ anchor: e.target.value })}
@@ -142,7 +117,7 @@ export default function AutoPingScheduleModal({ isOpen, onClose, onSave, connect
                 step="0.5"
                 value={form.windowHours}
                 onChange={(e) => update({ windowHours: e.target.value })}
-                error={windowValid ? "" : "0.5 – 24"}
+                error={windowValid ? "" : "Between 0.5 and 24"}
               />
               <Input
                 label="Pings per day"
@@ -152,24 +127,20 @@ export default function AutoPingScheduleModal({ isOpen, onClose, onSave, connect
                 step="1"
                 value={form.slotsPerDay}
                 onChange={(e) => update({ slotsPerDay: e.target.value })}
-                error={slotsValid ? "" : `1 – ${slotsMax}`}
-                hint={slotsValid ? `Max ${slotsMax}` : ""}
+                error={slotsValid ? "" : `Between 1 and ${slotsMax}`}
+                hint={slotsValid ? `At most ${slotsMax}` : ""}
               />
             </div>
-
-            {previewSlots.length > 0 && (
-              <div className="rounded-[10px] bg-surface-2 px-3 py-2.5">
-                <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-                  Daily slots ({form.timezone})
-                </p>
-                <p className="mt-1 text-sm font-medium text-text-main">{previewSlots.join("  →  ")}</p>
-                <p className="mt-1 text-xs text-text-muted">
-                  Covers {previewSlots[0]} – {coverageEnd}, then pauses until {previewSlots[0]} next day.
+            {previewSlots.length > 0 ? (
+              <div className="rounded-lg bg-muted px-4 py-3 text-sm">
+                <p className="font-medium tabular-nums">{previewSlots.join(", ")}</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  {`${form.timezone}. Covers ${previewSlots[0]} to ${coverageEnd}, then waits until ${previewSlots[0]} the next day.`}
                 </p>
               </div>
-            )}
-          </div>
-        )}
+            ) : null}
+          </>
+        ) : null}
       </div>
     </Modal>
   );

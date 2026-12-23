@@ -1,138 +1,84 @@
 "use client";
 
 import PropTypes from "prop-types";
-import {
-  Area,
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import ChartTooltip, { CHART_CURSOR_LINE } from "@/shared/components/ChartTooltip";
-import { CHART_COLORS, CHART_CURSOR, CHART_GRID, CHART_TICK } from "@/shared/utils/chartTheme";
+import ChartTooltip from "@/shared/components/ChartTooltip";
+import { CHART_COLORS, CHART_CURSOR, CHART_GRID, CHART_LINE, CHART_TICK } from "@/shared/utils/chartTheme";
+import { formatCompact, formatCount, formatUsd } from "./format";
 
-const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const plainNumber = new Intl.NumberFormat("en");
-
-function formatCompact(value) {
-  return compactNumber.format(Number(value) || 0);
-}
-function formatCurrency(value) {
-  const amount = Number(value) || 0;
-  return `$${amount.toFixed(amount > 0 && amount < 0.01 ? 4 : 2)}`;
-}
-function formatAxisCurrency(value) {
+function formatAxisUsd(value) {
   const amount = Number(value) || 0;
   if (amount === 0) return "$0";
-  if (amount < 1) return `$${amount.toFixed(2)}`;
-  return `$${compactNumber.format(amount)}`;
+  return amount < 100 ? formatUsd(amount) : `$${formatCompact(amount)}`;
 }
 
-/**
- * One metric per view, each in its data-role colour:
- *   tokens   → stacked input/output areas (violet / blue)
- *   requests → bars (amber)
- *   cost     → area (emerald)
- */
-export const TREND_METRICS = [
-  { value: "tokens", label: "Tokens" },
-  { value: "requests", label: "Requests" },
-  { value: "cost", label: "Cost" },
-];
+const METRICS = {
+  cost: { format: formatUsd, axis: formatAxisUsd, series: [{ dataKey: "cost", name: "Spend", color: CHART_LINE }] },
+  requests: { format: formatCount, axis: formatCompact, series: [{ dataKey: "requests", name: "Calls", color: CHART_LINE }] },
+  tokens: {
+    format: formatCompact,
+    axis: formatCompact,
+    series: [
+      { dataKey: "promptTokens", name: "Input", color: CHART_COLORS.input },
+      { dataKey: "completionTokens", name: "Output", color: CHART_COLORS.output },
+    ],
+  },
+};
 
-export default function TrafficTrendChart({ data, metric = "tokens", height = 260 }) {
-  const valueFormatter =
-    metric === "cost"
-      ? (value) => formatCurrency(value)
-      : metric === "requests"
-        ? (value) => plainNumber.format(Number(value) || 0)
-        : (value) => formatCompact(value);
+/** One metric over time, as bars. Tokens stack input under output with a gap between. */
+export default function TrafficTrendChart({ data, metric = "cost", height = 240 }) {
+  const { format, axis, series } = METRICS[metric];
 
   return (
-    <div style={{ height }} className="w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
-          <CartesianGrid vertical={false} {...CHART_GRID} />
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            tick={CHART_TICK}
-            tickMargin={10}
-            minTickGap={20}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            tick={CHART_TICK}
-            tickFormatter={metric === "cost" ? formatAxisCurrency : formatCompact}
-            allowDecimals={metric === "cost"}
-            width={52}
-          />
-          <Tooltip
-            cursor={metric === "requests" ? CHART_CURSOR : CHART_CURSOR_LINE}
-            content={<ChartTooltip valueFormatter={valueFormatter} />}
-          />
-          {metric === "tokens" ? (
-            <>
-              <Area
-                type="monotone"
-                dataKey="promptTokens"
-                name="Input"
-                stackId="tokens"
-                stroke={CHART_COLORS.input}
-                fill={CHART_COLORS.input}
-                fillOpacity={0.22}
-                strokeWidth={1.5}
+    <div className="w-full min-w-0">
+      {series.length > 1 ? (
+        <ul className="mb-2 flex gap-4 px-1 text-[13px] text-muted-foreground">
+          {series.map((item) => (
+            <li key={item.dataKey} className="flex items-center gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-[2px]" style={{ backgroundColor: item.color }} />
+              {item.name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} {...CHART_GRID} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK} tickMargin={10} minTickGap={20} />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tick={CHART_TICK}
+              tickFormatter={axis}
+              allowDecimals={metric === "cost"}
+              width={48}
+            />
+            <Tooltip cursor={CHART_CURSOR} content={<ChartTooltip valueFormatter={(value) => format(value)} />} />
+            {series.map((item, index) => (
+              <Bar
+                key={item.dataKey}
+                dataKey={item.dataKey}
+                name={item.name}
+                stackId="metric"
+                fill={item.color}
+                stroke={series.length > 1 ? "var(--card)" : undefined}
+                strokeWidth={series.length > 1 ? 1 : 0}
+                radius={index === series.length - 1 ? [3, 3, 0, 0] : 0}
+                maxBarSize={36}
                 isAnimationActive={false}
               />
-              <Area
-                type="monotone"
-                dataKey="completionTokens"
-                name="Output"
-                stackId="tokens"
-                stroke={CHART_COLORS.output}
-                fill={CHART_COLORS.output}
-                fillOpacity={0.22}
-                strokeWidth={1.5}
-                isAnimationActive={false}
-              />
-            </>
-          ) : null}
-          {metric === "requests" ? (
-            <Bar
-              dataKey="requests"
-              name="Requests"
-              fill={CHART_COLORS.requests}
-              radius={[3, 3, 0, 0]}
-              maxBarSize={28}
-              isAnimationActive={false}
-            />
-          ) : null}
-          {metric === "cost" ? (
-            <Area
-              type="monotone"
-              dataKey="cost"
-              name="Cost"
-              stroke={CHART_COLORS.cost}
-              fill={CHART_COLORS.cost}
-              fillOpacity={0.2}
-              strokeWidth={1.75}
-              isAnimationActive={false}
-            />
-          ) : null}
-        </ComposedChart>
-      </ResponsiveContainer>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
 
 TrafficTrendChart.propTypes = {
   data: PropTypes.arrayOf(PropTypes.object).isRequired,
-  metric: PropTypes.oneOf(["tokens", "requests", "cost"]),
+  metric: PropTypes.oneOf(["cost", "requests", "tokens"]),
   height: PropTypes.number,
 };

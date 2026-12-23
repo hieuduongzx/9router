@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import Button from "./Button";
+import ConnectDialog, { ConnectError, ConnectNotice, ConnectWaiting, SecretField } from "./ConnectDialog";
 
 /**
  * Cursor Auth Modal
@@ -16,13 +16,13 @@ export default function CursorAuthModal({ isOpen, onSuccess, onClose }) {
   const [importing, setImporting] = useState(false);
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [autoDetected, setAutoDetected] = useState(false);
-  const [windowsManual, setWindowsManual] = useState(false);
+  const [detectMessage, setDetectMessage] = useState(null);
 
   const runAutoDetect = async () => {
     setAutoDetecting(true);
     setError(null);
     setAutoDetected(false);
-    setWindowsManual(false);
+    setDetectMessage(null);
 
     try {
       const res = await fetch("/api/oauth/cursor/auto-import");
@@ -33,12 +33,12 @@ export default function CursorAuthModal({ isOpen, onSuccess, onClose }) {
         setMachineId(data.machineId);
         setAutoDetected(true);
       } else if (data.windowsManual) {
-        setWindowsManual(true);
+        setDetectMessage("The Cursor database could not be read. Open Cursor once, then look again. You can also paste both values below.");
       } else {
-        setError(data.error || "Could not auto-detect tokens");
+        setDetectMessage(data.error || "Sign in to Cursor on the machine that runs Router2k, then look again. You can also paste both values below.");
       }
     } catch (err) {
-      setError("Failed to auto-detect tokens");
+      setDetectMessage("The Cursor app could not be read. Look again, or paste both values below.");
     } finally {
       setAutoDetecting(false);
     }
@@ -90,117 +90,59 @@ export default function CursorAuthModal({ isOpen, onSuccess, onClose }) {
   };
 
   return (
-    <Modal isOpen={isOpen} title="Connect Cursor IDE" onClose={onClose}>
-      <div className="flex flex-col gap-4">
-        {/* Auto-detecting state */}
-        {autoDetecting && (
-          <div className="text-center py-6">
-            <div className="size-16 mx-auto mb-4 bg-primary/10 flex items-center justify-center">
-              <Icon name="progress_activity" className="size-7 text-primary animate-spin" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">Auto-detecting tokens...</h3>
-            <p className="text-sm text-muted-foreground">
-              Reading from Cursor IDE database
-            </p>
-          </div>
-        )}
-
-        {/* Form (shown after auto-detect completes) */}
-        {!autoDetecting && (
-          <>
-            {/* Success message if auto-detected */}
-            {autoDetected && (
-              <div className="bg-success/10 dark:bg-success/20 p-3 rounded-sm border border-success/30 dark:border-success/40">
-                <div className="flex gap-2">
-                  <Icon name="check_circle" className="text-success dark:text-success" />
-                  <p className="text-sm text-success dark:text-success">
-                    Tokens auto-detected from Cursor IDE successfully!
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Windows manual instructions */}
-            {windowsManual && (
-              <div className="bg-warning/10 dark:bg-warning/20 p-3 rounded-sm border border-warning/30 dark:border-warning/40 flex flex-col gap-2">
-                <div className="flex gap-2 items-center">
-                  <Icon name="info" className="text-warning dark:text-warning" />
-                  <p className="text-sm font-medium text-warning dark:text-warning">
-                    Could not read Cursor database automatically.
-                  </p>
-                </div>
-                <p className="text-xs text-warning dark:text-warning">
-                  Make sure Cursor IDE has been opened at least once, then click <strong>Retry</strong>. If the problem persists, paste your tokens manually below.
-                </p>
-                <Button onClick={runAutoDetect} variant="outline" fullWidth>
-                  Retry
-                </Button>
-              </div>
-            )}
-
-            {/* Info message if not auto-detected */}
-            {!autoDetected && !windowsManual && !error && (
-              <div className="bg-info/10 dark:bg-info/20 p-3 rounded-sm border border-info/30 dark:border-info/40">
-                <div className="flex gap-2">
-                  <Icon name="info" className="text-info dark:text-info" />
-                  <p className="text-sm text-info dark:text-info">
-                    Cursor IDE not detected. Please paste your tokens manually.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Access Token Input */}
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Access Token <span className="text-destructive">*</span>
-              </label>
-              <textarea
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                placeholder="Access token will be auto-filled..."
-                rows={3}
-                className="w-full px-3 py-2 text-sm font-mono border border-border rounded-sm bg-background focus:outline-none focus:border-primary resize-none"
-              />
-            </div>
-
-            {/* Machine ID Input */}
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Machine ID <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={machineId}
-                onChange={(e) => setMachineId(e.target.value)}
-                placeholder="Machine ID will be auto-filled..."
-                className="font-mono text-sm"
-              />
-            </div>
-
-            {/* Error Display */}
-            {error && (
-              <div className="bg-destructive/10 dark:bg-destructive/20 p-3 rounded-sm border border-destructive/30 dark:border-destructive/40">
-                <p className="text-sm text-destructive dark:text-destructive">{error}</p>
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex gap-2">
-              <Button
-                onClick={handleImportToken}
-                fullWidth
-                disabled={importing || !accessToken.trim() || !machineId.trim()}
-              >
-                {importing ? "Importing..." : "Import Token"}
-              </Button>
-              <Button onClick={onClose} variant="ghost" fullWidth>
-                Cancel
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      providerId="cursor"
+      name="Cursor"
+      description="Router2k reads the sign-in that the Cursor app keeps on this machine. If it cannot, paste the two values yourself."
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            onClick={handleImportToken}
+            loading={importing}
+            disabled={autoDetecting || !accessToken.trim() || !machineId.trim()}
+          >
+            Connect
+          </Button>
+        </>
+      }
+    >
+      {autoDetecting ? (
+        <ConnectWaiting>Reading the Cursor app on this machine</ConnectWaiting>
+      ) : (
+        <>
+          {autoDetected ? (
+            <ConnectNotice tone="success" title="Found your Cursor sign-in">
+              Both values are filled in. Choose Connect to add the account.
+            </ConnectNotice>
+          ) : (
+            <ConnectNotice
+              title="No Cursor sign-in was found on this machine"
+              action={<Button variant="outline" size="sm" onClick={runAutoDetect}>Look again</Button>}
+            >
+              {detectMessage}
+            </ConnectNotice>
+          )}
+          <SecretField
+            label="Access token"
+            required
+            value={accessToken}
+            onChange={(event) => setAccessToken(event.target.value)}
+            placeholder="Cursor access token"
+          />
+          <SecretField
+            label="Machine ID"
+            required
+            value={machineId}
+            onChange={(event) => setMachineId(event.target.value)}
+            placeholder="Cursor machine ID"
+          />
+          <ConnectError>{error}</ConnectError>
+        </>
+      )}
+    </ConnectDialog>
   );
 }
 

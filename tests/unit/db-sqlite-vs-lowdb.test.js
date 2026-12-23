@@ -529,5 +529,8 @@ describe("DB SQLite layer — public API parity", () => {
   it("getChartData: 7d buckets", async () => {
     const data = await sqliteDb.getChartData("7d");
     expect(data.points).toHaveLength(7);
+    // Daily buckets are calendar days, so the newest one is today.
+    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    expect(data.points.at(-1).label).toBe(today);
   });
 });

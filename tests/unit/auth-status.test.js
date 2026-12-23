@@ -91,6 +91,15 @@ describe("GET /api/auth/status", () => {
     expect(response.body[`${protocol}Login`]).toBe(false);
     expect(mocks.renewDashboardAuthCookie).not.toHaveBeenCalled();
   });
+
+  it("reports registration as closed when the administrator turned it off", async () => {
+    mocks.getDashboardAuthSession.mockResolvedValue(null);
+    expect((await GET()).body.registrationEnabled).toBe(true);
+
+    mocks.getSettings.mockResolvedValue({ authMode: "password", registrationEnabled: false });
+    expect((await GET()).body.registrationEnabled).toBe(false);
+  });
+
   it("fails closed when status dependencies throw", async () => {
     mocks.getSettings.mockRejectedValue(new Error("database unavailable"));
 

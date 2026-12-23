@@ -1815,8 +1815,17 @@ export async function getChartData(period = "7d", options = {}) {
 
   const config = CHART_BUCKET_CONFIG[period] || CHART_BUCKET_CONFIG["7d"];
   const { bucketMs, bucketCount } = config;
-  const startTime = now - bucketCount * bucketMs;
-  const labelFn = bucketMs >= 86400000 ? dayLabel : hourLabel;
+  const daily = bucketMs >= 86400000;
+  let startTime = now - bucketCount * bucketMs;
+  if (daily) {
+    // Calendar days ending today, the same days getUsageStats sums. Rolling
+    // 24-hour buckets would file this morning's calls under yesterday's label.
+    const firstDay = new Date(now);
+    firstDay.setHours(0, 0, 0, 0);
+    firstDay.setDate(firstDay.getDate() - (bucketCount - 1));
+    startTime = firstDay.getTime();
+  }
+  const labelFn = daily ? dayLabel : hourLabel;
   const rows = queryHistoryChartRows(db, new Date(startTime).toISOString(), apiKeyFilter);
   const buckets = buildBucketsFromRows(rows, startTime, now + 1, bucketCount, bucketMs, labelFn, true);
   return finalizeChartBuckets(buckets);

@@ -72,7 +72,7 @@ function mediaChildren(base) {
   );
   return [
     ...kinds,
-    { href: `${base}/media-providers/web`, label: "Web Fetch & Search", icon: Globe },
+    { href: `${base}/media-providers/web`, label: "Web search & fetch", icon: Globe },
   ];
 }
 
@@ -83,10 +83,10 @@ export const DASHBOARD_NAV_GROUPS = [
     label: "Dashboard",
     items: [
       { href: "/dashboard", label: "Home", icon: House, exact: true },
-      { href: "/dashboard/api-keys", label: "API Keys", short: "Keys", icon: KeyRound },
+      { href: "/dashboard/api-keys", label: "API keys", short: "Keys", icon: KeyRound },
       { href: "/dashboard/usage", label: "Usage", icon: ChartColumn },
       { href: "/dashboard/models", label: "Models", icon: Boxes },
-      { href: "/dashboard/token-saver", label: "Token Saver", short: "Saver", icon: Coins },
+      { href: "/dashboard/token-saver", label: "Token saver", short: "Saver", icon: Coins },
     ],
   },
   {
@@ -102,7 +102,7 @@ export const DASHBOARD_NAV_GROUPS = [
     id: "public",
     label: "Public pages",
     items: [
-      { href: "/ranking", label: "Model Ranking", icon: Trophy },
+      { href: "/ranking", label: "Model ranking", icon: Trophy },
       { href: "/models", label: "Public catalog", icon: Globe },
     ],
   },
@@ -124,15 +124,15 @@ export const ADMIN_NAV_GROUPS = [
     label: "Supply",
     items: [
       { href: "/admin/providers", label: "Providers", icon: Server, badge: "providerHealth" },
-      { href: "/admin/router", label: "Model Routes", icon: GitFork },
+      { href: "/admin/router", label: "Model routes", icon: GitFork },
       { href: "/admin/models", label: "Models", icon: Boxes },
       {
         href: "/admin/media-providers",
-        label: "Media Providers",
+        label: "Media providers",
         icon: Images,
         children: mediaChildren("/admin"),
       },
-      { href: "/admin/proxy-pools", label: "Proxy Pools", icon: Network },
+      { href: "/admin/proxy-pools", label: "Proxy pools", icon: Network },
     ],
   },
   {
@@ -140,8 +140,8 @@ export const ADMIN_NAV_GROUPS = [
     label: "Tools",
     items: [
       { href: "/admin/basic-chat", label: "Chat", icon: MessagesSquare },
-      { href: "/admin/cli-tools", label: "CLI Tools", icon: Terminal },
-      { href: "/admin/token-saver", label: "Token Saver", icon: Coins },
+      { href: "/admin/cli-tools", label: "CLI tools", icon: Terminal },
+      { href: "/admin/token-saver", label: "Token saver", icon: Coins },
       { href: "/admin/skills", label: "Skills", icon: Puzzle },
       { href: "/admin/translator", label: "Translator", icon: Languages, requiresTranslator: true },
     ],
@@ -150,7 +150,7 @@ export const ADMIN_NAV_GROUPS = [
     id: "system",
     label: "System",
     items: [
-      { href: "/admin/console-log", label: "Console Log", icon: ScrollText },
+      { href: "/admin/console-log", label: "Console log", icon: ScrollText },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },

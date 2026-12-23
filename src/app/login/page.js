@@ -101,7 +101,9 @@ export default function LoginPage() {
         window.clearTimeout(timeoutId);
         if (!response.ok) throw new Error("Status unavailable");
         const data = await response.json();
-        if (data.requireLogin === false || data.authenticated === true) {
+        // Not on `requireLogin === false`: an administrator still has to sign in
+        // here to reach /admin, where that setting is turned back on.
+        if (data.authenticated === true) {
           window.location.assign("/dashboard");
           return;
         }

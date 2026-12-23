@@ -1,411 +1,313 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Card, Input, Select, SegmentedControl, Tooltip } from "@/shared/components";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { useShellPath } from "@/shared/hooks/useShellPath";
+import PropTypes from "prop-types";
+import { Check, Copy, Search } from "lucide-react";
+
+import { EmptyState, PageActions } from "@/shared/components";
 import LobeProviderIcon from "@/shared/components/LobeProviderIcon";
-import { formatRate, isFreePricing } from "@/shared/utils/modelPricing";
-import { MODEL_CAPABILITIES as CAPABILITIES } from "@/shared/utils/comboModelConfig";
+import LegacySelect from "@/shared/components/Select";
+import Tooltip from "@/shared/components/Tooltip";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
-const MAX_VISIBLE_CAPS = 3;
+import { Input } from "@/shared/components/ui/input";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableSortButton,
+  ariaSort,
+} from "@/shared/components/ui/table";
+import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
+import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
+import { useShellPath } from "@/shared/hooks/useShellPath";
+import { MODEL_CAPABILITIES } from "@/shared/utils/comboModelConfig";
+import { formatContext, formatRate } from "@/shared/utils/rates";
+
+const number = (value) => (value == null || value === "" ? null : Number(value));
+const providerOf = (model) => String(model.provider || "").trim();
+const capabilitiesOf = (model) => MODEL_CAPABILITIES.filter(([key]) => model.capabilities?.[key]);
+
+/** What each sortable column reads, and the direction its first click gives. */
+const SORTS = {
+  model: { read: (model) => model.id.toLowerCase(), first: "asc" },
+  provider: { read: (model) => `${providerOf(model)} ${model.id}`.toLowerCase(), first: "asc" },
+  capabilities: { read: (model) => capabilitiesOf(model).length, first: "desc" },
+  context: { read: (model) => Number(model.capabilities?.contextWindow) || null, first: "desc" },
+  input: { read: (model) => number(model.pricing?.input), first: "asc" },
+  output: { read: (model) => number(model.pricing?.output), first: "asc" },
+  cached: { read: (model) => number(model.pricing?.cached), first: "asc" },
+  cacheWrite: { read: (model) => number(model.pricing?.cache_creation), first: "asc" },
+};
 
 const SORT_OPTIONS = [
-  { value: "provider:asc", label: "Default (Provider A–Z)" },
-  { value: "id:asc", label: "Model A–Z" },
-  { value: "context:desc", label: "Context: largest first" },
-  { value: "price:asc", label: "Input price: low to high" },
-  { value: "price:desc", label: "Input price: high to low" },
-  { value: "capabilities:desc", label: "Most capable first" },
+  { value: "provider:asc", label: "Provider A–Z" },
+  { value: "model:asc", label: "Model A–Z" },
+  { value: "input:asc", label: "Cheapest input" },
+  { value: "input:desc", label: "Most expensive input" },
+  { value: "output:asc", label: "Cheapest output" },
+  { value: "context:desc", label: "Largest context" },
+  { value: "capabilities:desc", label: "Most capabilities" },
 ];
 
-function formatContextWindow(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return "—";
-  if (n >= 1_000_000) return `${n % 1_000_000 === 0 ? n / 1_000_000 : (n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${Math.round(n / 1000)}K`;
-  return String(n);
+function compare(a, b, direction) {
+  // A missing rate or context stays last in both directions.
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  const order = a < b ? -1 : a > b ? 1 : 0;
+  return direction === "asc" ? order : -order;
 }
 
-// ── ModelsPage ────────────────────────────────────────────────────
-// Read-only catalog. Publishing, thinking defaults, Caps, and pricing live in
-// Dashboard / Model Routes, so this page remains the public result preview.
+function Capabilities({ model }) {
+  const supported = capabilitiesOf(model);
+  if (!supported.length) return <span className="text-muted-foreground">Text only</span>;
+  return (
+    <span className="flex items-center gap-2.5 text-muted-foreground">
+      {supported.map(([key, label, icon]) => (
+        <Tooltip key={key} text={label}>
+          <span role="img" aria-label={label} className="inline-flex"><Icon name={icon} className="size-4" /></span>
+        </Tooltip>
+      ))}
+    </span>
+  );
+}
+Capabilities.propTypes = { model: PropTypes.object.isRequired };
+
+function CopyId({ id, copied, onCopy }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="shrink-0 text-muted-foreground"
+      onClick={() => onCopy(id, id)}
+      aria-label={`Copy model ID ${id}`}
+      title="Copy model ID"
+    >
+      {copied === id ? <Check className="text-success" /> : <Copy />}
+    </Button>
+  );
+}
+CopyId.propTypes = { id: PropTypes.string.isRequired, copied: PropTypes.string, onCopy: PropTypes.func.isRequired };
 
 export default function ModelsPage() {
-  const [models, setModels] = useState([]);
-  const [query, setQuery] = useState("");
-  const [providerTab, setProviderTab] = useState("all");
-  const [capabilityFilter, setCapabilityFilter] = useState("all");
-  const [sort, setSort] = useState({ key: "provider", direction: "asc" });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { models, loading, error } = usePublishedModels();
+  const { account } = useAuthStatus();
   const { copied, copy } = useCopyToClipboard();
   const shellPath = useShellPath();
-  // Model Routes is /dashboard/combos for a user and /admin/router for an admin.
-  const routesHref = shellPath("/dashboard/combos");
+  const [query, setQuery] = useState("");
+  const [provider, setProvider] = useState("");
+  const [capability, setCapability] = useState("");
+  const [sort, setSort] = useState({ key: "provider", direction: "asc" });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/catalog/models?mode=manual", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || "Unable to load models");
-        setModels(Array.isArray(data.models) ? data.models : []);
-      })
-      .catch((reason) => {
-        if (reason?.name !== "AbortError") setError(reason.message || "Unable to load models");
-      })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
-  }, []);
+  // Rates and publishing are edited in Model Routes, which only administrators can open.
+  const routesHref = account?.role === "admin" ? shellPath("/dashboard/combos") : null;
 
-  const providerOptions = useMemo(() => {
-    const providersByKey = new Map();
+  const providers = useMemo(() => {
+    const byName = new Map();
     for (const model of models) {
-      const name = String(model.provider || "").trim();
+      const name = providerOf(model);
       if (!name) continue;
-      const key = name.toLowerCase();
-      const current = providersByKey.get(key);
-      const iconKey = String(model.providerIcon || "").trim();
-      providersByKey.set(key, {
-        name: current?.name || name,
-        iconKey: current?.iconKey || iconKey,
-        count: (current?.count || 0) + 1,
-      });
+      const entry = byName.get(name.toLowerCase()) || { name, count: 0 };
+      entry.count += 1;
+      byName.set(name.toLowerCase(), entry);
     }
-    return [...providersByKey.values()]
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [models]);
 
-  const selectedProvider = (
-    providerTab === "all"
-    || providerOptions.some((provider) => provider.name === providerTab)
-  )
-    ? providerTab
-    : "all";
-
-  const visibleModels = useMemo(() => {
+  const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return models.filter((model) => {
-      const matchesQuery = !needle || model.id.toLowerCase().includes(needle);
-      const matchesCapability =
-        capabilityFilter === "all" || Boolean(model.capabilities?.[capabilityFilter]);
-      const matchesProvider = selectedProvider === "all"
-        || String(model.provider || "").toLowerCase() === selectedProvider.toLowerCase();
-      return matchesQuery && matchesCapability && matchesProvider;
-    });
-  }, [models, query, capabilityFilter, selectedProvider]);
+    const { read } = SORTS[sort.key];
+    return models
+      .filter(
+        (model) =>
+          (!provider || providerOf(model).toLowerCase() === provider.toLowerCase()) &&
+          (!capability || Boolean(model.capabilities?.[capability])) &&
+          (!needle || `${model.id} ${providerOf(model)}`.toLowerCase().includes(needle)),
+      )
+      .sort((a, b) => compare(read(a), read(b), sort.direction) || a.id.localeCompare(b.id));
+  }, [models, query, provider, capability, sort]);
 
-  const sortedModels = useMemo(() => {
-    const direction = sort.direction === "asc" ? 1 : -1;
-    return [...visibleModels].sort((a, b) => {
-      if (sort.key === "provider") {
-        const providerOrder = String(a.provider || "").localeCompare(String(b.provider || ""));
-        if (providerOrder !== 0) return providerOrder * direction;
-      }
-      if (sort.key === "capabilities") {
-        const aCount = CAPABILITIES.filter(([key]) => a.capabilities?.[key]).length;
-        const bCount = CAPABILITIES.filter(([key]) => b.capabilities?.[key]).length;
-        if (aCount !== bCount) return (aCount - bCount) * direction;
-      }
-      if (sort.key === "context") {
-        const aCtx = Number(a.capabilities?.contextWindow) || 0;
-        const bCtx = Number(b.capabilities?.contextWindow) || 0;
-        if (aCtx !== bCtx) return (aCtx - bCtx) * direction;
-      }
-      if (sort.key === "price") {
-        const aIn = Number(a.pricing?.input);
-        const bIn = Number(b.pricing?.input);
-        const aVal = Number.isFinite(aIn) ? aIn : Number.POSITIVE_INFINITY;
-        const bVal = Number.isFinite(bIn) ? bIn : Number.POSITIVE_INFINITY;
-        if (aVal !== bVal) return (aVal - bVal) * direction;
-      }
-      return a.id.localeCompare(b.id) * direction;
-    });
-  }, [visibleModels, sort]);
+  const reset = () => {
+    setQuery("");
+    setProvider("");
+    setCapability("");
+  };
 
-  const toggleSort = (key) => {
-    setSort((current) => ({
-      key,
-      direction: current.key === key && current.direction === "asc" ? "desc" : "asc",
-    }));
+  const sortBy = (key) =>
+    setSort((current) =>
+      current.key === key
+        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: SORTS[key].first },
+    );
+  const head = (key, label, props) => {
+    const direction = sort.key === key ? sort.direction : null;
+    return (
+      <TableHead aria-sort={ariaSort(direction)} {...props}>
+        <TableSortButton direction={direction} onClick={() => sortBy(key)}>{label}</TableSortButton>
+      </TableHead>
+    );
   };
 
   const sortValue = `${sort.key}:${sort.direction}`;
-  const handleSortSelect = (value) => {
-    const [key, direction] = value.split(":");
-    setSort({ key, direction });
-  };
-  const filtersActive =
-    Boolean(query.trim()) || capabilityFilter !== "all" || selectedProvider !== "all";
+  const sortOptions = SORT_OPTIONS.some((option) => option.value === sortValue)
+    ? SORT_OPTIONS
+    : [{ value: sortValue, label: "Sorted by column" }, ...SORT_OPTIONS];
+
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>The catalog did not load</AlertTitle>
+        <AlertDescription>
+          <p>{error}</p>
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => window.location.reload()}>Reload page</Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 pb-8">
-      <section className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        {/* Title lives in the shared Header; only the sub-line stays here. */}
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Public API model list. Configure route thinking, Caps, and prices in{" "}
-          <Link href={routesHref} className="font-medium text-primary hover:underline">
-            Model Routes
-          </Link>
-          .
-        </p>
-      </section>
+    <>
+      {routesHref ? (
+        <PageActions>
+          <Button asChild variant="outline">
+            <Link href={routesHref}>Edit rates and routes</Link>
+          </Button>
+        </PageActions>
+      ) : null}
 
-      <SegmentedControl
-        size="sm"
-        value={selectedProvider}
-        onChange={setProviderTab}
-        className="w-full justify-start"
-        options={[
-          {
-            value: "all",
-            icon: "apps",
-            label: (
-              <span className="inline-flex items-center gap-1.5">
-                <span>All</span>
-                <span className="text-muted-foreground">[{models.length}]</span>
-              </span>
-            ),
-          },
-          ...providerOptions.map((provider) => ({
-            value: provider.name,
-            label: (
-              <span className="inline-flex items-center gap-1.5">
-                <LobeProviderIcon
-                  iconKey={provider.iconKey}
-                  name={provider.name}
-                  className="size-5 border-0 bg-transparent"
-                />
-                <span>{provider.name}</span>
-                <span className="text-muted-foreground">[{provider.count}]</span>
-              </span>
-            ),
-          })),
-        ]}
-      />
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search models by ID..."
-            aria-label="Search available models"
-            inputClassName="font-mono"
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="grid gap-3 border-b p-4 sm:grid-cols-2 sm:px-6 lg:flex lg:items-center">
+          <label className="relative block sm:max-lg:col-span-2 lg:w-72">
+            <span className="sr-only">Search models</span>
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model or provider" className="pl-9" />
+          </label>
+          <LegacySelect
+            aria-label="Provider"
+            value={provider}
+            onChange={(event) => setProvider(event.target.value)}
+            options={[{ value: "", label: "All providers" }, ...providers.map(({ name, count }) => ({ value: name, label: `${name} (${count})` }))]}
+            className="lg:w-44"
           />
-        </div>
-        <Select
-          value={capabilityFilter}
-          onChange={(event) => setCapabilityFilter(event.target.value)}
-          aria-label="Filter models by capability"
-          className="w-full sm:w-44"
-          options={[
-            { value: "all", label: "All capabilities" },
-            ...CAPABILITIES.map(([value, label]) => ({ value, label })),
-          ]}
-        />
-        <Select
-          value={sortValue}
-          onChange={(event) => handleSortSelect(event.target.value)}
-          aria-label="Sort models"
-          className="w-full sm:w-56"
-          options={SORT_OPTIONS}
-        />
-      </div>
-
-      {filtersActive && (
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-          <span>{visibleModels.length} matches</span>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setCapabilityFilter("all");
-              setProviderTab("all");
+          <LegacySelect
+            aria-label="Capability"
+            value={capability}
+            onChange={(event) => setCapability(event.target.value)}
+            options={[{ value: "", label: "Any capability" }, ...MODEL_CAPABILITIES.map(([value, label]) => ({ value, label }))]}
+            className="lg:w-44"
+          />
+          <LegacySelect
+            aria-label="Sort"
+            value={sortValue}
+            onChange={(event) => {
+              const [key, direction] = event.target.value.split(":");
+              setSort({ key, direction });
             }}
-            className="cursor-pointer font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-          >
-            Clear filters
-          </button>
-        </div>
-      )}
-
-      {loading && (
-        <div className="h-72 animate-pulse rounded-xl border border-border bg-surface-2" aria-label="Loading available models" />
-      )}
-
-      {error && (
-        <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      {!loading && !error && sortedModels.length > 0 && (
-        <Card padding="none" className="min-w-0 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] table-fixed text-left text-sm">
-              <thead className="thead-data">
-                <tr className="text-xs font-medium tracking-wide text-muted-foreground">
-                  <th className="w-[26%] px-3 py-2 font-medium">
-                    <button type="button" onClick={() => toggleSort("id")} className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
-                      Model
-                      <Icon name={sort.key === "id" ? (sort.direction === "asc" ? "arrow_upward" : "arrow_downward") : "unfold_more"} className="size-[14px]" />
-                    </button>
-                  </th>
-                  <th className="w-[9%] px-2 py-2 font-medium">
-                    <button type="button" onClick={() => toggleSort("context")} className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
-                      Context
-                      <Icon name={sort.key === "context" ? (sort.direction === "asc" ? "arrow_upward" : "arrow_downward") : "unfold_more"} className="size-[14px]" />
-                    </button>
-                  </th>
-                  <th className="w-[12%] px-2 py-2 font-medium" title="USD per one million tokens">
-                    <button type="button" onClick={() => toggleSort("price")} className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
-                      Input
-                      <Icon name={sort.key === "price" ? (sort.direction === "asc" ? "arrow_upward" : "arrow_downward") : "unfold_more"} className="size-[14px]" />
-                    </button>
-                  </th>
-                  <th className="w-[12%] px-2 py-2 font-medium" title="USD per one million tokens">Output</th>
-                  <th className="w-[11%] px-2 py-2 font-medium" title="USD per one million cached input tokens">Cache read</th>
-                  <th className="w-[11%] px-2 py-2 font-medium" title="USD per one million cache-write tokens">Cache write</th>
-                  <th className="w-[13%] px-2 py-2 font-medium">Caps</th>
-                  <th className="w-[6%] px-2 py-2 text-right font-medium">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="tbody-data">
-                {sortedModels.map((model) => {
-                  const supported = CAPABILITIES.filter(([key]) => model.capabilities?.[key]);
-                  const visibleCaps = supported.slice(0, MAX_VISIBLE_CAPS);
-                  const overflowCaps = supported.length - visibleCaps.length;
-                  const free = isFreePricing(model.pricing);
-
-                  return (
-                    <tr
-                      key={model.id}
-                      className="group"
-                    >
-                      <td className="px-3 py-2.5 align-middle">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <LobeProviderIcon
-                            iconKey={model.providerIcon}
-                            name={model.provider}
-                            className="size-7 shrink-0"
-                          />
-                          <span className="min-w-0">
-                            <code className="block truncate font-mono text-[12px] font-medium text-foreground" title={model.id}>
-                              {model.id}
-                            </code>
-                            <span className="block truncate text-xs font-medium tracking-wide text-muted-foreground">
-                              {model.provider}
-                            </span>
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-2.5 align-middle font-mono text-xs tabular-nums text-foreground">
-                        {formatContextWindow(model.capabilities?.contextWindow)}
-                      </td>
-                      {["input", "output"].map((field) => (
-                        <td key={field} className="px-2 py-2.5 align-middle">
-                          {free ? (
-                            <span className="font-mono text-xs font-semibold text-success">Free</span>
-                          ) : model.pricing ? (
-                            <span className="font-mono text-xs font-medium tabular-nums text-foreground">
-                              {formatRate(model.pricing[field])}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      ))}
-                      <td className="px-2 py-2.5 align-middle font-mono text-xs tabular-nums text-muted-foreground">
-                        {free ? "Free" : model.pricing ? formatRate(model.pricing.cached) : "—"}
-                      </td>
-                      <td className="px-2 py-2.5 align-middle font-mono text-xs tabular-nums text-muted-foreground">
-                        {free ? "Free" : model.pricing ? formatRate(model.pricing.cache_creation) : "—"}
-                      </td>
-                      <td className="px-2 py-2.5 align-middle">
-                        {supported.length > 0 ? (
-                          <div className="flex items-center gap-1">
-                            {visibleCaps.map(([key, label, icon]) => (
-                              <Tooltip key={key} text={label} position="top">
-                                <span
-                                  className="inline-flex size-6 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground"
-                                  aria-label={label}
-                                >
-                                  <Icon name={icon} className="size-[14px]" />
-                                </span>
-                              </Tooltip>
-                            ))}
-                            {overflowCaps > 0 && (
-                              <Tooltip
-                                position="top"
-                                text={
-                                  <div className="flex flex-col gap-1 text-left">
-                                    {supported.map(([key, label, icon]) => (
-                                      <div key={key} className="flex items-center gap-1.5 whitespace-nowrap">
-                                        <Icon name={icon} className="size-[13px]" />
-                                        <span>{label}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                }
-                              >
-                                <span className="inline-flex size-6 items-center justify-center rounded-md border border-border bg-surface-2 font-mono text-[10px] font-semibold text-muted-foreground">
-                                  +{overflowCaps}
-                                </span>
-                              </Tooltip>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-2.5 text-right align-middle">
-                        <button
-                          type="button"
-                          onClick={() => copy(model.id, model.id)}
-                          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                          aria-label={`Copy model ID ${model.id}`}
-                          title="Copy model ID"
-                        >
-                          <Icon name={copied === model.id ? "check" : "content_copy"} className="size-[16px]" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {!loading && !error && sortedModels.length === 0 && (
-        <Card className="py-12 text-center">
-          <Icon name="deployed_code_off" className="mx-auto size-9 text-muted-foreground" />
-          <h2 className="mt-3 font-mono text-sm font-semibold text-foreground">
-            {filtersActive ? "No matching models" : "No models published yet"}
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-            {filtersActive
-              ? "Try a shorter model ID or clear the filters."
-              : "Enable a route in Model Routes to publish it here."}
+            options={sortOptions}
+            className="lg:hidden"
+          />
+          <p className="self-center text-sm text-muted-foreground lg:ml-auto" aria-live="polite">
+            {loading ? null : <>{visible.length} <span>of</span> {models.length} <span>models</span></>}
           </p>
-          {!filtersActive && (
-            <Link
-              href={routesHref}
-              className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs font-medium text-primary hover:underline"
-            >
-              <Icon name="arrow_forward" className="size-[16px]" />
-              Go to Model Routes
-            </Link>
-          )}
-        </Card>
-      )}
-    </div>
+        </div>
+
+        {loading ? (
+          <div className="grid gap-3 p-6" role="status" aria-label="Loading models">
+            {Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} className="h-11" />)}
+          </div>
+        ) : models.length === 0 ? (
+          <EmptyState
+            title="No models are published yet"
+            description={routesHref
+              ? "Create a route and publish it. Its name becomes the model ID people call."
+              : "Models appear here as soon as the administrator publishes one."}
+            action={routesHref ? <Button asChild variant="outline"><Link href={routesHref}>Open Model Routes</Link></Button> : null}
+          />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            title="No model matches"
+            description="Try a shorter name, or clear the filters."
+            action={<Button variant="outline" onClick={reset}>Clear filters</Button>}
+          />
+        ) : (
+          <>
+            <Table containerClassName="max-lg:hidden">
+              <TableHeader>
+                <TableRow>
+                  {head("model", "Model")}
+                  {head("capabilities", "Capabilities")}
+                  {head("context", "Context", { numeric: true })}
+                  {head("input", "Input", { numeric: true })}
+                  {head("output", "Output", { numeric: true })}
+                  {head("cached", "Cache read", { numeric: true })}
+                  {head("cacheWrite", "Cache write", { numeric: true })}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((model) => (
+                  <TableRow key={model.id}>
+                    <TableCell className="max-w-96">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold" title={model.id}>{model.id}</span>
+                          <span className="block truncate text-[13px] text-muted-foreground">{model.provider}</span>
+                        </span>
+                        <CopyId id={model.id} copied={copied} onCopy={copy} />
+                      </span>
+                    </TableCell>
+                    <TableCell><Capabilities model={model} /></TableCell>
+                    <TableCell numeric>{formatContext(model.capabilities?.contextWindow)}</TableCell>
+                    <TableCell numeric className="font-semibold">{formatRate(model.pricing?.input)}</TableCell>
+                    <TableCell numeric className="font-semibold">{formatRate(model.pricing?.output)}</TableCell>
+                    <TableCell numeric className="text-muted-foreground">{formatRate(model.pricing?.cached)}</TableCell>
+                    <TableCell numeric className="text-muted-foreground">{formatRate(model.pricing?.cache_creation)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+
+            <ul className="divide-y lg:hidden">
+              {visible.map((model) => (
+                <li key={model.id} className="px-4 py-4 sm:px-6">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-semibold leading-snug">{model.id}</p>
+                      <p className="text-[13px] text-muted-foreground">{model.provider}</p>
+                    </div>
+                    <CopyId id={model.id} copied={copied} onCopy={copy} />
+                  </div>
+                  <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                    {[
+                      ["Input", formatRate(model.pricing?.input)],
+                      ["Output", formatRate(model.pricing?.output)],
+                      ["Context", formatContext(model.capabilities?.contextWindow)],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
+                        <dd className="font-semibold">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="mt-3"><Capabilities model={model} /></div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      {models.length ? (
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Rates are US dollars per million tokens. Cache read and cache write apply only when a call uses prompt caching.
+        </p>
+      ) : null}
+    </>
   );
 }

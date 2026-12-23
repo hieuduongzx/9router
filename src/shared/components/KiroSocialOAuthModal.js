@@ -2,9 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input } from "@/shared/components";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { Icon } from "@/shared/components/ui/icon";
+import Button from "./Button";
+import Input from "./Input";
+import ConnectDialog, {
+  ConnectFailure,
+  ConnectStep,
+  ConnectSteps,
+  ConnectSuccess,
+  ConnectWaiting,
+  SignInLink,
+} from "./ConnectDialog";
 
 /**
  * Kiro Social OAuth Modal (Google/GitHub)
@@ -16,7 +23,6 @@ export default function KiroSocialOAuthModal({ isOpen, provider, onSuccess, onCl
   const [authData, setAuthData] = useState(null);
   const [callbackUrl, setCallbackUrl] = useState("");
   const [error, setError] = useState(null);
-  const { copied, copy } = useCopyToClipboard();
   const openedRef = useRef(false);
 
   // Reset auto-open guard when modal closes so it can re-open next session.
@@ -108,100 +114,47 @@ export default function KiroSocialOAuthModal({ isOpen, provider, onSuccess, onCl
   const providerName = provider === "google" ? "Google" : "GitHub";
 
   return (
-    <Modal isOpen={isOpen} title={`Connect Kiro via ${providerName}`} onClose={onClose} size="lg">
-      <div className="flex flex-col gap-4">
-        {/* Loading */}
-        {step === "loading" && (
-          <div className="text-center py-6">
-            <div className="size-16 mx-auto mb-4 bg-primary/10 flex items-center justify-center">
-              <Icon name="progress_activity" className="size-7 text-primary animate-spin" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">Initializing...</h3>
-            <p className="text-sm text-muted-foreground">
-              Setting up {providerName} authentication
-            </p>
-          </div>
-        )}
-
-        {/* Manual Input Step */}
-        {step === "input" && (
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      providerId="kiro"
+      name={`Kiro with ${providerName}`}
+      description="You approve access on the provider's own page, then bring the resulting address back here."
+      footer={
+        step === "success" ? (
+          <Button onClick={onClose}>Done</Button>
+        ) : (
           <>
-            <div className="space-y-4">
-              <div>
-                <p className="text-sm font-medium mb-2">Step 1: Open this URL in your browser</p>
-                <div className="flex gap-2">
-                  <Input value={authUrl} readOnly className="flex-1 font-mono text-xs" />
-                  <Button 
-                    variant="secondary" 
-                    icon={copied === "auth_url" ? "check" : "content_copy"} 
-                    onClick={() => copy(authUrl, "auth_url")}
-                  >
-                    Copy
-                  </Button>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-2">Step 2: Paste the callback URL here</p>
-                <p className="text-xs text-muted-foreground mb-2">
-                  After authorization, copy the full URL from your browser address bar.
-                </p>
-                <Input
-                  value={callbackUrl}
-                  onChange={(e) => setCallbackUrl(e.target.value)}
-                  placeholder="kiro://kiro.kiroAgent/authenticate-success?code=..."
-                  className="font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <Button onClick={handleManualSubmit} fullWidth disabled={!callbackUrl}>
-                Connect
-              </Button>
-              <Button onClick={onClose} variant="ghost" fullWidth>
-                Cancel
-              </Button>
-            </div>
+            <Button variant="outline" onClick={onClose}>Back</Button>
+            {step === "input" ? <Button onClick={handleManualSubmit} disabled={!callbackUrl}>Connect</Button> : null}
+            {step === "error" && authData ? <Button onClick={() => setStep("input")}>Try again</Button> : null}
           </>
-        )}
-
-        {/* Success */}
-        {step === "success" && (
-          <div className="text-center py-6">
-            <div className="size-16 mx-auto mb-4 bg-success/10 dark:bg-success/20 flex items-center justify-center">
-              <Icon name="check_circle" className="size-7 text-success" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">Connected Successfully!</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Your Kiro account via {providerName} has been connected.
-            </p>
-            <Button onClick={onClose} fullWidth>
-              Done
-            </Button>
-          </div>
-        )}
-
-        {/* Error */}
-        {step === "error" && (
-          <div className="text-center py-6">
-            <div className="size-16 mx-auto mb-4 bg-destructive/10 dark:bg-destructive/30 flex items-center justify-center">
-              <Icon name="error" className="size-7 text-destructive" />
-            </div>
-            <h3 className="text-lg font-semibold mb-2">Connection Failed</h3>
-            <p className="text-sm text-destructive mb-4">{error}</p>
-            <div className="flex gap-2">
-              <Button onClick={() => setStep("input")} variant="secondary" fullWidth>
-                Try Again
-              </Button>
-              <Button onClick={onClose} variant="ghost" fullWidth>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </Modal>
+        )
+      }
+    >
+      {step === "loading" ? <ConnectWaiting>Preparing the sign-in page</ConnectWaiting> : null}
+      {step === "success" ? <ConnectSuccess name="Kiro" /> : null}
+      {step === "error" ? <ConnectFailure message={error} /> : null}
+      {step === "input" ? (
+        <ConnectSteps>
+          <ConnectStep title="Approve access on the sign-in page" hint="It should already be open in a new tab.">
+            <SignInLink url={authUrl} onOpen={() => window.open(authUrl, "_blank")} />
+          </ConnectStep>
+          <ConnectStep title="Bring the result back" hint="After you approve, the browser may land on a page that does not load. That is expected.">
+            <Input
+              label="Address of that page"
+              hint="Copy the whole address from the browser's address bar. It starts with kiro:// or http://localhost."
+              value={callbackUrl}
+              onChange={(event) => setCallbackUrl(event.target.value)}
+              placeholder="kiro://kiro.kiroAgent/authenticate-success?code=..."
+              inputClassName="font-mono text-[13px]"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </ConnectStep>
+        </ConnectSteps>
+      ) : null}
+    </ConnectDialog>
   );
 }
 

@@ -1,80 +1,98 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { CardSkeleton, SegmentedControl } from "@/shared/components";
+import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
+import PropTypes from "prop-types";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import UsageStats from "@/shared/components/UsageStats";
-import { useShellPath } from "@/shared/hooks/useShellPath";
+import { CUSTOM_PERIOD } from "@/shared/components/UsageFilterBar";
+import { USAGE_PERIOD_VALUES } from "@/shared/constants/usagePeriods";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import RequestDetailsTab from "./components/RequestDetailsTab";
 
-// Short labels for the segmented control; values are the shared USAGE_PERIODS
-// set so every request this page makes uses a period the API validates.
-const PERIODS = [
-  { value: "today", label: "Today" },
-  { value: "24h", label: "24h" },
-  { value: "7d", label: "7D" },
-  { value: "30d", label: "30D" },
-  { value: "all", label: "All" },
-];
+const DEFAULT_PERIOD = "7d";
+const STATUSES = new Set(["success", "error", "rate_limited"]);
+/** Filter name to query param. The key travels as its public id, never the secret. */
+const PARAMS = {
+  startDate: "startDate",
+  endDate: "endDate",
+  apiKeyId: "keyId",
+  model: "model",
+  provider: "provider",
+  status: "status",
+};
 
-const TABS = [
-  { value: "overview", label: "Overview" },
-  { value: "details", label: "Request history" },
-];
+function readFilters(searchParams) {
+  const period = searchParams.get("period");
+  const filters = { period: period === CUSTOM_PERIOD || USAGE_PERIOD_VALUES.includes(period) ? period : DEFAULT_PERIOD };
+  for (const [name, param] of Object.entries(PARAMS)) filters[name] = searchParams.get(param) || "";
+  if (!STATUSES.has(filters.status)) filters.status = "";
+  if (filters.period !== CUSTOM_PERIOD) {
+    filters.startDate = "";
+    filters.endDate = "";
+  }
+  return filters;
+}
 
 export default function UsagePage({ variant = "user" }) {
   return (
-    <Suspense fallback={<CardSkeleton />}>
+    <Suspense fallback={<Skeleton className="h-[480px] rounded-xl" />}>
       <UsageContent variant={variant} />
     </Suspense>
   );
 }
 
-function UsageContent({ variant = "user" }) {
+UsagePage.propTypes = { variant: PropTypes.oneOf(["user", "admin"]) };
+
+function UsageContent({ variant }) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const router = useRouter();
-  const shellPath = useShellPath();
+  const requestsRef = useRef(null);
+  const query = searchParams.toString();
+  const filters = useMemo(() => readFilters(new URLSearchParams(query)), [query]);
+  // `?tab=details` is the older link to the request list, now the last section of this page.
+  const jumpToRequests = searchParams.get("tab") === "details";
 
-  const [period, setPeriod] = useState("today");
+  const setFilters = useCallback((next) => {
+    const params = new URLSearchParams(query);
+    params.set("period", next.period);
+    for (const [name, param] of Object.entries(PARAMS)) {
+      const value = next.period !== CUSTOM_PERIOD && (name === "startDate" || name === "endDate") ? "" : next[name];
+      if (value) params.set(param, value);
+      else params.delete(param);
+    }
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }, [pathname, query, router]);
 
-  const tabFromUrl = searchParams.get("tab");
-  const activeTab = TABS.some((tab) => tab.value === tabFromUrl) ? tabFromUrl : "overview";
-
-  const handleTabChange = (value) => {
-    if (value === activeTab) return;
-    const params = new URLSearchParams(searchParams);
-    params.set("tab", value);
-    // Stay inside the current shell (/dashboard or /admin) instead of jumping out of it.
-    router.push(`${shellPath("/dashboard/usage")}?${params.toString()}`, { scroll: false });
-  };
+  useEffect(() => {
+    if (!jumpToRequests || !requestsRef.current) return undefined;
+    const node = requestsRef.current;
+    const jump = () => node.scrollIntoView({ block: "start" });
+    jump();
+    // The report above grows as it loads and would push the list back out of view.
+    const observer = new ResizeObserver(jump);
+    observer.observe(document.body);
+    const stop = () => observer.disconnect();
+    const timer = setTimeout(stop, 4000);
+    window.addEventListener("wheel", stop, { once: true, passive: true });
+    window.addEventListener("touchstart", stop, { once: true, passive: true });
+    window.addEventListener("keydown", stop, { once: true });
+    return () => {
+      clearTimeout(timer);
+      stop();
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [jumpToRequests]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <SegmentedControl
-          options={TABS}
-          value={activeTab}
-          onChange={handleTabChange}
-          className="w-full sm:w-auto"
-        />
-        {activeTab === "overview" && (
-          <SegmentedControl
-            options={PERIODS}
-            value={period}
-            onChange={setPeriod}
-            size="sm"
-            className="w-full sm:w-auto"
-          />
-        )}
+    <UsageStats filters={filters} onFiltersChange={setFilters} variant={variant}>
+      <div ref={requestsRef} className="min-w-0 scroll-mt-24">
+        <RequestDetailsTab filters={filters} onFiltersChange={setFilters} />
       </div>
-
-      {activeTab === "overview" && (
-        <Suspense fallback={<CardSkeleton />}>
-          <UsageStats period={period} setPeriod={setPeriod} hidePeriodSelector variant={variant} />
-        </Suspense>
-      )}
-      {/* The history tab owns its range (incl. custom dates); it starts from the overview's period. */}
-      {activeTab === "details" && <RequestDetailsTab period={period} />}
-    </div>
+    </UsageStats>
   );
 }
+
+UsageContent.propTypes = { variant: PropTypes.string };

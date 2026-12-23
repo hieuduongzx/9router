@@ -19,6 +19,9 @@ const ICON_ALIASES = {
   "chatgpt": "openai",
 };
 
+// These files hold another company's logo; show initials until the right one is added.
+const WRONG_ICONS = new Set(["deepgram", "assemblyai"]);
+
 // Runtime only — first 404 remembers id for the whole session
 const failedIds = new Set();
 
@@ -30,7 +33,7 @@ function normalizeId(providerId) {
 /** Resolve icon file id (after alias). Empty if previously failed this session. */
 export function resolveProviderIconId(providerId) {
   const id = normalizeId(providerId);
-  if (!id) return "";
+  if (!id || WRONG_ICONS.has(id)) return "";
   if (failedIds.has(id)) return "";
   const aliased = ICON_ALIASES[id] || id;
   if (failedIds.has(aliased)) return "";

@@ -14,7 +14,7 @@
  *   Fix: add "zed" to the list (and wire up the corresponding state/hook/ternary).
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect } from "vitest";
 import { getCapabilitiesForModel } from "../../open-sse/providers/capabilities.js";
 
 // ── #4293 deepseek-v4-1-flash vision capability ───────────────────────────
@@ -47,37 +47,22 @@ describe("deepseek-v4-1-flash capabilities (#4293)", () => {
 // JSX transform.  Read the source text and verify the constant definition
 // directly — this is reliable and does not require a full React setup.
 
-import fs from "fs";
-import { LIVE_CATALOG_PROVIDERS } from "@/shared/utils/selectableModels.js";
+import { LIVE_CATALOG_PROVIDERS, buildModelGroups } from "@/shared/utils/selectableModels.js";
 
-// #4244 added zed to the picker's live-catalog list. That list now lives in
-// selectableModels so the Combo picker, the CLI-tool cards and
-// /api/providers/[id]/models share one definition; this guards the same intent
-// without pinning it to a string inside ModelSelectModal.
+// #4244 added zed to the live-catalog list. The model picker, the CLI tool cards and
+// /api/providers share this one list and the grouping below it.
 describe("LIVE_CATALOG_PROVIDERS includes zed (#4244)", () => {
-  let src;
-  beforeAll(() => {
-    const fileUrl = new URL("../../src/shared/components/ModelSelectModal.js", import.meta.url);
-    src = fs.readFileSync(fileUrl, "utf-8");
-  });
-
   it("includes zed in LIVE_CATALOG_PROVIDERS", () => {
     expect(LIVE_CATALOG_PROVIDERS).toContain("zed");
   });
 
   it("still includes cursor, cline, clinepass", () => {
-    expect(LIVE_CATALOG_PROVIDERS).toEqual(
-      expect.arrayContaining(["cursor", "cline", "clinepass"])
-    );
+    expect(LIVE_CATALOG_PROVIDERS).toEqual(expect.arrayContaining(["cursor", "cline", "clinepass"]));
   });
 
-  it("the picker imports the shared list instead of declaring its own", () => {
-    expect(src).toContain('LIVE_CATALOG_PROVIDERS');
-    expect(src).not.toMatch(/const LIVE_CATALOG_PROVIDERS\s*=\s*\[/);
-  });
-
-  it("zedModels hook call is present in the file", () => {
-    expect(src).toContain("zedModels");
-    expect(src).toContain("zedConnectionIds");
+  it("offers the models Zed reports", () => {
+    const connections = [{ provider: "zed", isActive: true }];
+    const groups = buildModelGroups({ connections, liveModels: { zed: [{ id: "zed-live-model", name: "Live" }] } });
+    expect(groups.zed.models.map((model) => model.id)).toContain("zed-live-model");
   });
 });

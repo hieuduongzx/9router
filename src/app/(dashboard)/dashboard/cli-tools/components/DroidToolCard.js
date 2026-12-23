@@ -1,28 +1,23 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Card, Button, ModelSelectModal, ManualConfigModal, TerminalBlock } from "@/shared/components";
-import Image from "next/image";
-import BaseUrlSelect from "./BaseUrlSelect";
 import { rememberEndpoint } from "./cliEndpointPresets";
-import ApiKeySelect from "./ApiKeySelect";
 import { matchKnownEndpoint } from "./cliEndpointMatch";
-import { Icon } from "@/shared/components/ui/icon";
+import { ModelSelectModal } from "@/shared/components";
+import ConnectionFields from "./ConnectionFields";
+import ToolLayout, { AddButton, Field, ModelInput, ModelList, previewKey } from "./ToolLayout";
 
 const CLOUD_URL = process.env.NEXT_PUBLIC_CLOUD_URL;
 
 export default function DroidToolCard({
   tool,
-  isExpanded,
-  onToggle,
   baseUrl,
   hasActiveProviders,
   apiKeys,
   activeProviders,
   cloudEnabled,
-  initialStatus,
 }) {
-  const [droidStatus, setDroidStatus] = useState(initialStatus || null);
+  const [droidStatus, setDroidStatus] = useState(null);
   const [checkingDroid, setCheckingDroid] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -32,8 +27,6 @@ export default function DroidToolCard({
   const [modelInput, setModelInput] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [modelAliases, setModelAliases] = useState({});
-  const [showManualConfigModal, setShowManualConfigModal] = useState(false);
-  const [showInstallGuide, setShowInstallGuide] = useState(false);
   const [customBaseUrl, setCustomBaseUrl] = useState("");
   const hasInitializedModel = useRef(false);
 
@@ -56,15 +49,9 @@ export default function DroidToolCard({
   }, [apiKeys, selectedApiKey]);
 
   useEffect(() => {
-    if (initialStatus) setDroidStatus(initialStatus);
-  }, [initialStatus]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      if (!droidStatus) checkDroidStatus();
-      fetchModelAliases();
-    }
-  }, [isExpanded]);
+    checkDroidStatus();
+    fetchModelAliases();
+  }, []);
 
   const fetchModelAliases = async () => {
     try {
@@ -72,7 +59,7 @@ export default function DroidToolCard({
       const data = await res.json();
       if (res.ok) setModelAliases(data.aliases || {});
     } catch (error) {
-      console.log("Error fetching model aliases:", error);
+      console.error("Error fetching model aliases:", error);
     }
   };
 
@@ -156,7 +143,7 @@ export default function DroidToolCard({
       if (res.ok) {
         // Remember the endpoint so it stays selectable next time
         rememberEndpoint(getEffectiveBaseUrl());
-        setMessage({ type: "success", text: "Settings applied successfully!" });
+        setMessage({ type: "success", text: "Settings applied" });
         checkDroidStatus();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to apply settings" });
@@ -175,7 +162,7 @@ export default function DroidToolCard({
       const res = await fetch("/api/cli-tools/droid-settings", { method: "DELETE" });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: "Settings reset successfully!" });
+        setMessage({ type: "success", text: "Settings reset" });
         setModelList([]);
         checkDroidStatus();
       } else {
@@ -222,169 +209,51 @@ export default function DroidToolCard({
   };
 
   return (
-    <Card padding="xs" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-3 hover:cursor-pointer sm:items-center" onClick={onToggle}>
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-8 flex items-center justify-center shrink-0">
-            <Image src="/providers/droid.png" alt={tool.name} width={32} height={32} className="size-8 object-contain" sizes="32px" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
+    <>
+      <ToolLayout
+        tool={tool}
+        ready={Boolean(droidStatus)}
+        checking={checkingDroid}
+        installed={droidStatus?.installed}
+        state={configStatus}
+        currentUrl={currentBaseUrl}
+        statusError={droidStatus?.error}
+        install={{ command: "curl -fsSL https://app.factory.ai/cli | sh", verify: "droid" }}
+        notes={tool.notes}
+        message={message}
+        onApply={handleApplySettings}
+        applying={applying}
+        applyDisabled={modelList.length === 0}
+        applyHint="Add a model before applying."
+        onReset={handleResetSettings}
+        resetting={restoring}
+        resetDisabled={!droidStatus?.has9Router}
+        configs={getManualConfigs()}
+        secret={previewKey(selectedApiKey, cloudEnabled)}
+      >
+        <ConnectionFields
+          url={{ value: customBaseUrl || getDisplayUrl(), onChange: setCustomBaseUrl, requiresExternalUrl: tool.requiresExternalUrl }}
+          apiKey={selectedApiKey}
+          onApiKeyChange={setSelectedApiKey}
+          apiKeys={apiKeys}
+        />
+        <Field label="Models" hint="The first one is the default.">
+          <div className="grid gap-2">
+            <ModelList models={modelList} onRemove={removeModel} empty="No models yet. Add at least one." />
+            <ModelInput
+              label="Model to add"
+              value={modelInput}
+              onChange={setModelInput}
+              onPick={() => setModalOpen(true)}
+              canPick={hasActiveProviders}
+              onEnter={addModel}
+            />
+            <AddButton className="w-fit" onClick={addModel} disabled={!modelInput.trim()}>Add model</AddButton>
           </div>
-          <div className="min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h3 className="font-mono font-medium text-sm">{tool.name}</h3>
-              {configStatus === "configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-success/30 bg-success/10 text-success dark:text-success">Connected</span>}
-              {configStatus === "not_configured" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-warning/30 bg-warning/10 text-warning dark:text-warning">Not configured</span>}
-              {configStatus === "other" && <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide border border-info/30 bg-info/10 text-info dark:text-info">Other</span>}
-            </div>
-            <p className="text-xs text-muted-foreground truncate">{tool.description}</p>
-          </div>
-        </div>
-        <Icon name="expand_more" className={`text-muted-foreground size-[20px] transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-      </div>
+        </Field>
+      </ToolLayout>
 
-      {isExpanded && (
-        <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4">
-          {checkingDroid && (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Icon name="progress_activity" className="animate-spin" />
-              <span>Checking Factory Droid CLI...</span>
-            </div>
-          )}
-
-          {!checkingDroid && droidStatus && !droidStatus.installed && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30">
-                <div className="flex items-start gap-3">
-                  <Icon name="warning" className="text-yellow-500" />
-                  <div className="flex-1">
-                    <p className="font-medium text-yellow-600 dark:text-yellow-400">Factory Droid CLI not detected locally</p>
-                    <p className="text-sm text-muted-foreground">Manual configuration is still available if 9router is deployed on a remote server.</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pl-9">
-                  <Button variant="secondary" size="sm" onClick={() => setShowManualConfigModal(true)} className="!bg-yellow-500/20 !border-yellow-500/40 !text-yellow-700 dark:!text-yellow-300 hover:!bg-yellow-500/30">
-                    <Icon name="content_copy" className="size-[18px] mr-1" />
-                    Manual Config
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setShowInstallGuide(!showInstallGuide)}>
-                    <Icon name={showInstallGuide ? "expand_less" : "help"} className="size-[18px] mr-1" />
-                    {showInstallGuide ? "Hide" : "How to Install"}
-                  </Button>
-                </div>
-              </div>
-              {showInstallGuide && (
-                <div className="p-4 bg-surface border border-border">
-                  <h4 className="font-mono font-medium mb-3">Installation Guide</h4>
-                  <div className="space-y-3 text-sm">
-                    <div>
-                      <p className="text-muted-foreground mb-1">macOS / Linux / Windows:</p>
-                      <TerminalBlock command="curl -fsSL https://app.factory.ai/cli | sh" />
-                    </div>
-                    <p className="text-muted-foreground">After installation, run <code className="px-1 bg-black/5 dark:bg-white/5 rounded font-mono">droid</code> to verify.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {!checkingDroid && droidStatus?.installed && (
-            <>
-              <div className="flex flex-col gap-2">
-                {/* Endpoint (selector) */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Select Endpoint</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <BaseUrlSelect value={customBaseUrl || getDisplayUrl()}
-                  onChange={setCustomBaseUrl}
-                  requiresExternalUrl={tool.requiresExternalUrl}  />
-                </div>
-
-                {/* Current configured */}
-                {droidStatus?.settings?.customModels?.find(m => m.id?.startsWith("custom:9Router"))?.baseUrl && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                    <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">Current</span>
-                    <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                    <span className="min-w-0 truncate rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5">
-                      {droidStatus.settings.customModels.find(m => m.id?.startsWith("custom:9Router")).baseUrl}
-                    </span>
-                  </div>
-                )}
-
-                {/* API Key */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">API Key</span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <ApiKeySelect value={selectedApiKey} onChange={setSelectedApiKey} apiKeys={apiKeys} cloudEnabled={cloudEnabled} />
-                </div>
-
-                {/* Models */}
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_auto_1fr_auto] sm:items-center sm:gap-2">
-                  <span className="text-xs font-semibold text-foreground sm:text-right sm:text-sm">
-                    Models {modelList.length > 0 && <span className="text-primary">({modelList.length})</span>}
-                  </span>
-                  <Icon name="arrow_forward" className="hidden text-muted-foreground size-[14px]" />
-                  <div className="flex-1 flex flex-col gap-1">
-                    {/* Model list */}
-                    {modelList.length > 0 && (
-                      <div className="flex flex-col gap-0.5 mb-1">
-                        {modelList.map((id) => (
-                          <div key={id} className="flex items-center gap-1.5 px-2 py-1 bg-secondary rounded border border-border">
-                            <span className="flex-1 text-xs font-mono truncate">{id}</span>
-                            <button onClick={() => removeModel(id)} className="text-muted-foreground hover:text-destructive transition-colors shrink-0" title="Remove">
-                              <Icon name="close" className="size-[12px]" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {/* Model input row */}
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={modelInput}
-                        onChange={(e) => setModelInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addModel(); } }}
-                        placeholder="provider/model-id"
-                        className="w-full min-w-0 px-2 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
-                      />
-                      <button
-                        onClick={() => setModalOpen(true)}
-                        disabled={!hasActiveProviders}
-                        className={`px-2 py-1.5 rounded border font-mono text-xs shrink-0 ${hasActiveProviders ? "bg-surface border-border hover:border-primary cursor-pointer" : "opacity-50 cursor-not-allowed border-border"}`}
-                      >
-                        Select
-                      </button>
-                      <button onClick={addModel} disabled={!modelInput.trim()} className="px-2 py-1.5 rounded border bg-surface border-border hover:border-primary text-xs shrink-0 disabled:opacity-50" title="Add model">
-                        <Icon name="add" className="size-[14px]" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {message && (
-                <div className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs ${message.type === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
-                  <Icon name={message.type === "success" ? "check_circle" : "error"} className="size-[14px]" />
-                  <span>{message.text}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
-                <Button variant="primary" size="sm" onClick={handleApplySettings} disabled={modelList.length === 0} loading={applying}>
-                  <Icon name="save" className="size-[14px] mr-1" />Apply
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleResetSettings} disabled={!droidStatus?.has9Router} loading={restoring}>
-                  <Icon name="restore" className="size-[14px] mr-1" />Reset
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setShowManualConfigModal(true)}>
-                  <Icon name="content_copy" className="size-[14px] mr-1" />Manual Config
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {modalOpen && (
+      {modalOpen ? (
         <ModelSelectModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
@@ -392,16 +261,9 @@ export default function DroidToolCard({
           selectedModel={null}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title="Select Model for Factory Droid"
+          title="Add a model for Factory Droid"
         />
-      )}
-
-      <ManualConfigModal
-        isOpen={showManualConfigModal}
-        onClose={() => setShowManualConfigModal(false)}
-        title="Factory Droid - Manual Configuration"
-        configs={getManualConfigs()}
-      />
-    </Card>
+      ) : null}
+    </>
   );
 }

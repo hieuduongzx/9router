@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDashboardAuthSession } from "@/lib/auth/dashboardSession";
 import { getUserById } from "@/lib/localDb";
-import { CardSkeleton } from "@/shared/components";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import ActivityPageClient from "./ActivityPageClient";
 
 export default async function ActivityPage() {
@@ -13,7 +13,7 @@ export default async function ActivityPage() {
   if (!user?.isActive || user.role !== "admin") redirect("/dashboard");
 
   return (
-    <Suspense fallback={<CardSkeleton />}>
+    <Suspense fallback={<Skeleton className="h-[480px] rounded-xl" />}>
       <ActivityPageClient />
     </Suspense>
   );

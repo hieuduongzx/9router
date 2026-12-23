@@ -1,205 +1,141 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
-import { Icon } from "@/shared/components/ui/icon";
-import { Button, Modal, Select, Toggle } from "@/shared/components";
+import { Badge, Button, Input, Modal, Select } from "@/shared/components";
+import { Checkbox } from "@/shared/components/ui/checkbox";
 import { CAPACITY_META, STT_TRANSPORT_META, STT_TRANSPORTS } from "@/shared/constants/models";
 
-const defaultCaps = () => Object.fromEntries(Object.keys(CAPACITY_META).map((key) => [key, false]));
+const NO_CAPS = Object.fromEntries(Object.keys(CAPACITY_META).map((key) => [key, false]));
 
-export default function AddCustomModelModal({ isOpen, providerAlias, providerDisplayAlias, onSave, onClose }) {
+const TYPE_OPTIONS = [
+  { value: "llm", label: "Chat" },
+  { value: "stt", label: "Speech to text" },
+];
+
+/**
+ * Add a model the provider has but the list doesn't. `onSave` resolves false to keep the dialog
+ * open. Pass `kind` to fix the type (media pages); otherwise it is a choice. Mounted while open.
+ */
+export default function AddCustomModelModal({ storageAlias, displayAlias, kind, canChooseType = false, example = "gpt-4o-mini", onSave, onClose }) {
   const [modelId, setModelId] = useState("");
-  const [caps, setCaps] = useState(defaultCaps);
-  const [modelType, setModelType] = useState("llm");
-  const [testStatus, setTestStatus] = useState(null); // null | "testing" | "ok" | "error"
-  const [testError, setTestError] = useState("");
-  const [saving, setSaving] = useState(false);
-  // Realtime dispatch marker for the transport select; "" = provider default REST.
+  const [type, setType] = useState(kind || "llm");
+  const [caps, setCaps] = useState(NO_CAPS);
   const [transport, setTransport] = useState("");
+  const [test, setTest] = useState(null); // null | { state: "testing" | "ok" | "error", error }
+  const [saving, setSaving] = useState(false);
 
-  // Reset state when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setModelId("");
-      setCaps(defaultCaps());
-      setModelType("llm");
-      setTransport("");
-      setTestStatus(null);
-      setTestError("");
-    }
-  }, [isOpen]);
+  const trimmed = modelId.trim();
+  const id = [storageAlias, displayAlias].reduce(
+    (value, alias) => (value.startsWith(`${alias}/`) ? value.slice(alias.length + 1) : value),
+    trimmed,
+  );
 
-  // Strip provider's own alias prefix (e.g. "cc/model" -> "model" for cc provider)
-  const stripAlias = (id) => {
-    const prefix = `${providerAlias}/`;
-    return id.startsWith(prefix) ? id.slice(prefix.length) : id;
-  };
-
-  const handleTest = async () => {
-    const cleanId = stripAlias(modelId.trim());
-    if (!cleanId) return;
-    setTestStatus("testing");
-    setTestError("");
+  const runTest = async () => {
+    setTest({ state: "testing" });
     try {
-      const res = await fetch("/api/models/test", {
+      const response = await fetch("/api/models/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: `${providerAlias}/${cleanId}`, kind: modelType }),
+        body: JSON.stringify({ model: `${storageAlias}/${id}`, kind: type }),
       });
-      const data = await res.json();
-      setTestStatus(data.ok ? "ok" : "error");
-      setTestError(data.error || "");
-    } catch (err) {
-      setTestStatus("error");
-      setTestError(err.message);
+      const data = await response.json();
+      setTest(data.ok ? { state: "ok" } : { state: "error", error: data.error || "The model didn't answer" });
+    } catch (error) {
+      setTest({ state: "error", error: error.message });
     }
   };
 
-  const handleSave = async () => {
-    const cleanId = stripAlias(modelId.trim());
-    if (!cleanId || saving) return;
+  const save = async () => {
+    if (!id || saving) return;
     setSaving(true);
-    try {
-      await onSave(cleanId, modelType, modelType === "llm" ? caps : undefined, modelType === "stt" ? transport : null);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") handleTest();
+    const saved = await onSave(id, {
+      type,
+      caps: type === "llm" ? caps : undefined,
+      transport: type === "stt" && transport ? transport : undefined,
+    });
+    if (saved === false) setSaving(false);
   };
 
   return (
     <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Add Custom Model"
-      size="lg"
-      footer={
-        <div className="flex w-full items-center justify-end gap-2">
-          <Button type="button" onClick={onClose} variant="outline" size="sm">
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSave}
-            size="sm"
-            disabled={!modelId.trim() || saving}
-          >
-            {saving ? "Adding..." : "Add Model"}
-          </Button>
-        </div>
-      }
+      isOpen
+      onClose={saving ? undefined : onClose}
+      title="Add a model"
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={save} loading={saving} disabled={!id}>Add model</Button>
+        </>
+      )}
     >
-      <div className="flex flex-col gap-4">
-        <Select
-          label="Model type"
-          value={modelType}
-          options={[
-            { value: "llm", label: "Chat / LLM" },
-            { value: "stt", label: "Speech to text (STT)" },
-          ]}
-          onChange={(e) => {
-            setModelType(e.target.value);
-            setCaps(defaultCaps());
-            setTransport("");
-            setTestStatus(null);
-            setTestError("");
-          }}
-          disabled={saving || testStatus === "testing"}
-          hint={modelType === "llm"
-            ? "Chat models appear in this provider's Available Models."
-            : "Audio transcription models use /v1/audio/transcriptions."}
-        />
-        <div>
-          <label className="text-sm font-medium mb-1.5 block">Model ID</label>
-          <div className="flex gap-2">
-            <input
-              type="text"
+      <div className="flex flex-col gap-5">
+        {canChooseType ? (
+          <Select
+            label="Type"
+            value={type}
+            options={TYPE_OPTIONS}
+            onChange={(event) => { setType(event.target.value); setTest(null); }}
+            hint={type === "stt" ? "Used at /v1/audio/transcriptions. It shows under Media providers." : undefined}
+          />
+        ) : null}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-end gap-2">
+            <Input
+              label="Model name"
               value={modelId}
-              onChange={(e) => { setModelId(e.target.value); setTestStatus(null); setTestError(""); }}
-              onKeyDown={handleKeyDown}
-              placeholder="e.g. claude-opus-4-5"
-              className="flex-1 min-w-0 px-3 py-2 text-sm border border-border rounded-md bg-background font-mono focus:outline-none focus:border-primary"
+              onChange={(event) => { setModelId(event.target.value); setTest(null); }}
+              onKeyDown={(event) => { if (event.key === "Enter") save(); }}
+              placeholder={example}
+              className="min-w-0 flex-1"
+              inputClassName="font-mono"
+              spellCheck={false}
               autoFocus
             />
-            <Button
-              type="button"
-              variant="secondary"
-              icon="science"
-              loading={testStatus === "testing"}
-              onClick={handleTest}
-              disabled={!modelId.trim() || testStatus === "testing"}
-            >
-              {testStatus === "testing" ? "Testing..." : "Test"}
-            </Button>
+            <Button variant="outline" onClick={runTest} loading={test?.state === "testing"} disabled={!id}>Test</Button>
           </div>
-          <p className="text-xs text-muted-foreground mt-1.5">
-            Sent to provider as:{" "}
-            <code className="font-mono bg-muted px-1.5 py-0.5 rounded">{stripAlias(modelId.trim()) || "model-id"}</code>
+          <p className="text-[13px] text-muted-foreground">
+            <span>As the provider writes it. Clients will call</span>{" "}
+            <code className="font-mono break-all text-foreground">{`${displayAlias}/${id || example}`}</code>
           </p>
+          {test?.state === "ok" ? <Badge variant="success" dot className="self-start">Working</Badge> : null}
+          {test?.state === "error" ? <p role="alert" className="text-[13px] break-words text-destructive">{test.error}</p> : null}
         </div>
 
-        {modelType === "llm" && (
-          <div>
-            <label className="text-sm font-medium mb-2 block">Capabilities</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {Object.entries(CAPACITY_META).map(([key, meta]) => (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-foreground">{meta.label}</div>
-                    {meta.desc && <div className="text-[11px] text-muted-foreground truncate">{meta.desc}</div>}
-                  </div>
-                  <Toggle
-                    checked={!!caps[key]}
-                    onChange={(v) => setCaps((prev) => ({ ...prev, [key]: v }))}
-                    ariaLabel={meta.label}
-                    size="sm"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {canChooseType && type === "llm" ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 text-sm font-medium">What it can do</legend>
+            {Object.entries(CAPACITY_META).map(([key, meta]) => (
+              <label key={key} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <Checkbox className="mt-0.5" checked={caps[key]} onCheckedChange={(checked) => setCaps((previous) => ({ ...previous, [key]: checked === true }))} />
+                <span>
+                  <span className="block font-medium">{meta.label}</span>
+                  <span className="block text-[13px] text-muted-foreground">{meta.desc}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
 
-        {modelType === "stt" && (
+        {canChooseType && type === "stt" ? (
           <Select
-            label="Transport"
+            label="Connection type"
             value={transport}
-            onChange={(e) => setTransport(e.target.value)}
-            placeholder="Provider default (REST)"
-            options={STT_TRANSPORTS.map((t) => ({ value: t, label: STT_TRANSPORT_META[t].label }))}
-            hint="Realtime transport marker for the STT dispatcher. Empty keeps the provider's REST format."
+            onChange={(event) => setTransport(event.target.value)}
+            options={[{ value: "", label: "Provider default (REST)" }, ...STT_TRANSPORTS.map((entry) => ({ value: entry, label: STT_TRANSPORT_META[entry].label }))]}
           />
-        )}
-
-        {/* Test result */}
-        {testStatus === "ok" && (
-          <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
-            <Icon name="check_circle" className="size-4 shrink-0" />
-            Model is reachable
-          </div>
-        )}
-        {testStatus === "error" && (
-          <div className="flex items-start gap-2 text-sm text-destructive">
-            <Icon name="cancel" className="size-4 shrink-0 mt-0.5" />
-            <span className="break-words">{testError || "Model not reachable"}</span>
-          </div>
-        )}
+        ) : null}
       </div>
     </Modal>
   );
 }
 
 AddCustomModelModal.propTypes = {
-  isOpen: PropTypes.bool.isRequired,
-  providerAlias: PropTypes.string.isRequired,
-  providerDisplayAlias: PropTypes.string.isRequired,
+  storageAlias: PropTypes.string.isRequired,
+  displayAlias: PropTypes.string.isRequired,
+  kind: PropTypes.string,
+  canChooseType: PropTypes.bool,
+  example: PropTypes.string,
   onSave: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 };

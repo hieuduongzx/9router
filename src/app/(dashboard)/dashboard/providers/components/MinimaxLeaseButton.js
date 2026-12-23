@@ -3,53 +3,41 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { Button } from "@/shared/components";
-import { translate } from "@/i18n/runtime";
+import { useNotificationStore } from "@/store/notificationStore";
+import { requestJson } from "../request";
 
-// "Use Desktop App" for MiniMax Code: creates a lease connection that borrows
-// the signed-in MiniMax Code desktop app's credentials over its local
-// named-pipe broker. No browser login, no stored refresh token — the desktop
-// app keeps owning token refresh, so the official CLI and 9router can share
-// the same subscription without their single-use refresh tokens fighting.
+const UNREACHABLE = "Could not reach the MiniMax Code desktop app";
+
+// MiniMax refresh tokens are single use. This creates a connection that borrows the desktop
+// app's session over its local broker, so the app keeps refreshing and the two never race.
 export default function MinimaxLeaseButton({ providerId, onConnected, size = "sm" }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const notify = useNotificationStore();
 
-  const handleConnect = async () => {
+  const connect = async () => {
     setBusy(true);
-    setError("");
     try {
-      const res = await fetch(`/api/oauth/${providerId}/lease-connect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Could not reach the MiniMax Code desktop app");
-        return;
-      }
-      if (typeof onConnected === "function") onConnected();
-    } catch (err) {
-      setError(err?.message || "Could not reach the MiniMax Code desktop app");
+      await requestJson(`/api/oauth/${providerId}/lease-connect`, { method: "POST", body: {} }, UNREACHABLE);
+      notify.success("Connected through the MiniMax Code desktop app");
+      onConnected?.();
+    } catch (error) {
+      notify.error(error.message || UNREACHABLE);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <>
-      <Button
-        size={size}
-        icon="desktop_windows"
-        variant="secondary"
-        disabled={busy}
-        onClick={handleConnect}
-        title={translate("Borrow the signed-in MiniMax Code desktop app's login — no second sign-in, refresh stays with the desktop app")}
-      >
-        {busy ? translate("Connecting...") : translate("Use Desktop App")}
-      </Button>
-      {error && <p className="w-full text-xs text-red-500 break-words">{error}</p>}
-    </>
+    <Button
+      size={size}
+      icon="desktop_windows"
+      variant="outline"
+      loading={busy}
+      onClick={connect}
+      title="Uses the account already signed in to the MiniMax Code desktop app"
+    >
+      Use desktop app
+    </Button>
   );
 }
 

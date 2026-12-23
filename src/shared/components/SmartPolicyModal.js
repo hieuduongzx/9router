@@ -1,207 +1,164 @@
 "use client";
 
-import { useState } from "react";
-import Modal from "./Modal";
+import { useId, useState } from "react";
+import PropTypes from "prop-types";
+
 import Button from "./Button";
-import Badge from "./Badge";
-import { Icon } from "./ui/icon";
+import Modal from "./Modal";
+import { cn } from "@/shared/utils/cn";
 
-const QUICK_THRESHOLDS = [60, 70, 75, 80, 85, 90];
+const DEFAULT_THRESHOLD = 80;
 
-export default function SmartPolicyModal({
-  isOpen,
-  onClose,
-  comboName,
-  currentPolicy = "smart",
-  currentThreshold = 80,
-  onSave,
-}) {
-  const [selectedPolicy, setSelectedPolicy] = useState(() => {
-    const initialPolicy = currentPolicy || "smart";
-    return initialPolicy.startsWith("smart-switch") ? "smart" : initialPolicy;
-  });
-  const [threshold, setThreshold] = useState(
-    () => Math.round((currentThreshold || 0.8) * (currentThreshold <= 1 ? 100 : 1)) || 80,
-  );
+const POLICIES = [
+  {
+    id: "smart",
+    title: "Switch when the topic changes",
+    note: "Recommended",
+    description: "Stays on one model so the prompt cache stays warm, and switches when the router is at least 80% sure another model fits better.",
+  },
+  {
+    id: "strict",
+    title: "One model per conversation",
+    description: "The router chooses on the first turn. Later turns use the same model and add no routing delay.",
+  },
+  {
+    id: "per-turn",
+    title: "Choose on every turn",
+    description: "The router judges each request on its own. Best match per turn, but the prompt cache is rarely reused.",
+  },
+  {
+    id: "custom",
+    title: "Set your own threshold",
+    description: "Works like the recommended policy, with the confidence you set here.",
+  },
+];
 
-  const handleSave = () => {
-    const finalThreshold = selectedPolicy === "custom"
-      ? threshold / 100
-      : selectedPolicy === "smart"
-        ? 0.8
-        : 0;
+/** Saved thresholds are 0–1; older rows hold a percentage. */
+export function thresholdPercent(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return DEFAULT_THRESHOLD;
+  return Math.round(number <= 1 ? number * 100 : number);
+}
 
-    onSave({
-      smartPolicy: selectedPolicy,
-      sessionSticky: selectedPolicy !== "per-turn",
-      confidenceThreshold: finalThreshold,
-    });
-    onClose();
+export function readSmartPolicy(strategy = {}) {
+  const saved = strategy.smartPolicy || (strategy.sessionSticky === false ? "per-turn" : "smart");
+  // "smart-switch-70" and "smart-switch-90" predate the custom threshold.
+  const legacy = saved.match(/^smart-switch-(\d+)$/);
+  if (legacy) return { policy: "custom", threshold: Number(legacy[1]) };
+  return {
+    policy: POLICIES.some((item) => item.id === saved) ? saved : "smart",
+    threshold: thresholdPercent(strategy.confidenceThreshold),
   };
+}
 
-  const policies = [
-    {
-      id: "smart",
-      title: "Smart Switch",
-      badge: "Adaptive ≥80%",
-      badgeVariant: "success",
-      icon: "auto_mode",
-      recommended: true,
-      desc: "Preserves warm prompt cache across turns. Seamlessly switches models if the conversation topic shifts with high confidence (≥80%).",
-    },
-    {
-      id: "strict",
-      title: "Strict Lock",
-      badge: "1 Task = 1 Session",
-      badgeVariant: "default",
-      icon: "lock",
-      desc: "Evaluates System One on turn 1, then locks that model for the entire session. Adds +0ms latency and zero extra router calls (100% prompt cache reuse).",
-    },
-    {
-      id: "per-turn",
-      title: "Per-Turn",
-      badge: "Dynamic",
-      badgeVariant: "default",
-      icon: "refresh",
-      desc: "Evaluates System One independently on every prompt without session stickiness.",
-    },
-    {
-      id: "custom",
-      title: "Custom Threshold",
-      badge: `Adaptive ≥${threshold}%`,
-      badgeVariant: "default",
-      icon: "tune",
-      desc: "Configure your own confidence threshold required to trigger a model switch.",
-    },
-  ];
+/** The part of a route's saved strategy that a policy choice stands for. */
+export function smartPolicyPatch(policy, threshold) {
+  return {
+    smartPolicy: policy,
+    sessionSticky: policy !== "per-turn",
+    confidenceThreshold: policy === "custom" ? threshold / 100 : policy === "smart" ? 0.8 : 0,
+  };
+}
+
+export function smartPolicyLabel(strategy) {
+  const { policy, threshold } = readSmartPolicy(strategy);
+  if (policy === "strict") return "One model per conversation";
+  if (policy === "per-turn") return "Chooses on every turn";
+  return `Switches at ${policy === "custom" ? threshold : DEFAULT_THRESHOLD}% confidence`;
+}
+
+export function SmartPolicyFields({ policy, threshold, onChange, disabled = false }) {
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label="When the router may switch models" className="divide-y divide-border rounded-lg border border-border">
+      {POLICIES.map((item) => {
+        const selected = policy === item.id;
+        return (
+          <div key={item.id} className="px-4 py-3">
+            <label className={cn("flex items-start gap-3", disabled ? "cursor-not-allowed" : "cursor-pointer")}>
+              <input
+                type="radio"
+                name={name}
+                checked={selected}
+                disabled={disabled}
+                onChange={() => onChange({ policy: item.id, threshold })}
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-foreground">
+                  {item.title}
+                  {item.note ? <span className="text-[13px] font-normal text-muted-foreground">{item.note}</span> : null}
+                </span>
+                <span className="mt-0.5 block text-[13px] text-muted-foreground">{item.description}</span>
+              </span>
+            </label>
+            {item.id === "custom" && selected ? (
+              <div className="mt-3 flex items-center gap-4 pl-7">
+                <input
+                  type="range"
+                  min="50"
+                  max="95"
+                  step="1"
+                  value={threshold}
+                  disabled={disabled}
+                  aria-label="Confidence needed to switch"
+                  aria-valuetext={`${threshold}%`}
+                  onChange={(event) => onChange({ policy: "custom", threshold: Number(event.target.value) })}
+                  className="h-6 min-w-0 flex-1"
+                />
+                <span className="w-12 shrink-0 text-right text-sm font-semibold text-foreground">{threshold}%</span>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+SmartPolicyFields.propTypes = {
+  policy: PropTypes.string.isRequired,
+  threshold: PropTypes.number.isRequired,
+  onChange: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
+};
+
+export default function SmartPolicyModal({ isOpen, onClose, comboName, currentPolicy = "smart", currentThreshold = DEFAULT_THRESHOLD, onSave }) {
+  const [value, setValue] = useState(() =>
+    readSmartPolicy({ smartPolicy: currentPolicy || "smart", confidenceThreshold: currentThreshold }),
+  );
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Router Policy — ${comboName || "Combo"}`}
-      description="Choose how the System One router manages model selection across conversation turns."
-      size="lg"
+      title="Routing policy"
+      description={comboName ? `When the router may switch models in ${comboName}.` : "When the router may switch models."}
+      size="xl"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={handleSave}>
-            Save Policy
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            onClick={() => {
+              onSave(smartPolicyPatch(value.policy, value.threshold));
+              onClose();
+            }}
+          >
+            Save policy
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div role="radiogroup" aria-label="Routing policy" className="flex flex-col gap-2.5">
-          {policies.map((p) => {
-            const isSelected = selectedPolicy === p.id;
-            return (
-              <div
-                key={p.id}
-                role="radio"
-                tabIndex={0}
-                aria-checked={isSelected}
-                onClick={() => setSelectedPolicy(p.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedPolicy(p.id);
-                  }
-                }}
-                className={`relative flex cursor-pointer flex-col rounded-xl border p-3.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
-                  isSelected
-                    ? "border-primary bg-primary/[0.04] shadow-xs"
-                    : "border-border hover:border-foreground/25 hover:bg-muted/30"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`flex size-4 shrink-0 items-center justify-center rounded-full border transition-all ${
-                        isSelected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-background"
-                      }`}
-                    >
-                      {isSelected && <span className="size-1.5 rounded-full bg-primary-foreground" />}
-                    </span>
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground">
-                      <Icon name={p.icon} className="size-4" />
-                    </span>
-                    <span className="text-sm font-medium text-foreground">
-                      {p.title}
-                    </span>
-                    {p.recommended && (
-                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                        Recommended
-                      </span>
-                    )}
-                  </div>
-                  <Badge variant={p.badgeVariant} size="sm">
-                    {p.badge}
-                  </Badge>
-                </div>
-
-                <p className="mt-1.5 pl-6 text-xs leading-relaxed text-muted-foreground">
-                  {p.desc}
-                </p>
-
-                {p.id === "custom" && isSelected && (
-                  <div
-                    className="mt-3 flex flex-col gap-2.5 border-t border-border/60 pl-6 pt-3"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-muted-foreground">Switch Confidence Threshold:</span>
-                      <span className="font-mono text-sm font-semibold text-primary">{threshold}%</span>
-                    </div>
-
-                    <input
-                      type="range"
-                      min="50"
-                      max="95"
-                      step="1"
-                      value={threshold}
-                      onChange={(e) => setThreshold(Number(e.target.value))}
-                      className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
-                    />
-
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="mr-1 text-[10px] text-muted-foreground">Presets:</span>
-                      {QUICK_THRESHOLDS.map((pct) => (
-                        <button
-                          key={pct}
-                          type="button"
-                          onClick={() => setThreshold(pct)}
-                          className={`cursor-pointer rounded px-2 py-0.5 font-mono text-[11px] transition-colors ${
-                            threshold === pct
-                              ? "bg-primary font-semibold text-primary-foreground"
-                              : "bg-muted text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {pct}%
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs">
-          <Icon name="bolt" className="mt-0.5 size-4 shrink-0 text-primary" />
-          <div className="leading-relaxed text-muted-foreground">
-            <span className="font-medium text-foreground">Prompt Cache Benefits: </span>
-            Retaining the same model across session turns keeps upstream prompt caches warm,
-            reducing input token costs by up to <strong className="text-foreground">90%</strong> and
-            cutting latency in half (Claude Prompt Cache, DeepSeek KV-cache, Gemini Implicit Cache).
-          </div>
-        </div>
-      </div>
+      <SmartPolicyFields policy={value.policy} threshold={value.threshold} onChange={setValue} />
     </Modal>
   );
 }
+
+SmartPolicyModal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  comboName: PropTypes.string,
+  currentPolicy: PropTypes.string,
+  currentThreshold: PropTypes.number,
+  onSave: PropTypes.func.isRequired,
+};

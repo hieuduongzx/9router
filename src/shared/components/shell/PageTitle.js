@@ -29,12 +29,12 @@ export default function PageTitle() {
       <div className="min-w-0">
         {parents.length > 0 ? (
           <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-            {parents.map((crumb) => (
+            {parents.map((crumb, index) => (
               <span key={`${crumb.label}-${crumb.href}`} className="inline-flex items-center gap-1">
                 <Link href={crumb.href} className="rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">
                   {crumb.label}
                 </Link>
-                <ChevronRight aria-hidden className="size-3.5" />
+                {index < parents.length - 1 ? <ChevronRight aria-hidden className="size-3.5" /> : null}
               </span>
             ))}
           </nav>

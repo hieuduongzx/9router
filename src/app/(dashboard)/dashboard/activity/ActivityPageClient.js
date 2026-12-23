@@ -1,53 +1,54 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { SegmentedControl, Badge, PeriodDropdown } from "@/shared/components";
-import { useShellPath } from "@/shared/hooks/useShellPath";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import PeriodDropdown from "@/shared/components/PeriodDropdown";
+import RequestLogger from "@/shared/components/RequestLogger";
+import { PageActions } from "@/shared/components/shell/PageTitle";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
+import { USAGE_PERIOD_VALUES } from "@/shared/constants/usagePeriods";
+import { useActivityData } from "./components/useActivityData";
+import { useLiveActivity } from "./components/useLiveActivity";
 import SystemUsageTab from "./components/SystemUsageTab";
 import ProviderActivityTab from "./components/ProviderActivityTab";
-import RequestActivityTab from "./components/RequestActivityTab";
 
 const TABS = [
-  { value: "overview", label: "System" },
+  { value: "overview", label: "Overview" },
   { value: "providers", label: "Providers" },
   { value: "requests", label: "Requests" },
 ];
 
 export default function ActivityPageClient() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const shellPath = useShellPath();
-  const [period, setPeriod] = useState("24h");
+
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.value === requestedTab) ? requestedTab : "overview";
+  const requestedPeriod = searchParams.get("period");
+  const period = USAGE_PERIOD_VALUES.includes(requestedPeriod) ? requestedPeriod : "24h";
+  const showsTotals = activeTab !== "requests";
+  const activity = useActivityData(period, showsTotals);
+  const live = useLiveActivity(showsTotals);
 
-  const handleTabChange = (value) => {
-    if (value === activeTab) return;
+  const setParam = (name, value, method) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", value);
-    router.push(`${shellPath("/dashboard/activity")}?${params.toString()}`, { scroll: false });
+    params.set(name, value);
+    router[method](`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 pb-8">
-      {/* Title/description are rendered once by the shared Header. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            options={TABS}
-            value={activeTab}
-            onChange={handleTabChange}
-            className="w-full sm:w-auto"
-          />
-          <Badge variant="outline" size="sm">Admin only</Badge>
-        </div>
-        <PeriodDropdown value={period} onChange={setPeriod} className="w-full sm:w-auto" />
-      </div>
-
-      {activeTab === "overview" && <SystemUsageTab period={period} />}
-      {activeTab === "providers" && <ProviderActivityTab period={period} />}
-      {activeTab === "requests" && <RequestActivityTab period={period} />}
-    </div>
+    <>
+      <PageActions>
+        <PeriodDropdown value={period} onChange={(value) => setParam("period", value, "replace")} />
+      </PageActions>
+      <Tabs value={activeTab} onValueChange={(value) => setParam("tab", value, "push")} className="min-w-0 gap-6">
+        <TabsList>
+          {TABS.map((tab) => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="overview" className="min-w-0"><SystemUsageTab activity={activity} live={live} /></TabsContent>
+        <TabsContent value="providers" className="min-w-0"><ProviderActivityTab activity={activity} live={live} /></TabsContent>
+        <TabsContent value="requests" className="min-w-0"><RequestLogger key={period} period={period} /></TabsContent>
+      </Tabs>
+    </>
   );
 }

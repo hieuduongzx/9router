@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Select } from "@/shared/components";
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { useShellPath } from "@/shared/hooks/useShellPath";
+import { EmptyKeysHint } from "./ToolLayout";
 import { readKeyPresets, upsertKeyPreset, deleteKeyPreset, subscribeKeyPresets } from "./cliEndpointPresets";
-import { Icon } from "@/shared/components/ui/icon";
 
 const CUSTOM_VALUE = "__custom__";
-const SAVE_VALUE = "__save_key__";
 
-export default function ApiKeySelect({ value, onChange, apiKeys = [], cloudEnabled = false, className = "" }) {
+const maskKey = (key = "") => (key.length > 12 ? `${key.slice(0, 6)}…${key.slice(-4)}` : "••••");
+
+export default function ApiKeySelect({ value, onChange, apiKeys = [], id }) {
+  const shellPath = useShellPath();
   const [savedKeys, setSavedKeys] = useState([]);
   // Custom mode is sticky once the user types, so an emptied input doesn't jump back to a dropdown option
   const [customMode, setCustomMode] = useState(false);
@@ -21,9 +28,9 @@ export default function ApiKeySelect({ value, onChange, apiKeys = [], cloudEnabl
 
   const options = useMemo(
     () => [
-      ...apiKeys.map((k) => ({ value: k.key, label: k.key })),
-      ...savedKeys.map((p) => ({ value: `saved:${p.name}`, label: p.key, url: p.key, saved: true })),
-      { value: CUSTOM_VALUE, label: "Custom...", url: "" },
+      ...apiKeys.map((k) => ({ value: k.key, label: k.name ? `${k.name} (${maskKey(k.key)})` : maskKey(k.key) })),
+      ...savedKeys.map((p) => ({ value: `saved:${p.name}`, label: `Saved key (${maskKey(p.key)})`, url: p.key, saved: true })),
+      { value: CUSTOM_VALUE, label: "Another key…", url: "" },
     ],
     [apiKeys, savedKeys]
   );
@@ -39,10 +46,6 @@ export default function ApiKeySelect({ value, onChange, apiKeys = [], cloudEnabl
 
   const handleSelect = (e) => {
     const next = e.target.value;
-    if (next === SAVE_VALUE) {
-      upsertKeyPreset((value || "").trim());
-      return;
-    }
     if (next === CUSTOM_VALUE) {
       setCustomMode(true);
       setCustomInput("");
@@ -73,46 +76,49 @@ export default function ApiKeySelect({ value, onChange, apiKeys = [], cloudEnabl
 
   if (noKeys) {
     return (
-      <span className={`min-w-0 rounded bg-surface/40 px-2 py-2 font-mono text-xs text-muted-foreground sm:py-1.5 ${className}`}>
-        {cloudEnabled ? "No API keys - Create one in Keys page" : "sk_9router (default)"}
-      </span>
+      <div className="grid gap-2">
+        <EmptyKeysHint href={shellPath("/dashboard/api-keys")} />
+        <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setCustomMode(true)}>
+          Type a key instead
+        </Button>
+      </div>
     );
   }
 
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
-      <div className="flex items-center gap-2">
-        <select
+    <div className="grid gap-2">
+      <div className="flex items-start gap-2">
+        <Select
+          id={id}
           value={mode}
           onChange={handleSelect}
-          className="flex-1 min-w-0 px-2 py-2 bg-surface rounded font-mono text-xs border border-border focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-          {canSave && <option value={SAVE_VALUE}>+ Save current as...</option>}
-        </select>
-        {isSaved && (
-          <button
-            type="button"
-            onClick={handleDeleteSaved}
-            className="p-1 text-muted-foreground hover:text-destructive rounded-sm transition-colors shrink-0"
-            title="Delete saved key"
-            aria-label="Delete saved key"
-          >
-            <Icon name="delete" className="size-[14px]" />
-          </button>
-        )}
-      </div>
-      {isCustom && (
-        <input
-          type="text"
-          value={inputValue}
-          onChange={handleCustomInput}
-          placeholder="sk-..."
-          className="w-full min-w-0 px-2 py-2 bg-surface rounded border border-border font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary/50 sm:py-1.5"
+          options={options}
+          placeholder=""
+          aria-label={id ? undefined : "API key"}
+          className="min-w-0 flex-1"
         />
-      )}
+        {isSaved ? (
+          <Button type="button" variant="outline" size="icon" onClick={handleDeleteSaved} aria-label="Delete saved key">
+            <Trash2 aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+      {isCustom ? (
+        <div className="flex gap-2">
+          <Input
+            type="password"
+            value={inputValue}
+            onChange={handleCustomInput}
+            placeholder="sk-…"
+            aria-label="API key"
+            autoComplete="off"
+            className="font-mono text-[13px] md:text-[13px]"
+          />
+          <Button type="button" variant="outline" onClick={() => upsertKeyPreset((value || "").trim())} disabled={!canSave}>
+            Save key
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

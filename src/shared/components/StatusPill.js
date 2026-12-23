@@ -5,8 +5,8 @@ import { cn } from "@/shared/utils/cn";
 
 /**
  * Request status tag. Shared by both request tables so they can never drift
- * apart, and themed through the semantic status tokens rather than hardcoded
- * palette colours. Shape matches `ui/badge`, with a 6px status dot so the state reads before the label does.
+ * apart, and coloured only when something is wrong: in a table where most rows succeed, a
+ * column of green pills hides the one that failed.
  *
  * Accepts the loose status values the two sources produce: "success"/"ok" (in
  * any case), a raw "200", "rate_limited"/"error_429", "error_<code>", and
@@ -17,7 +17,7 @@ import { cn } from "@/shared/utils/cn";
 const TONES = {
   failed: { box: "bg-destructive/12 text-destructive", dot: "bg-destructive" },
   unknown: { box: "bg-secondary text-muted-foreground", dot: "bg-muted-foreground" },
-  completed: { box: "bg-success/12 text-success", dot: "bg-success" },
+  completed: { box: "bg-secondary text-foreground", dot: "bg-success" },
   rateLimited: { box: "bg-warning/12 text-warning", dot: "bg-warning" },
 };
 

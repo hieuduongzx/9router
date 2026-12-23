@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input, OAuthModal } from "@/shared/components";
-import { Icon } from "@/shared/components/ui/icon";
+import Button from "./Button";
+import Input from "./Input";
+import OAuthModal from "./OAuthModal";
+import ConnectDialog, { ConnectError, ConnectStep, ConnectSteps, MethodList, SecretField } from "./ConnectDialog";
 
 const GITLAB_COM = "https://gitlab.com";
 
@@ -97,93 +99,119 @@ export default function GitLabAuthModal({ isOpen, providerInfo, onSuccess, onClo
     );
   }
 
+  const gitlabUrl = baseUrl.trim() || GITLAB_COM;
+  const back = () => {
+    setMode(null);
+    setError(null);
+  };
+  const baseUrlField = (
+    <Input
+      label="GitLab address"
+      hint="Change this only for a self-managed GitLab."
+      value={baseUrl}
+      onChange={(event) => setBaseUrl(event.target.value)}
+      placeholder={GITLAB_COM}
+    />
+  );
+  const openGitLab = (path) => window.open(`${gitlabUrl}${path}`, "_blank", "noopener,noreferrer");
+
   return (
-    <Modal isOpen={isOpen} title="Connect GitLab Duo" onClose={handleClose} size="lg">
-      <div className="flex flex-col gap-4">
-        {/* Mode selection */}
-        {!mode && (
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      providerId="gitlab"
+      name="GitLab Duo"
+      description="Connect with an OAuth application you register in GitLab, or with a personal access token."
+      footer={
+        mode === "oauth" ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Choose how to authenticate with GitLab Duo:
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setMode("oauth")}
-                className="flex flex-col items-center gap-2 p-4 rounded-sm border border-border hover:border-primary hover:bg-primary/5 transition-colors text-left"
-              >
-                <Icon name="lock_open" className="size-6 text-primary" />
-                <div>
-                  <p className="text-sm font-medium">OAuth App</p>
-                  <p className="text-xs text-muted-foreground">Use a GitLab OAuth application</p>
-                </div>
-              </button>
-              <button
-                onClick={() => setMode("pat")}
-                className="flex flex-col items-center gap-2 p-4 rounded-sm border border-border hover:border-primary hover:bg-primary/5 transition-colors text-left"
-              >
-                <Icon name="key" className="size-6 text-primary" />
-                <div>
-                  <p className="text-sm font-medium">Personal Access Token</p>
-                  <p className="text-xs text-muted-foreground">Use a GitLab PAT with api scope</p>
-                </div>
-              </button>
-            </div>
+            <Button variant="outline" onClick={back}>Back</Button>
+            <Button onClick={handleOAuthStart} disabled={!clientId.trim()}>Continue to GitLab</Button>
           </>
-        )}
+        ) : mode === "pat" ? (
+          <>
+            <Button variant="outline" onClick={back} disabled={loading}>Back</Button>
+            <Button onClick={handlePATSubmit} disabled={!pat.trim()} loading={loading}>Connect</Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={handleClose}>Cancel</Button>
+        )
+      }
+    >
+      {!mode ? (
+        <MethodList
+          methods={[
+            {
+              id: "oauth",
+              title: "OAuth application",
+              description: "Sign in through GitLab. Access renews by itself.",
+              onSelect: () => setMode("oauth"),
+            },
+            {
+              id: "pat",
+              title: "Personal access token",
+              description: "Paste a token you create in GitLab. It stops working when it expires.",
+              onSelect: () => setMode("pat"),
+            },
+          ]}
+        />
+      ) : null}
 
-        {/* OAuth mode */}
-        {mode === "oauth" && (
-          <>
-            <p className="text-xs text-muted-foreground">
-              Create an OAuth app at{" "}
-              <a href={`${baseUrl.trim() || GITLAB_COM}/-/profile/applications`} target="_blank" rel="noreferrer" className="text-primary underline">
-                GitLab Applications
-              </a>{" "}
-              with redirect URI{" "}
-              <code className="bg-sidebar px-1 rounded text-xs">{getRedirectUri()}</code>
-            </p>
-            <Input label="GitLab Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={GITLAB_COM} />
-            <Input label="Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Your OAuth application client ID" />
-            <Input label="Client Secret (optional for PKCE)" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder="Leave empty for public PKCE app" />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex gap-2">
-              <Button onClick={handleOAuthStart} fullWidth disabled={!clientId.trim()}>
-                Authorize
-              </Button>
-              <Button onClick={() => { setMode(null); setError(null); }} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </>
-        )}
+      {mode === "oauth" ? (
+        <ConnectSteps>
+          <ConnectStep title="Choose the GitLab server">{baseUrlField}</ConnectStep>
+          <ConnectStep title="Register an application there" hint="Use this redirect address:">
+            <code className="block break-all rounded-md bg-muted px-3 py-2 font-mono text-[13px]">{getRedirectUri()}</code>
+            <Button variant="outline" icon="open_in_new" className="self-start" onClick={() => openGitLab("/-/profile/applications")}>
+              <span>Open GitLab applications</span>
+            </Button>
+          </ConnectStep>
+          <ConnectStep title="Paste its credentials">
+            <Input
+              label="Client ID"
+              required
+              value={clientId}
+              onChange={(event) => setClientId(event.target.value)}
+              placeholder="Application ID"
+              autoComplete="off"
+            />
+            <SecretField
+              label="Client secret"
+              hint="Leave empty for a public application."
+              value={clientSecret}
+              onChange={(event) => setClientSecret(event.target.value)}
+            />
+          </ConnectStep>
+        </ConnectSteps>
+      ) : null}
 
-        {/* PAT mode */}
-        {mode === "pat" && (
-          <>
-            <p className="text-xs text-muted-foreground">
-              Create a PAT at{" "}
-              <a href={`${baseUrl.trim() || GITLAB_COM}/-/user_settings/personal_access_tokens`} target="_blank" rel="noreferrer" className="text-primary underline">
-                GitLab Access Tokens
-              </a>{" "}
-              with scopes: <code className="bg-sidebar px-1 rounded text-xs">api</code>,{" "}
-              <code className="bg-sidebar px-1 rounded text-xs">read_user</code>, and{" "}
-              <code className="bg-sidebar px-1 rounded text-xs">ai_features</code>.
+      {mode === "pat" ? (
+        <ConnectSteps>
+          <ConnectStep title="Choose the GitLab server">{baseUrlField}</ConnectStep>
+          <ConnectStep title="Create a token with these scopes">
+            <p className="flex flex-wrap gap-1.5">
+              {["api", "read_user", "ai_features"].map((scope) => (
+                <code key={scope} className="rounded-sm bg-muted px-2 py-1 font-mono text-[13px]">{scope}</code>
+              ))}
             </p>
-            <Input label="GitLab Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={GITLAB_COM} />
-            <Input label="Personal Access Token" value={pat} onChange={(e) => setPat(e.target.value)} placeholder="glpat-xxxxxxxxxxxxxxxxxxxx" type="password" />
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex gap-2">
-              <Button onClick={handlePATSubmit} fullWidth disabled={!pat.trim() || loading} loading={loading}>
-                Connect
-              </Button>
-              <Button onClick={() => { setMode(null); setError(null); }} variant="ghost" fullWidth>
-                Back
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
+            <Button variant="outline" icon="open_in_new" className="self-start" onClick={() => openGitLab("/-/user_settings/personal_access_tokens")}>
+              <span>Open GitLab access tokens</span>
+            </Button>
+          </ConnectStep>
+          <ConnectStep title="Paste it here">
+            <SecretField
+              label="Personal access token"
+              required
+              value={pat}
+              onChange={(event) => setPat(event.target.value)}
+              placeholder="glpat-..."
+            />
+          </ConnectStep>
+        </ConnectSteps>
+      ) : null}
+
+      {mode ? <ConnectError>{error}</ConnectError> : null}
+    </ConnectDialog>
   );
 }
 

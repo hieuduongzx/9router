@@ -1,4 +1,5 @@
-import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS, OAUTH_PROVIDERS, APIKEY_PROVIDERS } from "@/shared/constants/providers";
+import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
+import { CLI_TOOLS } from "@/shared/constants/cliTools";
 import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 
 /**
@@ -14,46 +15,64 @@ import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 /** Static routes, keyed by the prefix-stripped path. */
 const STATIC_ROUTES = {
   "": { title: "Home", description: "Your balance, your keys and what they called" },
-  "/activity": { title: "Activity", description: "System, provider, and request operations" },
-  "/api-keys": { title: "API Keys", description: "Manage authentication keys for /v1" },
+  "/activity": { title: "Activity", description: "What is failing, how fast requests are, and where they go" },
+  "/api-keys": { title: "API keys", description: "One key per app, with its own limit and models" },
   "/account": { title: "Account", description: "Profile, wallet, and sign-in security" },
   "/basic-chat": { title: "Chat", description: "Send a request through the gateway and inspect it" },
-  "/cli-tools": { title: "CLI Tools", description: "Point a coding CLI at this gateway" },
-  "/combos": { title: "Model Routes", description: "Public model routing and ownership" },
+  "/cli-tools": { title: "CLI tools", description: "Point a coding CLI at this gateway" },
+  "/combos": { title: "Model routes", description: "Names that clients call, and the models behind each one" },
   // Admin rail serves the same page from /admin/router.
-  "/router": { title: "Model Routes", description: "Public model routing, ownership, and pricing" },
-  "/console-log": { title: "Console Log", description: "Live server console output" },
+  "/router": { title: "Model routes", description: "Names that clients call, the models behind each one, and their price" },
+  "/console-log": { title: "Console log", description: "Live server console output" },
   "/endpoint": { title: "Endpoint", description: "Base URL and credentials for clients" },
-  "/media-providers": { title: "Media Providers", description: "Embedding, image, audio, and video providers" },
-  "/media-providers/web": { title: "Web Fetch & Search", description: "Providers that read the live web" },
-  "/mitm": { title: "MITM Proxy", description: "Intercept CLI tool traffic and route it here" },
-  "/models": { title: "Models", description: "Available routed models" },
-  "/providers": { title: "Providers", description: "Manage upstream provider connections" },
+  "/media-providers": { title: "Media providers", description: "Embedding, image, audio, and video providers" },
+  "/media-providers/web": { title: "Web search & fetch", description: "Providers that read the live web" },
+  "/mitm": { title: "MITM proxy", description: "Intercept CLI tool traffic and route it here" },
+  "/models": { title: "Models", description: "Models you can call and what they cost" },
+  "/providers": { title: "Providers", description: "Connect the services Router2k sends requests to" },
   "/providers/new": {
-    title: "Add Provider",
+    title: "Add provider",
     description: "Connect an upstream by OAuth or API key",
     breadcrumbs: [{ label: "Providers", href: "/providers" }, { label: "Add" }],
   },
-  "/proxy-pools": { title: "Proxy Pools", description: "Outbound proxy pools and deployment" },
-  "/pxpipe": { title: "pxpipe", description: "Prompt compression service and savings" },
-  "/quota": { title: "Quota Tracker", description: "Upstream rate and quota limits per account" },
-  "/settings": { title: "Settings", description: "System preferences and access control" },
+  "/proxy-pools": { title: "Proxy pools", description: "Outbound addresses that accounts can be sent through" },
+  "/pxpipe": { title: "PXPIPE", description: "Prompt compression service and savings" },
+  "/quota": { title: "Quota", description: "Which upstream accounts are running out, and when they reset" },
+  "/settings": { title: "Settings", description: "Sign-in, routing, network, data and the server itself" },
   "/settings/pricing": {
     title: "Pricing",
-    description: "Per-model price overrides",
+    description: "What each model costs per million tokens",
     breadcrumbs: [{ label: "Settings", href: "/settings" }, { label: "Pricing" }],
   },
-  "/skills": { title: "Agent Skills", description: "Copy a link and paste it to your AI. Nothing to install." },
-  "/token-saver": { title: "Token Saver", description: "Compress prompts and results to cut tokens" },
+  "/skills": { title: "Agent skills", description: "Copy a link and paste it to your AI. Nothing to install." },
+  "/token-saver": { title: "Token saver", description: "Compress prompts and results to cut tokens" },
   "/translator": { title: "Translator", description: "Debug translation between request formats" },
-  "/usage": { title: "Usage", description: "Model tokens, cost, and request history" },
-  "/users": { title: "Accounts", description: "Manage account access and roles" },
+  "/usage": { title: "Usage", description: "What you spent, on which model, with which key" },
+  "/users": { title: "Accounts", description: "Who can use this server, what they have left and what they spend" },
 };
 
 /**
  * Dynamic routes. Each entry gets the regex match and the route prefix, and
  * returns the same shape as a static entry. Ordered most specific first.
  */
+/** Custom providers have generated ids; the page itself shows the name the admin gave. */
+function customProviderName(id) {
+  if (isOpenAICompatibleProvider(id)) return "OpenAI-compatible provider";
+  if (isAnthropicCompatibleProvider(id)) return "Anthropic-compatible provider";
+  return id;
+}
+
+const KIND_DESCRIPTIONS = {
+  embedding: "Providers that turn text into vectors",
+  image: "Providers that draw images from a prompt",
+  imageToText: "Providers that describe or read an image",
+  tts: "Providers that read text aloud",
+  stt: "Providers that write down speech",
+  video: "Providers that make video from a prompt",
+  music: "Providers that make music from a prompt",
+  systemone: "Providers that serve System One models",
+};
+
 const DYNAMIC_ROUTES = [
   {
     // /media-providers/[kind]/[id]
@@ -63,11 +82,10 @@ const DYNAMIC_ROUTES = [
       const kind = MEDIA_PROVIDER_KINDS.find((k) => k.id === kindId);
       const provider = AI_PROVIDERS[providerId];
       return {
-        title: provider?.name || providerId,
+        title: provider?.name || "Custom provider",
         breadcrumbs: [
-          { label: "Media Providers", href: `${prefix}/media-providers/${kindId}` },
           { label: kind?.label || kindId, href: `${prefix}/media-providers/${kindId}` },
-          { label: provider?.name || providerId, image: getProviderIconSrc(providerId) },
+          { label: provider?.name || "Custom provider", image: getProviderIconSrc(providerId) },
         ],
       };
     },
@@ -76,10 +94,10 @@ const DYNAMIC_ROUTES = [
     // /media-providers/combo/[id]
     pattern: /^\/media-providers\/combo\/([^/]+)$/,
     resolve: (_match, prefix) => ({
-      title: "Media Combo",
+      title: "Media combo",
       description: "Fallback order across media providers",
       breadcrumbs: [
-        { label: "Media Providers", href: `${prefix}/media-providers/embedding` },
+        { label: "Media providers", href: `${prefix}/media-providers/embedding` },
         { label: "Combo" },
       ],
     }),
@@ -92,7 +110,7 @@ const DYNAMIC_ROUTES = [
       const kind = MEDIA_PROVIDER_KINDS.find((k) => k.id === kindId);
       return {
         title: kind?.label || kindId,
-        description: `Manage your ${kind?.label || kindId} providers`,
+        description: KIND_DESCRIPTIONS[kindId] || "",
       };
     },
   },
@@ -100,12 +118,13 @@ const DYNAMIC_ROUTES = [
     // /providers/[id]
     pattern: /^\/providers\/([^/]+)$/,
     resolve: ([, providerId], prefix) => {
-      const info = OAUTH_PROVIDERS[providerId] || APIKEY_PROVIDERS[providerId];
+      const info = AI_PROVIDERS[providerId];
+      const name = info?.name || customProviderName(providerId);
       return {
-        title: info?.name || providerId,
+        title: name,
         breadcrumbs: [
           { label: "Providers", href: `${prefix}/providers` },
-          { label: info?.name || providerId, image: getProviderIconSrc(info?.id || providerId) },
+          { label: name, image: getProviderIconSrc(info?.id || providerId) },
         ],
       };
     },
@@ -115,7 +134,7 @@ const DYNAMIC_ROUTES = [
     pattern: /^\/users\/([^/]+)$/,
     resolve: (_match, prefix) => ({
       title: "Account detail",
-      description: "Access, credit, keys, and usage for one account",
+      description: "Balance, keys, usage and access for one account",
       breadcrumbs: [{ label: "Accounts", href: `${prefix}/users` }, { label: "Detail" }],
     }),
   },
@@ -123,9 +142,9 @@ const DYNAMIC_ROUTES = [
     // /cli-tools/[toolId]
     pattern: /^\/cli-tools\/([^/]+)$/,
     resolve: ([, toolId], prefix) => ({
-      title: toolId,
+      title: CLI_TOOLS[toolId]?.name || toolId,
       description: "Configure this tool to route through the gateway",
-      breadcrumbs: [{ label: "CLI Tools", href: `${prefix}/cli-tools` }, { label: toolId }],
+      breadcrumbs: [{ label: "CLI tools", href: `${prefix}/cli-tools` }, { label: CLI_TOOLS[toolId]?.name || toolId }],
     }),
   },
 ];

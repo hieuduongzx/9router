@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Card, Button } from "@/shared/components";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import dynamic from "next/dynamic";
-import { Icon } from "@/shared/components/ui/icon";
+import { ChevronDown, Loader2, TriangleAlert } from "lucide-react";
+
+import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
 import { MONACO_VS_PATH } from "@/shared/constants/monaco";
+import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { useTheme } from "@/shared/hooks/useTheme";
+import { cn } from "@/shared/utils/cn";
 
 const Editor = dynamic(
   () => import("@monaco-editor/react").then((mod) => {
@@ -17,284 +21,233 @@ const Editor = dynamic(
 
 // 7 steps matching requestLogger files exactly
 const STEPS = [
-  { id: 1, label: "Client Request",         file: "1_req_client.json",  lang: "json", desc: "Raw request from client" },
-  { id: 2, label: "Source Body",            file: "2_req_source.json",  lang: "json", desc: "After initial conversion" },
-  { id: 3, label: "OpenAI Intermediate",    file: "3_req_openai.json",  lang: "json", desc: "source → openai" },
-  { id: 4, label: "Target Request",         file: "4_req_target.json",  lang: "json", desc: "openai → target + URL + headers" },
-  { id: 5, label: "Provider Response",      file: "5_res_provider.txt", lang: "text", desc: "Raw SSE from provider" },
-  { id: 6, label: "OpenAI Response",        file: "6_res_openai.txt",   lang: "text", desc: "target → openai (response)" },
-  { id: 7, label: "Client Response",        file: "7_res_client.txt",   lang: "text", desc: "Final response to client" },
+  { id: 1, label: "Client request", file: "1_req_client.json", lang: "json", desc: "What the client sent" },
+  { id: 2, label: "Source body", file: "2_req_source.json", lang: "json", desc: "The body after the first clean-up" },
+  { id: 3, label: "OpenAI request", file: "3_req_openai.json", lang: "json", desc: "Translated to the shared OpenAI format" },
+  { id: 4, label: "Provider request", file: "4_req_target.json", lang: "json", desc: "Address, headers and body in the provider's format" },
+  { id: 5, label: "Provider response", file: "5_res_provider.txt", lang: "text", desc: "The raw stream that came back" },
+  { id: 6, label: "OpenAI response", file: "6_res_openai.txt", lang: "text", desc: "The response in the shared OpenAI format" },
+  { id: 7, label: "Client response", file: "7_res_client.txt", lang: "text", desc: "What the client received" },
 ];
 
 const EDITOR_OPTIONS = {
   minimap: { enabled: false },
-  fontSize: 12,
+  fontSize: 13,
   lineNumbers: "on",
   scrollBeyondLastLine: false,
   wordWrap: "on",
   automaticLayout: true,
 };
 
+const postJson = (url, body) => fetch(url, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const saveFile = (file, content) => postJson("/api/translator/save", { file, content }).catch(() => {});
+
 export default function TranslatorPage() {
+  const { isDark } = useTheme();
+  const { copied, copy } = useCopyToClipboard();
   const [contents, setContents] = useState({});
-  const [expanded, setExpanded] = useState({ 1: true });
-  const [loading, setLoading] = useState({});
+  const [openStep, setOpenStep] = useState(1);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState(null);
   // Detected from step 1: { provider, model, sourceFormat, targetFormat }
   const [meta, setMeta] = useState(null);
 
-  const setLoad = (key, val) => setLoading(prev => ({ ...prev, [key]: val }));
-  const setContent = (id, val) => setContents(prev => ({ ...prev, [id]: val }));
-  const toggle = (id) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+  const setContent = (id, value) => setContents((prev) => ({ ...prev, [id]: value }));
 
-  const openNext = (nextId) => setExpanded(prev => {
-    const next = {};
-    STEPS.forEach(s => { next[s.id] = false; });
-    next[nextId] = true;
-    return next;
+  const run = async (key, stepId, task) => {
+    setBusy(key);
+    setError(null);
+    try {
+      await task();
+    } catch (err) {
+      setError({ stepId, text: err instanceof SyntaxError ? `This is not valid JSON: ${err.message}` : err.message });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const translate = async (step, body) => {
+    const res = await postJson("/api/translator/translate", { step, body });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "The translation failed");
+    return data.result;
+  };
+
+  const detectMeta = async (rawContent) => {
+    const result = await translate(1, JSON.parse(rawContent));
+    setMeta(result);
+    return result;
+  };
+
+  const handleLoad = (step) => run(`load-${step.id}`, step.id, async () => {
+    const res = await fetch(`/api/translator/load?file=${step.file}`);
+    if (res.status === 404) throw new Error("Nothing is recorded for this step yet. Start Router2k with ENABLE_REQUEST_LOGS=true, then send a request.");
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "The recording could not be read");
+    setContent(step.id, data.content);
+    if (step.id === 1) await detectMeta(data.content).catch(() => {});
   });
 
-  // Load file from logs/translator/
-  const handleLoad = async (stepId) => {
-    const step = STEPS.find(s => s.id === stepId);
-    setLoad(`load-${stepId}`, true);
-    try {
-      const res = await fetch(`/api/translator/load?file=${step.file}`);
-      const data = await res.json();
-      if (data.success) {
-        setContent(stepId, data.content);
-        if (stepId === 1) await detectMeta(data.content);
-      } else {
-        alert(data.error || "File not found");
-      }
-    } catch (e) {
-      alert(e.message);
+  // Step 1 to step 3: source format to the OpenAI pivot format
+  const handleToOpenAI = () => run("convert-1", 1, async () => {
+    const raw = contents[1];
+    const body = JSON.parse(raw);
+    saveFile("1_req_client.json", raw);
+    saveFile("2_req_source.json", JSON.stringify({ timestamp: new Date().toISOString(), headers: {}, body: body.body || body }, null, 2));
+    // A pasted request was never loaded from a file, so detect its provider here too.
+    await detectMeta(raw);
+    const result = await translate(2, body);
+    setContent(3, JSON.stringify(result.body, null, 2));
+    setOpenStep(3);
+  });
+
+  // Step 3 to step 4: OpenAI format to the provider's, with URL and headers
+  const handleToTarget = () => run("convert-3", 3, async () => {
+    const raw = contents[3];
+    const openaiBody = JSON.parse(raw);
+    saveFile("3_req_openai.json", raw);
+    const result = await translate(3, { ...openaiBody, provider: meta?.provider, model: meta?.model });
+    // Embed provider + model so Send works even without meta
+    setContent(4, JSON.stringify({ ...result, provider: meta?.provider, model: meta?.model }, null, 2));
+    setOpenStep(4);
+  });
+
+  // Step 4 to step 5: send to the provider through its executor
+  const handleSend = () => run("convert-4", 4, async () => {
+    const raw = contents[4];
+    const step4 = JSON.parse(raw);
+    saveFile("4_req_target.json", raw);
+    const provider = step4.provider || meta?.provider;
+    const model = step4.model || meta?.model;
+    if (!provider || !model) throw new Error("The provider or model is missing. Convert the client request in step 1 first.");
+
+    const res = await postJson("/api/translator/send", { provider, model, body: step4.body || step4 });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(data.error || "The provider refused the request");
     }
-    setLoad(`load-${stepId}`, false);
-  };
 
-  // Step 1: detect provider/format from model field
-  const detectMeta = async (rawContent) => {
-    try {
-      const body = typeof rawContent === "string" ? JSON.parse(rawContent) : rawContent;
-      const res = await fetch("/api/translator/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: 1, body })
-      });
-      const data = await res.json();
-      if (data.success) setMeta(data.result);
-    } catch { /* ignore */ }
-  };
-
-  const save = (file, content) => fetch("/api/translator/save", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ file, content })
-  }).catch(() => {});
-
-  // Step 1 → Step 3: source → OpenAI intermediate
-  const handleToOpenAI = async () => {
-    setLoad("toOpenAI", true);
-    try {
-      const raw = contents[1];
-      const body = JSON.parse(raw);
-      // Save input: 1_req_client.json + 2_req_source.json (body only)
-      save("1_req_client.json", raw);
-      save("2_req_source.json", JSON.stringify({ timestamp: new Date().toISOString(), headers: {}, body: body.body || body }, null, 2));
-
-      const res = await fetch("/api/translator/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: 2, body })
-      });
-      const data = await res.json();
-      if (!data.success) { alert(data.error); return; }
-      const str = JSON.stringify(data.result.body, null, 2);
-      setContent(3, str);
-      openNext(3);
-    } catch (e) { alert(e.message); }
-    setLoad("toOpenAI", false);
-  };
-
-  // Step 3 → Step 4: OpenAI → target + build URL/headers
-  const handleToTarget = async () => {
-    setLoad("toTarget", true);
-    try {
-      const raw = contents[3];
-      const openaiBody = JSON.parse(raw);
-      // Save input: 3_req_openai.json
-      save("3_req_openai.json", raw);
-
-      const res = await fetch("/api/translator/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: 3, body: { ...openaiBody, provider: meta?.provider, model: meta?.model } })
-      });
-      const data = await res.json();
-      if (!data.success) { alert(data.error); return; }
-      // Embed provider + model so Send works even without meta
-      const step4Content = { ...data.result, provider: meta?.provider, model: meta?.model };
-      setContent(4, JSON.stringify(step4Content, null, 2));
-      openNext(4);
-    } catch (e) { alert(e.message); }
-    setLoad("toTarget", false);
-  };
-
-  // Step 4 → Step 5: send to provider via executor
-  const handleSend = async () => {
-    setLoad("send", true);
-    try {
-      const raw = contents[4];
-      const step4 = JSON.parse(raw);
-      // Save input: 4_req_target.json
-      save("4_req_target.json", raw);
-
-      // Read provider/model from step4 content (embedded during build), fallback to meta
-      const provider = step4.provider || meta?.provider;
-      const model = step4.model || meta?.model;
-
-      if (!provider || !model) {
-        alert("Missing provider or model. Please run step 1 first to detect them.");
-        return;
-      }
-
-      const res = await fetch("/api/translator/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, model, body: step4.body || step4 })
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: res.statusText }));
-        alert(err.error || "Send failed");
-        return;
-      }
-
-      // Accumulate streaming response
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let full = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        full += decoder.decode(value, { stream: true });
-      }
-
-      setContent(5, full);
-      openNext(5);
-
-      // Save to logs/translator/5_res_provider.txt
-      await fetch("/api/translator/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file: "5_res_provider.txt", content: full })
-      });
-    } catch (e) {
-      alert(e.message);
-    } finally {
-      setLoad("send", false);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      full += decoder.decode(value, { stream: true });
     }
-  };
+    setContent(5, full);
+    setOpenStep(5);
+    await saveFile("5_res_provider.txt", full);
+  });
 
-  const { copy } = useCopyToClipboard();
+  const handleFormat = (id) => run(`format-${id}`, id, async () => {
+    setContent(id, JSON.stringify(JSON.parse(contents[id]), null, 2));
+  });
 
-  const handleCopy = async (id) => {
-    if (!contents[id]) return;
-    copy(contents[id], `translator-step-${id}`);
-  };
-
-  const handleFormat = (id) => {
-    try {
-      const obj = JSON.parse(contents[id]);
-      setContent(id, JSON.stringify(obj, null, 2));
-    } catch { /* not JSON, skip */ }
-  };
-
-  // Render action button per step
-  const getAction = (stepId) => {
-    if (stepId === 1) return <Button size="sm" icon="arrow_forward" loading={loading["toOpenAI"]} onClick={handleToOpenAI}>→ OpenAI</Button>;
-    if (stepId === 3) return <Button size="sm" icon="arrow_forward" loading={loading["toTarget"]} onClick={handleToTarget}>→ Target</Button>;
-    if (stepId === 4) return <Button size="sm" icon="send" loading={loading["send"]} onClick={handleSend}>Send</Button>;
-    return null;
+  const actions = {
+    1: { label: "Convert to OpenAI", onClick: handleToOpenAI },
+    3: { label: "Convert for the provider", onClick: handleToTarget },
+    4: { label: "Send to the provider", onClick: handleSend },
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      {/* Title lives in the shared Header; only the sub-line stays here. */}
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Replay request flow — matches log files</p>
-        {meta && (
-          <div className="flex items-center gap-2 flex-wrap justify-end">
-            <MetaBadge label="src" value={meta.sourceFormat} />
-            <Icon name="arrow_forward" className="text-muted-foreground size-[14px]" />
-            <MetaBadge label="dst" value={meta.targetFormat} />
-            <MetaBadge label="provider" value={meta.provider} />
-            <MetaBadge label="model" value={meta.model} />
-          </div>
-        )}
-      </div>
+    <div className="grid min-w-0 gap-6">
+      <p className="max-w-[75ch] text-sm text-muted-foreground">
+        Paste a request in step 1, or load the last one recorded, then follow it through each conversion. You can edit any step before moving on.
+      </p>
 
-      {STEPS.map((step) => {
-        const action = getAction(step.id);
-        const isExpanded = !!expanded[step.id];
-        const content = contents[step.id] || "";
+      {meta ? (
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-y py-4 lg:grid-cols-4">
+          {[
+            ["Client format", meta.sourceFormat],
+            ["Provider format", meta.targetFormat],
+            ["Provider", meta.provider],
+            ["Model", meta.model],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-[13px] text-muted-foreground">{label}</dt>
+              <dd className="mt-0.5 break-words text-sm font-semibold" data-i18n-skip="true">{value || "–"}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
 
-        return (
-          <Card key={step.id}>
-            <div className="p-4 space-y-3">
-              {/* Step header */}
-              <div className="flex items-center justify-between">
-                <button onClick={() => toggle(step.id)} className="flex items-center gap-2 flex-1 text-left group">
-                  <Icon name={isExpanded ? "expand_more" : "chevron_right"} className="size-[20px] text-muted-foreground group-hover:text-primary transition-colors" />
-                  <span className="text-xs font-mono text-muted-foreground/60 w-4">{step.id}</span>
-                  <h3 className="font-mono text-sm font-semibold text-foreground">{step.label}</h3>
-                  <span className="text-xs text-muted-foreground/60 font-mono">{step.file}</span>
-                  {content && <span className="text-xs font-mono text-[var(--color-chip-cost)]">({content.length} chars)</span>}
+      <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+        {STEPS.map((step) => {
+          const open = openStep === step.id;
+          const content = contents[step.id] || "";
+          const action = actions[step.id];
+          const panelId = `translator-step-${step.id}`;
+          return (
+            <li key={step.id}>
+              <h2>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => setOpenStep(open ? null : step.id)}
+                  className="flex min-h-14 w-full items-center gap-4 px-5 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-6"
+                >
+                  <span className="w-4 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">{step.id}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{step.label}</span>
+                    <span className="block text-[13px] text-muted-foreground">{step.desc}</span>
+                  </span>
+                  {content ? <span className="text-[13px] text-muted-foreground max-sm:hidden">{content.length.toLocaleString()} characters</span> : null}
+                  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
                 </button>
-                {!isExpanded && (
-                  <div className="flex gap-1 shrink-0">
-                    <Button size="sm" variant="ghost" icon="folder_open" loading={loading[`load-${step.id}`]} onClick={() => handleLoad(step.id)} />
-                    {action}
-                  </div>
-                )}
-              </div>
-
-              {/* Expanded content */}
-              {isExpanded && (
-                <>
-                  <div className="border border-border overflow-hidden">
+              </h2>
+              {open ? (
+                <div id={panelId} className="grid gap-3 px-5 pb-5 sm:px-6">
+                  {step.id === 4 ? (
+                    <Alert variant="warning" role="note">
+                      <TriangleAlert aria-hidden />
+                      <AlertDescription>Keys and tokens are hidden here. The body can still hold your own text, so check it before you share it.</AlertDescription>
+                    </Alert>
+                  ) : null}
+                  <div className="overflow-hidden rounded-lg border">
                     <Editor
                       height="400px"
-                      defaultLanguage={step.lang === "text" ? "plaintext" : "json"}
+                      language={step.lang === "json" ? "json" : "plaintext"}
                       value={content}
-                      onChange={(v) => {
-                        setContent(step.id, v || "");
-                        if (step.id === 1) detectMeta(v || "");
-                      }}
-                      theme="vs-dark"
+                      onChange={(value) => setContent(step.id, value || "")}
+                      theme={isDark ? "vs-dark" : "light"}
                       options={EDITOR_OPTIONS}
+                      loading={<span className="text-sm text-muted-foreground">Loading the editor</span>}
                     />
                   </div>
-                  <div className="flex gap-2 flex-wrap">
-                    <Button size="sm" variant="outline" icon="folder_open" loading={loading[`load-${step.id}`]} onClick={() => handleLoad(step.id)}>Load</Button>
-                    <Button size="sm" variant="outline" icon="data_object" onClick={() => handleFormat(step.id)}>Format</Button>
-                    <Button size="sm" variant="outline" icon="content_copy" onClick={() => handleCopy(step.id)}>Copy</Button>
-                    {action}
+                  {error?.stepId === step.id ? (
+                    <Alert variant="destructive"><AlertDescription className="break-words">{error.text}</AlertDescription></Alert>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {action ? (
+                      <Button type="button" onClick={action.onClick} disabled={!content.trim() || Boolean(busy)}>
+                        {busy === `convert-${step.id}` ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                        <span>{action.label}</span>
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="outline" onClick={() => handleLoad(step)} disabled={Boolean(busy)}>
+                      {busy === `load-${step.id}` ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                      <span>Load last recorded</span>
+                    </Button>
+                    {step.lang === "json" ? (
+                      <Button type="button" variant="ghost" onClick={() => handleFormat(step.id)} disabled={!content.trim() || Boolean(busy)}>Format</Button>
+                    ) : null}
+                    <Button type="button" variant="ghost" onClick={() => copy(content, panelId)} disabled={!content}>
+                      {copied === panelId ? "Copied" : "Copy"}
+                    </Button>
                   </div>
-                </>
-              )}
-            </div>
-          </Card>
-        );
-      })}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </div>
-  );
-}
-
-function MetaBadge({ label, value }) {
-  return (
-    <span className="inline-flex items-center gap-1 border border-border bg-surface-2 px-2 py-0.5 rounded-sm text-xs font-mono text-foreground">
-      <span className="text-muted-foreground/70 text-[10px] uppercase tracking-wide">{label}:</span>{value}
-    </span>
   );
 }

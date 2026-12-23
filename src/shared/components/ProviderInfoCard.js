@@ -1,83 +1,70 @@
 "use client";
 
-import Card from "./Card";
-import { Icon } from "@/shared/components/ui/icon";
+import PropTypes from "prop-types";
+import { ExternalLink } from "lucide-react";
 
-// Only show fields user actually cares about
-const FIELD_SCHEMA = {
-  mode:             { label: "Mode",       format: (v) => v },
-  defaultModel:     { label: "Model",      format: (v) => v, mono: true },
-  baseUrl:          { label: "Endpoint",   format: (v) => v, isLink: true, mono: true },
-  costPerQuery:     { label: "Cost / call", format: (v) => v === 0 ? "Free" : `$${v.toFixed(4)}` },
-  pricingUrl:       { label: "Pricing",    format: () => "View pricing", isLink: true },
-  freeTier:         { label: "Free tier",  format: (v) => v },
-  freeMonthlyQuota: { label: "Free quota",  format: (v) => v === 0 ? "—" : v >= 999999 ? "Unlimited" : `${v.toLocaleString()} / mo` },
-  searchTypes:      { label: "Types",      format: (v) => v.join(", ") },
-  formats:          { label: "Formats",    format: (v) => v.join(", ") },
-  maxMaxResults:    { label: "Max results", format: (v) => v },
-  maxCharacters:    { label: "Max chars",  format: (v) => v.toLocaleString() },
+const FIELDS = {
+  mode: { label: "Mode" },
+  defaultModel: { label: "Model", code: true },
+  baseUrl: { label: "Endpoint", code: true, isLink: true },
+  costPerQuery: { label: "Cost per call", format: (value) => (value === 0 ? "Free" : `$${value.toFixed(4)}`) },
+  pricingUrl: { label: "Pricing", format: () => "View pricing", isLink: true },
+  freeTier: { label: "Free tier" },
+  freeMonthlyQuota: {
+    label: "Free quota",
+    format: (value) => (value === 0 ? "None" : value >= 999999 ? "Unlimited" : `${value.toLocaleString()} a month`),
+  },
+  searchTypes: { label: "Types", format: (value) => value.join(", ") },
+  formats: { label: "Formats", format: (value) => value.join(", ") },
+  maxMaxResults: { label: "Max results" },
+  maxCharacters: { label: "Max characters", format: (value) => value.toLocaleString() },
 };
 
-export default function ProviderInfoCard({ config, provider, title = "Provider Info" }) {
+const LINK_CLASS = "rounded-sm font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60";
+
+/** What a media provider offers and costs, as label and value pairs. */
+export default function ProviderInfoCard({ config, provider, title = "About this provider" }) {
   if (!config) return null;
 
-  const rows = Object.entries(FIELD_SCHEMA)
-    .filter(([key]) => config[key] !== undefined && config[key] !== null && config[key] !== "")
-    .map(([key, schema]) => ({
-      key,
-      label: schema.label,
-      value: schema.format(config[key]),
-      isLink: schema.isLink,
-      mono: schema.mono,
-      raw: config[key],
-    }));
-
-  const signupUrl = provider?.notice?.apiKeyUrl || provider?.website;
-  const noticeText = provider?.notice?.text;
+  const rows = Object.entries(FIELDS).filter(([key]) => config[key] !== undefined && config[key] !== null && config[key] !== "");
+  const keyUrl = provider?.notice?.apiKeyUrl;
+  const linkUrl = keyUrl || provider?.website;
+  const notice = provider?.notice?.text;
 
   return (
-    <Card>
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {signupUrl && (
-          <a
-            href={signupUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-          >
-            <Icon name="open_in_new" className="size-3.5" />
-            Get API Key
+    <section className="rounded-xl border bg-card p-4 sm:p-5">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {linkUrl ? (
+          <a href={linkUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-sm ${LINK_CLASS}`}>
+            {keyUrl ? "Get an API key" : "Provider website"}
+            <ExternalLink aria-hidden className="size-3.5" />
           </a>
-        )}
+        ) : null}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
-        {rows.map((r) => (
-          <div key={r.key} className="flex items-center gap-3 min-w-0">
-            <span className="text-xs text-muted-foreground w-28 shrink-0">{r.label}</span>
-            {r.isLink ? (
-              <a
-                href={r.raw}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`text-sm text-primary hover:underline truncate ${r.mono ? "font-mono" : ""}`}
-              >
-                {r.value}
-              </a>
-            ) : (
-              <span className={`text-sm text-foreground truncate ${r.mono ? "font-mono" : ""}`}>
-                {r.value}
-              </span>
-            )}
-          </div>
-        ))}
-        {noticeText && (
-          <div className="flex items-start gap-3 min-w-0 sm:col-span-2">
-            <span className="text-xs text-muted-foreground w-28 shrink-0 mt-0.5">Notice</span>
-            <span className="text-sm text-foreground leading-relaxed">{noticeText}</span>
-          </div>
-        )}
-      </div>
-    </Card>
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+        {rows.map(([key, { label, format, code, isLink }]) => {
+          const text = format ? format(config[key]) : config[key];
+          const valueClass = code ? "font-mono text-[13px] [overflow-wrap:anywhere]" : "break-words";
+          return (
+            <div key={key} className={`grid min-w-0 grid-cols-[8rem_1fr] items-baseline gap-3 ${code ? "sm:col-span-2" : ""}`}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0">
+                {isLink && /^https?:\/\//.test(config[key]) ? (
+                  <a href={config[key]} target="_blank" rel="noopener noreferrer" className={`${valueClass} ${LINK_CLASS}`}>{text}</a>
+                ) : <span className={valueClass}>{text}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {notice ? <p className="mt-4 max-w-[75ch] text-sm text-muted-foreground">{notice}</p> : null}
+    </section>
   );
 }
+
+ProviderInfoCard.propTypes = {
+  config: PropTypes.object,
+  provider: PropTypes.object,
+  title: PropTypes.string,
+};

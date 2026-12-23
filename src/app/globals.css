@@ -174,21 +174,6 @@
   --color-chip-cost: var(--chip-cost);
   --color-chip-danger: var(--chip-danger);
   --color-chip-info: var(--chip-info);
-
-  /* ---- Legacy aliases. Do NOT use in new markup. ---- */
-  --color-bg: var(--background);
-  --color-bg-alt: var(--muted);
-  --color-surface: var(--card);
-  --color-surface-2: var(--muted);
-  --color-surface-3: var(--border);
-  --color-text: var(--foreground);
-  --color-text-main: var(--foreground);
-  --color-text-muted: var(--muted-foreground);
-  --color-text-subtle: var(--muted-foreground);
-  --color-border-subtle: var(--border);
-  --color-danger: var(--destructive);
-  --color-error: var(--destructive);
-  --color-primary-hover: var(--primary);
 }
 
 @layer base {
@@ -210,6 +195,11 @@
     caret-color: var(--color-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Chrome draws the clear button in its own blue. */
+  input[type="search"]::-webkit-search-cancel-button {
+    filter: grayscale(1);
   }
 
   ::selection {

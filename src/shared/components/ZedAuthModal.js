@@ -1,11 +1,18 @@
 "use client";
-import { Icon } from "@/shared/components/ui/icon";
-
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import PropTypes from "prop-types";
-import { Modal, Button, Input } from "@/shared/components";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import Button from "./Button";
+import Input from "./Input";
+import ConnectDialog, {
+  ConnectError,
+  ConnectFailure,
+  ConnectFallback,
+  ConnectNotice,
+  ConnectSuccess,
+  ConnectWaiting,
+  SignInLink,
+} from "./ConnectDialog";
 
 /**
  * Zed Connect modal (Codex-style):
@@ -27,7 +34,6 @@ export default function ZedAuthModal({ isOpen, providerInfo, onSuccess, onClose 
   const isOpenRef = useRef(isOpen);
   const onSuccessRef = useRef(onSuccess);
   const onCloseRef = useRef(onClose);
-  const { copied, copy } = useCopyToClipboard();
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -290,116 +296,90 @@ export default function ZedAuthModal({ isOpen, providerInfo, onSuccess, onClose 
     onClose();
   };
 
-  const title = `Connect ${providerInfo?.name || "Zed"}`;
-  const showBrowserUi = phase === "browser" || phase === "error" || phase === "ide-found";
+  const restart = () => {
+    setPhase("browser");
+    startBrowserFlow();
+  };
+  const openPopup = () => {
+    popupRef.current = window.open(authData?.authUrl, "oauth_popup_zed", "width=600,height=700");
+  };
 
   return (
-    <Modal isOpen={isOpen} title={title} onClose={handleClose} size="lg">
-      <div className="flex flex-col gap-4">
-        {(phase === "booting" || phase === "importing") && (
-          <div className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-sidebar/50">
-            <Icon name="progress_activity" className="inline-block h-[1em] w-[1em] align-middle text-base text-primary animate-spin" />
-            <span className="text-sm">
-              {phase === "importing"
-                ? "Importing session from Zed IDE…"
-                : "Detecting Zed IDE session…"}
-            </span>
-          </div>
-        )}
-
-        {phase === "ide-found" && ideSession && (
-          <div className="space-y-3">
-            <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg border border-green-200 dark:border-green-800">
-              <div className="flex gap-2">
-                <Icon name="check_circle" className="inline-block h-[1em] w-[1em] align-middle text-green-600 dark:text-green-400" />
-                <p className="text-sm text-green-800 dark:text-green-200">
-                  Zed IDE session detected (user {ideSession.userId}). Import failed — retry or use browser sign-in below.
-                </p>
-              </div>
-            </div>
-            <Button onClick={() => importIdeSession(ideSession)} fullWidth disabled={busy}>
-              {busy ? "Importing…" : "Import from Zed IDE"}
-            </Button>
-          </div>
-        )}
-
-        {phase === "success" && (
-          <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg border border-green-200 dark:border-green-800 text-sm text-green-800 dark:text-green-200">
-            Connected successfully.
-          </div>
-        )}
-
-        {showBrowserUi && (
+    <ConnectDialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      providerId="zed"
+      name={providerInfo?.name || "Zed"}
+      description="Uses the session of the Zed app on this machine if there is one. Otherwise you approve access on zed.dev."
+      footer={
+        phase === "success" ? null : (
           <>
-            <div className="flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-sidebar/50">
-              <Icon name="progress_activity" className="inline-block h-[1em] w-[1em] align-middle text-base text-primary animate-spin" />
-              <span className="text-sm">Waiting for popup authorization…</span>
-            </div>
-
-            <div className="flex items-center gap-3 my-1">
-              <div className="flex-1 h-px bg-border" />
-              <span className="text-xs text-text-muted uppercase tracking-wider">
-                Or paste callback URL manually
-              </span>
-              <div className="flex-1 h-px bg-border" />
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <p className="text-sm font-medium mb-2">Step 1: Open this URL in your browser</p>
-                <div className="flex gap-2">
-                  <Input
-                    value={authData?.authUrl || ""}
-                    readOnly
-                    className="flex-1 font-mono text-xs"
-                  />
-                  <Button
-                    variant="secondary"
-                    icon={copied === "auth_url" ? "check" : "content_copy"}
-                    onClick={() => copy(authData?.authUrl, "auth_url")}
-                    disabled={!authData?.authUrl}
-                  >
-                    Copy
-                  </Button>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium mb-2">Step 2: Paste the callback URL here</p>
-                <p className="text-xs text-text-muted mb-2">
-                  After authorization, copy the full URL from your browser (or the local callback page).
-                </p>
-                <Input
-                  value={callbackUrl}
-                  onChange={(e) => setCallbackUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:.../?user_id=...&access_token=..."
-                  className="font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <div className="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800">
-                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <Button
-                onClick={handleManualCallback}
-                fullWidth
-                disabled={busy || !callbackUrl.trim() || !authData}
-              >
-                {busy ? "Connecting…" : "Connect"}
-              </Button>
-              <Button onClick={handleClose} variant="ghost" fullWidth>
-                Cancel
-              </Button>
-            </div>
+            <Button variant="outline" onClick={handleClose}>Cancel</Button>
+            {phase === "error" ? <Button onClick={restart}>Try again</Button> : null}
           </>
-        )}
-      </div>
-    </Modal>
+        )
+      }
+    >
+      {phase === "booting" ? <ConnectWaiting>Looking for a Zed session on this machine</ConnectWaiting> : null}
+      {phase === "importing" ? <ConnectWaiting>Importing the session from Zed</ConnectWaiting> : null}
+      {phase === "success" ? <ConnectSuccess name={providerInfo?.name || "Zed"} /> : null}
+      {phase === "error" ? <ConnectFailure message={error} /> : null}
+
+      {phase === "ide-found" && ideSession ? (
+        <ConnectNotice
+          tone="warning"
+          title="The Zed session on this machine could not be imported"
+          action={
+            <Button variant="outline" size="sm" onClick={() => importIdeSession(ideSession)} loading={busy}>
+              <span>Import again</span>
+            </Button>
+          }
+        >
+          <p>Try once more, or sign in with the browser below.</p>
+          {error ? <p>{error}</p> : null}
+        </ConnectNotice>
+      ) : null}
+
+      {phase === "browser" || phase === "ide-found" ? (
+        <>
+          {phase === "browser" && error ? (
+            <ConnectError>{error}</ConnectError>
+          ) : (
+            <ConnectWaiting hint="This dialog updates by itself once you approve.">
+              {authData ? "Waiting for your approval in the sign-in window" : "Preparing the sign-in page"}
+            </ConnectWaiting>
+          )}
+          {authData ? (
+            <>
+              <SignInLink url={authData.authUrl} onOpen={openPopup} openLabel="Reopen sign-in window" />
+              <ConnectFallback>
+                <form
+                  className="flex flex-col gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleManualCallback();
+                  }}
+                >
+                  <Input
+                    label="Address of that page"
+                    hint="Copy the whole address from the browser's address bar, even if the page shows an error. It carries the approval."
+                    value={callbackUrl}
+                    onChange={(event) => setCallbackUrl(event.target.value)}
+                    placeholder="http://127.0.0.1:.../?user_id=...&access_token=..."
+                    inputClassName="font-mono text-[13px]"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <Button type="submit" className="self-start" loading={busy} disabled={!callbackUrl.trim()}>Connect</Button>
+                </form>
+              </ConnectFallback>
+            </>
+          ) : phase === "browser" && error ? (
+            <Button className="self-start" onClick={restart}>Try again</Button>
+          ) : null}
+        </>
+      ) : null}
+    </ConnectDialog>
   );
 }
 

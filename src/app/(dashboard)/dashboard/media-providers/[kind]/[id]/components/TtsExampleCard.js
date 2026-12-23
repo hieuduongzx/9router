@@ -1,704 +1,276 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card } from "@/shared/components";
-import { AI_PROVIDERS, getProviderAlias } from "@/shared/constants/providers";
-import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { TTS_PROVIDER_CONFIG } from "@/shared/constants/ttsProviders";
-import { translate } from "@/i18n/runtime";
-import { getTtsVoicesForModel } from "open-sse/config/ttsModels.js";
-import { GOOGLE_TTS_LANGUAGES } from "open-sse/config/googleTtsLanguages.js";
-import { Row } from "./exampleShared";
-import { Icon } from "@/shared/components/ui/icon";
+import { useEffect, useState } from "react";
+import PropTypes from "prop-types";
+import { ChevronDown } from "lucide-react";
 
-const DEFAULT_TTS_RESPONSE_EXAMPLE = `// Audio will appear here after running.
-// Example JSON response (response_format=json):
-{
+import { Button } from "@/shared/components/ui/button";
+import { Textarea } from "@/shared/components/ui/textarea";
+import { getModelKind, getModelsByProviderId } from "@/shared/constants/models";
+import { AI_PROVIDERS, getProviderAlias } from "@/shared/constants/providers";
+import { TTS_PROVIDER_CONFIG } from "@/shared/constants/ttsProviders";
+import { GOOGLE_TTS_LANGUAGES } from "open-sse/config/googleTtsLanguages.js";
+import { getTtsVoicesForModel } from "open-sse/config/ttsModels.js";
+import {
+  DownloadLink,
+  Field,
+  RequestSection,
+  ResponseSection,
+  SelectField,
+  TextField,
+  TryItCard,
+  assertOk,
+  shellQuote,
+  shortenBase64,
+  useTryIt,
+} from "./exampleShared";
+import { pcmToWavBlob } from "./ttsAudio";
+import TtsLanguagePicker from "./TtsLanguagePicker";
+
+const DEFAULT_FORMATS = [
+  { value: "mp3", label: "MP3" },
+  { value: "json", label: "JSON with base64 audio" },
+];
+const SAMPLE = `{
   "format": "mp3",
-  "audio": "//NExAANaAIIAUAAANNNNNNNN..." // base64 encoded MP3
+  "audio": "//NExAANaAIIAUAAANNNNNNNN..."
 }`;
 
-function pcmToWavBlob(pcmArrayBuffer, sampleRate = 24000, numChannels = 1) {
-  const bytesPerSample = 2; // 16-bit
-  const blockAlign = numChannels * bytesPerSample;
-  const byteRate = sampleRate * blockAlign;
-  const dataSize = pcmArrayBuffer.byteLength;
-  const buffer = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(buffer);
+const ttsVoicesOf = (key) => getModelsByProviderId(key).filter((item) => getModelKind(item) === "tts");
 
-  function writeString(offset, string) {
-    for (let i = 0; i < string.length; i++) {
-      view.setUint8(offset + i, string.charCodeAt(i));
-    }
+function modelsFor(providerId, config) {
+  const registered = ttsVoicesOf(providerId);
+  if (registered.length > 0) return registered;
+  const listed = config.modelKey ? getModelsByProviderId(config.modelKey) : [];
+  return listed?.length ? listed : AI_PROVIDERS[providerId]?.ttsConfig?.models || [];
+}
+
+function firstModel(providerId, config) {
+  const configured = AI_PROVIDERS[providerId]?.ttsConfig?.models;
+  if (configured?.length) return configured[0].id;
+  return config.hasModelSelector && config.modelKey ? getModelsByProviderId(config.modelKey)?.[0]?.id || "" : "";
+}
+
+/** Voices known before asking a provider. The ones grouped by language are loaded by the picker. */
+function builtinVoices(providerId, config, model) {
+  if (config.voiceSource !== "hardcoded") return [];
+  if (config.voicesPerModel && model) return getTtsVoicesForModel(providerId, model) || [];
+  return ttsVoicesOf(config.voiceKey || providerId);
+}
+
+function initialState(providerId, config) {
+  const model = firstModel(providerId, config);
+  const voices = builtinVoices(providerId, config, model);
+  if (config.hasBrowseButton && voices.length > 0) {
+    // Google: every "voice" is a language, so start on English and offer the rest in the picker.
+    const start = voices.find((voice) => voice.id === "en") || voices[0];
+    return { model, language: { code: start.id, name: start.name }, voices: [start], voice: start.id };
   }
+  return { model, language: null, voices, voice: voices[0]?.id || config.defaultVoiceId || "" };
+}
 
-  writeString(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
-  writeString(8, "WAVE");
-  writeString(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM format
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, 16, true); // 16-bit
-  writeString(36, "data");
-  view.setUint32(40, dataSize, true);
-
-  new Uint8Array(buffer, 44).set(new Uint8Array(pcmArrayBuffer));
-  return new Blob([buffer], { type: "audio/wav" });
+function voiceLabel(voice) {
+  const details = [voice.language, voice.gender, voice.free_users_allowed === true ? "free plan" : voice.free_users_allowed === false ? "paid plan" : ""];
+  const text = details.filter(Boolean).join(", ");
+  return text ? `${voice.name || voice.id} (${text})` : voice.name || voice.id;
 }
 
 export function TtsExampleCard({ providerId }) {
-  const providerAlias = getProviderAlias(providerId);
+  const alias = getProviderAlias(providerId);
   const config = TTS_PROVIDER_CONFIG[providerId] || TTS_PROVIDER_CONFIG["edge-tts"];
-  const formatOptions = config.formatOptions || [
-    { value: "mp3", label: "MP3 (Binary)" },
-    { value: "json", label: "JSON (Base64)" },
-  ];
+  const isSelfHosted = providerId === "selfhosted-tts";
+  const isOllama = providerId === "ollama-local";
+  const formats = config.formatOptions || DEFAULT_FORMATS;
 
-  // Voice state
-  const [selectedVoice, setSelectedVoice]     = useState(config.defaultVoiceId || "");
-  const [selectedVoiceName, setSelectedVoiceName] = useState("");
-  const [voiceId, setVoiceId]               = useState(config.defaultVoiceId || ""); // editable voice id (elevenlabs/config providers)
-  // Voices shown below Voice row after language selected
-  const [countryVoices, setCountryVoices]     = useState([]);
-  const [selectedLang, setSelectedLang]       = useState("");
-  const [selectedModel, setSelectedModel]     = useState(() => {
-    const cfgModels = AI_PROVIDERS[providerId]?.ttsConfig?.models;
-    if (cfgModels?.length) return cfgModels[0].id;
-    if (config.hasModelSelector && config.modelKey) {
-      const models = getModelsByProviderId(config.modelKey);
-      return models?.[0]?.id || "";
-    }
-    return "";
-  });
-
-  // Live model list (providers with config.modelsEndpoint); null → static list below
+  const tryIt = useTryIt();
+  const [setup, setSetup] = useState(() => initialState(providerId, config));
   const [liveModels, setLiveModels] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [input, setInput] = useState("Hello, this is a text to speech test.");
+  const [style, setStyle] = useState("");
+  const [languageHint, setLanguageHint] = useState("");
+  const [format, setFormat] = useState(config.defaultFormat || formats[0].value);
+  // { url to play, download when the played file is only a wrapped copy, json }
+  const [result, setResult] = useState(null);
+
   useEffect(() => {
-    if (!config.modelsEndpoint) return;
-    let cancelled = false;
+    if (!config.modelsEndpoint) return undefined;
+    let alive = true;
     fetch(config.modelsEndpoint)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!cancelled && d?.source === "live" && d.models?.length) setLiveModels(d.models); })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => {
+        if (alive && body?.source === "live" && body.models?.length) setLiveModels(body.models);
+      })
       .catch(() => {});
-    return () => { cancelled = true; };
-  }, [providerId, config.modelsEndpoint]);
+    return () => {
+      alive = false;
+    };
+  }, [config.modelsEndpoint]);
 
-  // Form state
-  const [input, setInput]               = useState("Hello, this is a text to speech test.");
-  const [style, setStyle]               = useState(""); // style/voice instructions (e.g. MiMo voicedesign)
-  const [apiKey, setApiKey]             = useState("");
-  const [localEndpoint, setLocalEndpoint]   = useState("");
-  const [responseFormat, setResponseFormat] = useState(() => config.defaultFormat || config.formatOptions?.[0]?.value || "mp3");
-  const [audioUrl, setAudioUrl]         = useState("");
-  const [downloadUrl, setDownloadUrl]   = useState("");
-  const [jsonResponse, setJsonResponse] = useState(null); // Store JSON response
-  const [running, setRunning]           = useState(false);
-  const [error, setError]               = useState("");
-  const [latency, setLatency]           = useState(null);
-  const { copied: copiedCurl, copy: copyCurl } = useCopyToClipboard();
+  useEffect(
+    () => () => {
+      for (const url of new Set([result?.url, result?.download])) if (url) URL.revokeObjectURL(url);
+    },
+    [result],
+  );
 
-  // Country picker modal state
-  const [modalOpen, setModalOpen]           = useState(false);
-  const [languages, setLanguages]           = useState([]);
-  const [modalLoading, setModalLoading]     = useState(false);
-  const [modalSearch, setModalSearch]       = useState("");
-  const [modalError, setModalError]         = useState("");
-  const [byLang, setByLang]                 = useState({});
-  // Language hint (e.g. Gemini/MiMo): guides the spoken language without affecting voice selection
-  const [languageHint, setLanguageHint]     = useState("");
-  // Number of stored provider connections (shown when no dashboard API key)
-  const [connectionCount, setConnectionCount] = useState(0);
+  const models = liveModels || modelsFor(providerId, config);
+  const model = liveModels && !liveModels.some((item) => item.id === setup.model) ? liveModels[0].id : setup.model;
+  const voice = setup.voice.trim();
 
-  useEffect(() => {
-    setLocalEndpoint(window.location.origin);
-    fetch("/api/keys")
-      .then((r) => r.json())
-      .then((d) => { setApiKey((d.keys || []).find((k) => k.isActive !== false)?.key || ""); })
-      .catch(() => {});
-    fetch("/api/providers", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => { setConnectionCount((d.connections || []).filter((c) => c.provider === providerId && c.isActive !== false).length); })
-      .catch(() => {});
+  const chooseModel = (next) =>
+    setSetup((current) => {
+      if (!config.voicesPerModel) return { ...current, model: next };
+      // A model without preset voices (voice design, voice cloning) must not keep the last one.
+      const voices = getTtsVoicesForModel(providerId, next) || [];
+      return { ...current, model: next, voices, voice: voices[0]?.id || "" };
+    });
+  const chooseVoice = (next) => setSetup((current) => ({ ...current, voice: next }));
 
-    // Re-initialize model and voice state when providerId changes
-    const initialModel = (() => {
-      const cfgModels = AI_PROVIDERS[providerId]?.ttsConfig?.models;
-      if (cfgModels?.length) return cfgModels[0].id;
-      if (config.hasModelSelector && config.modelKey) {
-        const models = getModelsByProviderId(config.modelKey);
-        return models?.[0]?.id || "";
-      }
-      return "";
-    })();
-    setSelectedModel(initialModel);
-    setVoiceId(config.defaultVoiceId || "");
-    setSelectedVoice(config.defaultVoiceId || "");
-    setSelectedVoiceName("");
-    setCountryVoices([]);
-    setSelectedLang("");
-    setResponseFormat(config.defaultFormat || config.formatOptions?.[0]?.value || "mp3");
-    setAudioUrl("");
-    setDownloadUrl("");
-
-    // Pre-select default voice based on provider config
+  const loadLanguages = async () => {
     if (config.voiceSource === "hardcoded") {
-      const defaultModel = initialModel;
-      // Use per-model voices if available, else flat list
-      const voices = (config.voicesPerModel && defaultModel)
-        ? (getTtsVoicesForModel(providerId, defaultModel) || [])
-        : getModelsByProviderId(config.voiceKey || providerId).filter((m) => getModelKind(m) === "tts");
-      if (voices.length) {
-        if (config.hasBrowseButton) {
-          // Google TTS: pre-select "en" (English) as default, show as single voice chip
-          const defaultVoice = voices.find((v) => v.id === "en") || voices[0];
-          setSelectedLang(defaultVoice.id);
-          setSelectedVoice(defaultVoice.id);
-          setSelectedVoiceName(defaultVoice.name);
-          setCountryVoices([{ id: defaultVoice.id, name: defaultVoice.name }]);
-        } else {
-          // OpenAI/OpenRouter: set voice chips directly (no language picker)
-          setCountryVoices(voices);
-          setSelectedVoice(voices[0].id);
-          setSelectedVoiceName(voices[0].name || voices[0].id);
-          if (config.hasVoiceIdInput) setVoiceId(voices[0].id);
-        }
-      }
+      return ttsVoicesOf(config.voiceKey || providerId)
+        .map((item) => ({ code: item.id, name: item.name, voices: [item] }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     }
-    // api-language (edge-tts, local-device, elevenlabs): NO default load, wait for user to pick language
-    // config (nvidia, hyperbolic, deepgram, huggingface, cartesia, playht, coqui, tortoise, inworld, qwen):
-    // use ttsConfig.models for model selector; voice is empty by default (backend uses provider default)
-  }, [providerId]);
-
-  // Update voices when model changes (voicesPerModel providers)
-  useEffect(() => {
-    if (!config.voicesPerModel || !selectedModel) return;
-    const voices = getTtsVoicesForModel(providerId, selectedModel) || [];
-    setCountryVoices(voices);
-    if (voices.length) {
-      setSelectedVoice(voices[0].id);
-      setSelectedVoiceName(voices[0].name || voices[0].id);
-    } else {
-      // Model has no preset voices (voicedesign/voiceclone) — drop stale voice
-      setSelectedVoice("");
-      setSelectedVoiceName("");
-    }
-  }, [selectedModel]);
-
-  // Open modal — load language list
-  const openModal = async () => {
-    setModalOpen(true);
-    setModalSearch("");
-    setModalError("");
-    if (languages.length) return; // already loaded
-    setModalLoading(true);
-    try {
-      if (config.voiceSource === "hardcoded") {
-        // Build languages/byLang from static providerModels data
-        const voiceKey = config.voiceKey || providerId;
-        const voices = getModelsByProviderId(voiceKey).filter((m) => getModelKind(m) === "tts");
-        const byLangMap = {};
-        for (const v of voices) {
-          if (!byLangMap[v.id]) byLangMap[v.id] = { code: v.id, name: v.name, voices: [{ id: v.id, name: v.name }] };
-        }
-        setByLang(byLangMap);
-        setLanguages(Object.values(byLangMap).sort((a, b) => a.name.localeCompare(b.name)));
-      } else {
-        // Use provider-specific apiEndpoint if available, else default to edge-tts voices API
-        const url = config.apiEndpoint
-          ? config.apiEndpoint
-          : `/api/media-providers/tts/voices?provider=${providerId === "local-device" ? "local-device" : "edge-tts"}`;
-        const r = await fetch(url);
-        const d = await r.json();
-        if (d.error) { setModalError(d.error); return; }
-        setLanguages(d.languages || []);
-        setByLang(d.byLang || {});
-      }
-    } catch (e) {
-      setModalError(e.message);
-    } finally {
-      setModalLoading(false);
-    }
+    const response = await fetch(
+      config.apiEndpoint || `/api/media-providers/tts/voices?provider=${providerId === "local-device" ? "local-device" : "edge-tts"}`,
+    );
+    const body = await response.json();
+    if (body.error) throw new Error(body.error);
+    return (body.languages || []).map((item) => ({ ...item, voices: body.byLang?.[item.code]?.voices || item.voices || [] }));
   };
 
-  // Click language → close modal → show voices below
-  const handlePickLanguage = (lang) => {
-    setModalOpen(false);
-    setSelectedLang(lang.code);
-    const voices = byLang[lang.code]?.voices || [];
-    setCountryVoices(voices);
-    // Auto-select first voice
-    if (voices.length) {
-      setSelectedVoice(voices[0].id);
-      setSelectedVoiceName(voices[0].name);
-      if (config.hasVoiceIdInput) setVoiceId(voices[0].id);
-    }
-  };
-
-  const filteredLanguages = modalSearch
-    ? languages.filter((c) =>
-        c.name.toLowerCase().includes(modalSearch.toLowerCase()) ||
-        c.code.toLowerCase().includes(modalSearch.toLowerCase())
-      )
-    : languages;
-
-  const endpoint = localEndpoint;
-  // For ElevenLabs/config-driven: prefer manual voiceId (if any), else fall back to selectedVoice
-  const activeVoiceId = config.hasVoiceIdInput ? (voiceId || selectedVoice) : selectedVoice;
   const modelFull = (() => {
-    if (providerId === "selfhosted-tts") {
-      const model = selectedModel.trim();
-      const voice = activeVoiceId.trim();
-      return model ? `${providerAlias}/${model}${voice ? `/${voice}` : ""}` : "";
-    }
-    if (providerId === "ollama-local") {
-      const model = (selectedModel || "phonon:multilingual").trim();
-      const voice = activeVoiceId.trim();
-      return `${providerAlias}/${model}${voice && voice !== "default" ? `/${voice}` : ""}`;
-    }
-    if (config.hasModelSelector && selectedModel && activeVoiceId) return `${providerAlias}/${selectedModel}/${activeVoiceId}`;
-    if (config.hasModelSelector && selectedModel) return `${providerAlias}/${selectedModel}`;
-    if (activeVoiceId) return `${providerAlias}/${activeVoiceId}`;
-    return "";
+    if (isSelfHosted && !model.trim()) return "";
+    if (isSelfHosted) return [alias, model.trim(), voice].filter(Boolean).join("/");
+    if (isOllama) return [alias, model.trim() || "phonon:multilingual", voice === "default" ? "" : voice].filter(Boolean).join("/");
+    const parts = [config.hasModelSelector ? model : "", voice].filter(Boolean);
+    return parts.length > 0 ? [alias, ...parts].join("/") : "";
   })();
 
-  const ttsBody = (() => {
-    const b = { model: modelFull, input };
-    if (config.hasLanguageHint && languageHint) b.language = languageHint;
-    if (config.hasStyleInput && style.trim()) b.style = style.trim();
-    if (responseFormat && responseFormat !== "json" && responseFormat !== "mp3") {
-      b.response_format = responseFormat;
-    }
-    return b;
-  })();
-
-  const outputExt = responseFormat === "pcm" ? "pcm" : (responseFormat === "wav" || providerId === "ollama-local") ? "wav" : "mp3";
-  const curlSnippet = `curl -X POST ${endpoint}/v1/audio/speech${responseFormat === "json" ? "?response_format=json" : ""} \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer ${apiKey || "YOUR_KEY"}" \\
-  -d '${JSON.stringify(ttsBody)}' \\
-  ${responseFormat === "json" ? "" : `--output speech.${outputExt}`}`;
-
-  const handleRun = async () => {
-    if (!input.trim() || !modelFull) return;
-    setRunning(true);
-    setError("");
-    setAudioUrl("");
-    setDownloadUrl("");
-    setJsonResponse(null);
-    const start = Date.now();
-    try {
-      const headers = { "Content-Type": "application/json" };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
-      const url = `/api/v1/audio/speech${responseFormat === "json" ? "?response_format=json" : ""}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ ...ttsBody, input: input.trim() }),
-      });
-      setLatency(Date.now() - start);
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        setError(d?.error?.message || d?.error || `HTTP ${res.status}`);
-        return;
-      }
-      
-      if (responseFormat === "json") {
-        const data = await res.json();
-        setJsonResponse(data); // Store full JSON response
-        const format = data.format || "mp3";
-        const audioBlob = await fetch(`data:audio/${format};base64,${data.audio}`).then(r => r.blob());
-        const objUrl = URL.createObjectURL(audioBlob);
-        setAudioUrl(objUrl);
-        setDownloadUrl(objUrl);
-      } else if (responseFormat === "pcm") {
-        const pcmBuffer = await res.arrayBuffer();
-        const pcmBlob = new Blob([pcmBuffer], { type: "audio/pcm" });
-        setDownloadUrl(URL.createObjectURL(pcmBlob));
-        // Wrap raw PCM buffer with WAV header so browser <audio> tag can play it
-        const wavBlob = pcmToWavBlob(pcmBuffer, 24000, 1);
-        setAudioUrl(URL.createObjectURL(wavBlob));
-      } else {
-        const blob = await res.blob();
-        const objUrl = URL.createObjectURL(blob);
-        setAudioUrl(objUrl);
-        setDownloadUrl(objUrl);
-      }
-    } catch (e) {
-      setError(e.message || "Network error");
-    } finally {
-      setRunning(false);
-    }
+  const body = {
+    model: modelFull,
+    input: input.trim(),
+    ...(config.hasLanguageHint && languageHint ? { language: languageHint } : {}),
+    ...(config.hasStyleInput && style.trim() ? { style: style.trim() } : {}),
+    ...(format === "json" || format === "mp3" ? {} : { response_format: format }),
   };
+  const path = `/v1/audio/speech${format === "json" ? "?response_format=json" : ""}`;
+  const extension = format === "pcm" ? "pcm" : format === "wav" || isOllama ? "wav" : "mp3";
+
+  const send = () => {
+    setResult(null);
+    return tryIt.run(async (headers) => {
+      const response = await fetch(`/api${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+      await assertOk(response);
+      if (format === "json") {
+        const json = await response.json();
+        const audio = await fetch(`data:audio/${json.format || "mp3"};base64,${json.audio}`).then((item) => item.blob());
+        setResult({ url: URL.createObjectURL(audio), json });
+      } else if (format === "pcm") {
+        const pcm = await response.arrayBuffer();
+        setResult({ url: URL.createObjectURL(pcmToWavBlob(pcm)), download: URL.createObjectURL(new Blob([pcm], { type: "audio/pcm" })) });
+      } else {
+        setResult({ url: URL.createObjectURL(await response.blob()) });
+      }
+    });
+  };
+
+  const voiceOptions = setup.voices.map((item) => ({ value: item.id, label: voiceLabel(item) }));
+  if (setup.voice && !setup.voices.some((item) => item.id === setup.voice)) voiceOptions.unshift({ value: setup.voice, label: setup.voice });
 
   return (
-    <>
-      <Card>
-        <h2 className="font-mono text-sm font-semibold mb-4">Example</h2>
+    <TryItCard>
+      {isSelfHosted ? (
+        <TextField label="Model" value={model} onChange={chooseModel} placeholder="kokoro" hint="The model name your server uses." code />
+      ) : config.hasModelSelector && models.length > 0 ? (
+        <SelectField label="Model" value={model} onChange={chooseModel} options={models.map((item) => ({ value: item.id, label: item.name || item.id }))} />
+      ) : null}
 
-        <div className="flex flex-col gap-2.5">
-          {/* Endpoint + API Key as read-only text */}
-          <Row label="Endpoint">
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-              <span className="w-full min-w-0 flex-1 px-3 py-1.5 text-sm font-mono text-foreground bg-sidebar truncate">
-                {endpoint}/v1/audio/speech
-              </span>
-            </div>
-          </Row>
-          <Row label="API Key">
-            <span className="px-3 py-1.5 text-sm font-mono text-foreground bg-sidebar truncate block">
-              {apiKey
-                ? `${apiKey.slice(0, 8)}${"•".repeat(Math.min(20, Math.max(0, apiKey.length - 8)))}`
-                : connectionCount > 0
-                  ? <span className="text-muted-foreground italic">Using stored key(s) · {connectionCount} connection{connectionCount > 1 ? "s" : ""}</span>
-                  : <span className="text-muted-foreground italic">No key configured</span>}
-            </span>
-          </Row>
+      {config.hasLanguageHint ? (
+        <SelectField
+          label="Language"
+          value={languageHint}
+          onChange={setLanguageHint}
+          options={[
+            { value: "", label: "Detected from the text" },
+            ...(config.languageOptions || GOOGLE_TTS_LANGUAGES).map((item) => (typeof item === "string" ? item : { value: item.name, label: item.name })),
+          ]}
+        />
+      ) : null}
 
-          {/* Model selector — prefer PROVIDER_MODELS[kind=tts], else providerModels via modelKey */}
-          {providerId === "selfhosted-tts" && (
-            <Row label="Model">
-              <input
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                placeholder="e.g. kokoro or Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"
-                className="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary font-mono"
-              />
-            </Row>
-          )}
-          {providerId !== "selfhosted-tts" && config.hasModelSelector && (config.modelKey || getModelsByProviderId(providerId).some(m => getModelKind(m) === "tts")) && (
-            <Row label="Model">
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-              >
-                {(() => {
-                  const ttsModels = getModelsByProviderId(providerId).filter(m => getModelKind(m) === "tts");
-                  const list = (config.modelsEndpoint && liveModels) || (ttsModels.length ? ttsModels : getModelsByProviderId(config.modelKey) || []);
-                  return list.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name || m.id}</option>
-                  ));
-                })()}
-              </select>
-            </Row>
-          )}
+      {config.hasBrowseButton ? (
+        <Field label="Language" htmlFor="tts-language">
+          <Button id="tts-language" type="button" variant="outline" className="justify-between px-3 font-normal" onClick={() => setPicking(true)}>
+            {setup.language ? <span className="truncate">{setup.language.name}</span> : <span className="text-muted-foreground">Choose a language</span>}
+            <ChevronDown aria-hidden className="opacity-60" />
+          </Button>
+        </Field>
+      ) : null}
 
-          {/* Language hint dropdown (Gemini, Xiaomi MiMo) — sends body.language to guide pronunciation */}
-          {config.hasLanguageHint && (
-            <Row label="Language">
-              <select
-                value={languageHint}
-                onChange={(e) => setLanguageHint(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-              >
-                <option value="">Auto-detect</option>
-                {(config.languageOptions || GOOGLE_TTS_LANGUAGES).map((l) =>
-                  typeof l === "string"
-                    ? <option key={l} value={l}>{l}</option>
-                    : <option key={l.id} value={l.name}>{l.name}</option>
-                )}
-              </select>
-            </Row>
-          )}
+      {setup.voices.length > 1 || (setup.voices.length === 1 && config.voiceSource !== "hardcoded") ? (
+        <SelectField label="Voice" value={setup.voice} onChange={chooseVoice} options={voiceOptions} />
+      ) : null}
+      {config.hasVoiceIdInput ? (
+        <TextField label="Voice ID" value={setup.voice} onChange={chooseVoice} placeholder={isSelfHosted || isOllama ? "default" : "Provider default"} code />
+      ) : null}
 
-          {/* Language row + Browse button (edge-tts, local-device, elevenlabs) */}
-          {config.hasBrowseButton && (
-            <Row label="Language">
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                <button
-                  onClick={openModal}
-                  className="w-full min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-sm bg-background font-mono truncate text-left hover:border-primary/40 transition-colors"
-                >
-                  {selectedLang
-                    ? <span className="text-foreground">{languages.find((l) => l.code === selectedLang)?.name || selectedLang}</span>
-                    : <span className="text-muted-foreground">No language selected</span>}
-                </button>
-                <button
-                  onClick={openModal}
-                  className="flex w-full items-center justify-center gap-1 text-xs px-2.5 py-1.5 rounded-sm border border-border text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors sm:w-auto sm:shrink-0"
-                >
-                  <Icon name="language" className="size-[14px]" />
-                  Select language
-                </button>
-              </div>
-            </Row>
-          )}
+      <TextField label="Text" value={input} onChange={setInput} />
+      {config.hasStyleInput ? (
+        <Field label="Style" htmlFor="tts-style">
+          <Textarea id="tts-style" value={style} onChange={(event) => setStyle(event.target.value)} placeholder="A warm, gentle voice, speaking slowly" />
+        </Field>
+      ) : null}
+      <SelectField label="Format" value={format} onChange={setFormat} options={formats} />
 
-          {/* Voice chips — shown after language picked (edge-tts, local-device) or always (OpenAI/ElevenLabs/MiMo) */}
-          {countryVoices.length > 0 && (
-            <Row label="Voice">
-              <div className="flex flex-wrap gap-1.5">
-                {countryVoices.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => {
-                      setSelectedVoice(v.id);
-                      setSelectedVoiceName(v.name);
-                      if (config.hasVoiceIdInput) setVoiceId(v.id);
-                    }}
-                    className={`px-2.5 py-1 rounded-sm text-xs border transition-colors ${
-                      selectedVoice === v.id
-                        ? "bg-primary/15 border-primary/40 text-primary font-medium"
-                        : "border-border text-muted-foreground hover:text-primary hover:border-primary/40"
-                    }`}
-                  >
-                    {v.name}
-                    {v.language ? ` · ${v.language}` : ""}
-                    {v.gender ? ` · ${v.gender[0].toUpperCase()}` : ""}
-                    {v.free_users_allowed === true && (
-                      <span className="ml-1.5 px-1 py-0.5 text-[9px] font-semibold rounded-sm bg-success/15 text-success border border-success/20">Free</span>
-                    )}
-                    {v.free_users_allowed === false && (
-                      <span className="ml-1.5 px-1 py-0.5 text-[9px] font-semibold rounded-sm bg-warning/15 text-warning border border-warning/20">Paid</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </Row>
-          )}
+      <RequestSection
+        tryIt={tryIt}
+        onRun={send}
+        disabled={!body.input || !modelFull}
+        buildCommand={(key) =>
+          [
+            `curl -X POST ${shellQuote(`${tryIt.address}${path}`)}`,
+            `-H "Content-Type: application/json"`,
+            `-H "Authorization: Bearer ${key}"`,
+            `-d ${shellQuote(JSON.stringify(body))}`,
+            ...(format === "json" ? [] : [`--output speech.${extension}`]),
+          ].join(" \\\n  ")
+        }
+      />
 
-          {/* Voice ID input (ElevenLabs) — manual entry or auto-fill from chip */}
-          {config.hasVoiceIdInput && (
-            <Row label="Voice ID">
-              <div className="flex flex-col gap-1">
-                <div className="relative">
-                  <input
-                    value={voiceId}
-                    onChange={(e) => {
-                      setVoiceId(e.target.value);
-                      setSelectedVoice(e.target.value);
-                    }}
-                    placeholder={providerId === "selfhosted-tts" || providerId === "ollama-local" ? "e.g. Zoey, Easton, Freya, or default" : "e.g. CwhRBWXzGAHq8TQ4Fs17"}
-                    className="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary font-mono"
-                  />
-                  {voiceId && (
-                    <button
-                      type="button"
-                      onClick={() => { setVoiceId(""); setSelectedVoice(""); }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
-                    >
-                      <Icon name="close" className="size-[14px]" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </Row>
-          )}
-
-          {/* Google TTS: Language dropdown */}
-          {config.hasLanguageDropdown && (
-            <Row label="Language">
-              <select
-                value={selectedVoice}
-                onChange={(e) => {
-                  const m = getModelsByProviderId(providerId).filter((m) => getModelKind(m) === "tts").find((m) => m.id === e.target.value);
-                  setSelectedVoice(e.target.value);
-                  setSelectedVoiceName(m?.name || e.target.value);
-                }}
-                className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-              >
-                {getModelsByProviderId(providerId).filter((m) => getModelKind(m) === "tts").map((m) => (
-                  <option key={m.id} value={m.id}>{m.name || m.id}</option>
-                ))}
-              </select>
-            </Row>
-          )}
-
-          {/* Input */}
-          <Row label="Input">
-            <div className="relative">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                className="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-              />
-              {input && (
-                <button
-                  type="button"
-                  onClick={() => setInput("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Icon name="close" className="size-[14px]" />
-                </button>
-              )}
-            </div>
-          </Row>
-
-          {/* Style / voice instructions (Xiaomi MiMo) */}
-          {config.hasStyleInput && (
-            <Row label={translate("Style")}>
-              <div className="relative">
-                <textarea
-                  value={style}
-                  onChange={(e) => setStyle(e.target.value)}
-                  placeholder={translate("e.g. a warm, gentle voice, speaking slowly with a British accent")}
-                  rows={2}
-                  className="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary resize-none"
-                />
-                {style && (
-                  <button
-                    type="button"
-                    onClick={() => setStyle("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
-                  >
-                    <Icon name="close" className="size-[14px]" />
-                  </button>
-                )}
-              </div>
-            </Row>
-          )}
-
-          {/* Output Format */}
-          <Row label="Output Format">
-            <select
-              value={responseFormat}
-              onChange={(e) => setResponseFormat(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-            >
-              {formatOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </Row>
-
-          {/* Curl + Run */}
-          <div className="mt-1">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Request</span>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                <button
-                  onClick={() => copyCurl(curlSnippet)}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Icon name={copiedCurl ? "check" : "content_copy"} className="size-[14px]" />
-                  {copiedCurl ? "Copied" : "Copy"}
-                </button>
-                <button
-                  onClick={handleRun}
-                  disabled={running || !input.trim() || !modelFull}
-                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3 py-1 rounded-sm bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Icon name="play_arrow" className="size-[14px]" style={running ? { animation: "spin 1s linear infinite" } : undefined} />
-                  {running ? "Generating..." : "Run"}
-                </button>
-              </div>
-            </div>
-            <pre className="bg-sidebar px-3 py-2.5 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all">{curlSnippet}</pre>
+      <ResponseSection
+        latency={tryIt.latency}
+        text={result?.json ? JSON.stringify(shortenBase64(result.json), null, 2) : ""}
+        copyText={result?.json ? JSON.stringify(result.json, null, 2) : ""}
+        sample={format === "json" ? SAMPLE : ""}
+        note={format === "json" ? "" : "The audio plays here once the request is done."}
+      >
+        {result ? (
+          <div className="flex flex-col items-start gap-3">
+            <audio controls src={result.url} className="w-full" />
+            <DownloadLink href={result.download || result.url} filename={`speech.${extension}`} />
           </div>
+        ) : null}
+      </ResponseSection>
 
-          {error && <p className="text-xs text-destructive break-words">{error}</p>}
-
-          {/* Audio player */}
-          {audioUrl ? (
-            <div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Response {latency && <span className="font-normal normal-case">&#9889; {latency}ms</span>}
-                </span>
-                <a
-                  href={downloadUrl || audioUrl}
-                  download={`speech.${responseFormat === "pcm" ? "pcm" : (responseFormat === "wav" || providerId === "ollama-local") ? "wav" : "mp3"}`}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Icon name="download" className="size-[14px]" />
-                  Download
-                </a>
-              </div>
-              <audio controls src={audioUrl} className="w-full" />
-              
-              {/* JSON Response (if format is json) */}
-              {jsonResponse && (
-                <div className="mt-3">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">JSON Response</span>
-                  </div>
-                  <pre className="bg-sidebar px-3 py-2.5 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all">
-                    {JSON.stringify({
-                      format: jsonResponse.format,
-                      audio: jsonResponse.audio ? `${jsonResponse.audio.substring(0, 100)}...` : ""
-                    }, null, 2)}
-                  </pre>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div>
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Response</span>
-            <pre className="mt-1.5 bg-sidebar px-3 py-2.5 text-xs font-mono text-foreground overflow-x-auto whitespace-pre-wrap break-all opacity-50">{DEFAULT_TTS_RESPONSE_EXAMPLE}</pre>
-          </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Country Picker Modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-          style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(2px)" }}
-          onClick={() => setModalOpen(false)}
-        >
-          <div
-            className="border border-border w-full max-w-md mx-4 flex flex-col max-h-[80vh]"
-            style={{ backgroundColor: "var(--color-bg)", isolation: "isolate" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
-              <h3 className="font-mono text-sm font-semibold">Select Language</h3>
-              <button onClick={() => setModalOpen(false)} className="text-muted-foreground hover:text-primary transition-colors">
-                <Icon name="close" className="size-[20px]" />
-              </button>
-            </div>
-
-            {/* Search */}
-            <div className="px-4 py-2.5 border-b border-border shrink-0">
-              <input
-                autoFocus
-                value={modalSearch}
-                onChange={(e) => setModalSearch(e.target.value)}
-                placeholder="Search language..."
-                className="w-full px-3 py-1.5 text-sm border border-border rounded-sm bg-background focus:outline-none focus:border-primary"
-              />
-            </div>
-
-            {/* Language list */}
-            <div className="overflow-y-auto flex-1 p-2">
-              {modalError && <p className="text-xs text-destructive px-2 py-1">{modalError}</p>}
-              {modalLoading ? (
-                <p className="text-xs text-muted-foreground px-2 py-3">Loading...</p>
-              ) : (
-                <div className="flex flex-col gap-0.5">
-                  {filteredLanguages.map((c) => (
-                    <button
-                      key={c.code}
-                      onClick={() => handlePickLanguage(c)}
-                      className={`flex items-center justify-between w-full px-3 py-2 text-left hover:bg-sidebar transition-colors ${
-                        selectedLang === c.code ? "bg-primary/10 text-primary" : ""
-                      }`}
-                    >
-                      <span className="text-sm">{c.name}</span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs text-muted-foreground">{c.voices.length} voices</span>
-                        {selectedLang === c.code && (
-                          <Icon name="check" className="size-[16px] text-primary" />
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                  {filteredLanguages.length === 0 && (
-                    <p className="text-xs text-muted-foreground px-2 py-3">No languages found.</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      {picking ? (
+        <TtsLanguagePicker
+          load={loadLanguages}
+          selected={setup.language?.code}
+          onClose={() => setPicking(false)}
+          onSelect={(language) => {
+            setSetup((current) => ({ ...current, language, voices: language.voices, voice: language.voices[0]?.id || current.voice }));
+            setPicking(false);
+          }}
+        />
+      ) : null}
+    </TryItCard>
   );
 }
+
+TtsExampleCard.propTypes = { providerId: PropTypes.string.isRequired };

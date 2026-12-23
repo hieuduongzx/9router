@@ -1,51 +1,52 @@
 "use client";
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import PropTypes from "prop-types";
-import { Check, ChevronDown, Copy, Rocket } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 
-import { Card } from "@/shared/components/ui/card";
+import LegacySelect from "@/shared/components/Select";
 import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
-import { APP_CONFIG } from "@/shared/constants/config";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useGatewayBaseUrl } from "@/shared/hooks/useGatewayBaseUrl";
+import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 import { cn } from "@/shared/utils/cn";
+import { isKeyExpired } from "@/shared/utils/keyLimits.js";
+import { maskKey } from "./format";
 
 const KEY_PLACEHOLDER = "<your-api-key>";
-const DEFAULT_MODEL = "<model-id>";
-
-/** `r2k-abc…4f2a` → `r2k-••••••••4f2a`; never render the middle of a live key. */
-function maskKey(key) {
-  if (typeof key !== "string" || key.length < 8) return null;
-  const dashAt = key.indexOf("-");
-  const prefix = dashAt > 0 && dashAt <= 6 ? key.slice(0, dashAt + 1) : "";
-  return `${prefix}${"•".repeat(12)}${key.slice(-4)}`;
-}
+const MODEL_PLACEHOLDER = "<model-id>";
 
 /**
- * Snippets per client. Each builder runs twice: once with the masked key for
- * display, once with the real key for the clipboard, so the live key is never
- * painted on screen but a copied snippet still works as-is.
+ * Snippets per client. Each builder runs twice: with the masked key for the
+ * screen and with the real key for the clipboard, so a live key is never
+ * painted but a copied snippet still works as is.
  */
 const SNIPPETS = [
   {
-    id: "shell",
-    label: "Shell",
-    build: (baseUrl, key) =>
-      `export OPENAI_BASE_URL=${baseUrl}\nexport OPENAI_API_KEY=${key}`,
+    id: "curl",
+    label: "cURL",
+    build: ({ baseUrl, key, model }) =>
+      [
+        `curl ${baseUrl}/chat/completions \\`,
+        `  -H "Authorization: Bearer ${key}" \\`,
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"model": "${model}", "messages": [{"role": "user", "content": "Hello"}]}'`,
+      ].join("\n"),
   },
   {
     id: "python",
     label: "Python",
-    build: (baseUrl, key) =>
+    build: ({ baseUrl, key, model }) =>
       [
         "from openai import OpenAI",
         "",
         `client = OpenAI(base_url="${baseUrl}", api_key="${key}")`,
         "resp = client.chat.completions.create(",
-        `    model="${DEFAULT_MODEL}",`,
+        `    model="${model}",`,
         '    messages=[{"role": "user", "content": "Hello"}],',
         ")",
         "print(resp.choices[0].message.content)",
@@ -54,270 +55,152 @@ const SNIPPETS = [
   {
     id: "node",
     label: "Node.js",
-    build: (baseUrl, key) =>
+    build: ({ baseUrl, key, model }) =>
       [
         'import OpenAI from "openai";',
         "",
         `const client = new OpenAI({ baseURL: "${baseUrl}", apiKey: "${key}" });`,
         "const resp = await client.chat.completions.create({",
-        `  model: "${DEFAULT_MODEL}",`,
+        `  model: "${model}",`,
         '  messages: [{ role: "user", content: "Hello" }],',
         "});",
         "console.log(resp.choices[0].message.content);",
       ].join("\n"),
   },
   {
-    id: "curl",
-    label: "cURL",
-    build: (baseUrl, key) =>
+    id: "claude",
+    label: "Claude Code",
+    build: ({ baseUrl, key, model }) =>
       [
-        `curl ${baseUrl}/chat/completions \\`,
-        `  -H "Authorization: Bearer ${key}" \\`,
-        '  -H "Content-Type: application/json" \\',
-        `  -d '{"model": "${DEFAULT_MODEL}", "messages": [{"role": "user", "content": "Hello"}]}'`,
+        `export ANTHROPIC_BASE_URL=${baseUrl}`,
+        `export ANTHROPIC_AUTH_TOKEN=${key}`,
+        `export ANTHROPIC_MODEL=${model}`,
+        "claude",
       ].join("\n"),
+  },
+  {
+    id: "shell",
+    label: "Env vars",
+    build: ({ baseUrl, key }) => `export OPENAI_BASE_URL=${baseUrl}\nexport OPENAI_API_KEY=${key}`,
   },
 ];
 
-/* ---- Expanded/collapsed preference (localStorage, hydration-safe) ---- */
-const STORAGE_KEY = "router2k.quickstart.expanded";
-const prefListeners = new Set();
-
-function readPref() {
-  try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "1" ? "expanded" : value === "0" ? "collapsed" : "unset";
-  } catch {
-    return "unset";
-  }
+/** A key that would be accepted right now, so the snippet doesn't fail on arrival. */
+function isUsable(key) {
+  return key.isActive !== false && !isKeyExpired(key) && !key.limitStatus?.blocked;
 }
 
-function writePref(expanded) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, expanded ? "1" : "0");
-  } catch {
-    // Private mode / blocked storage: the toggle still works for this view.
-  }
-  for (const listener of prefListeners) listener();
+function CopyIcon({ done }) {
+  return done ? <Check aria-hidden /> : <Copy aria-hidden />;
 }
-
-function subscribePref(listener) {
-  prefListeners.add(listener);
-  const onStorage = (event) => {
-    if (event.key === STORAGE_KEY) listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    prefListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-const getServerPref = () => "unset";
+CopyIcon.propTypes = { done: PropTypes.bool };
 
 /**
- * Onboarding strip for the gateway endpoint.
- *
- * A brand-new account (no keys, no traffic) sees it expanded as a 2-step
- * guide. Anyone already sending traffic gets a one-line bar so real telemetry
- * sits above the fold; an explicit expand/collapse is remembered per browser.
+ * Everything a client needs to call the gateway: base URL, a key, a model and
+ * a snippet built from them. Home, the first-run steps and the endpoint page
+ * all render this one component. It brings no card of its own.
  */
-export default function QuickStartPanel({ apiKey, isNewUser = false }) {
+export default function QuickStartPanel({ keys = [], className }) {
   const { baseUrl } = useGatewayBaseUrl();
-  const { copied, copy } = useCopyToClipboard(1800);
-  const pref = useSyncExternalStore(subscribePref, readPref, getServerPref);
-  const [snippet, setSnippet] = useState("shell");
+  const { models, loading: modelsLoading } = usePublishedModels();
+  const { copied, copy } = useCopyToClipboard();
+  const shellPath = useShellPath();
+  const [keyId, setKeyId] = useState("");
+  const [modelId, setModelId] = useState("");
 
-  const expanded = pref === "unset" ? isNewUser : pref === "expanded";
-  const toggle = useCallback(() => writePref(!expanded), [expanded]);
+  const usable = keys.filter(isUsable);
+  const selectedKey = usable.find((key) => key.id === keyId) || usable[0] || null;
 
-  const displayKey = useMemo(() => maskKey(apiKey) || KEY_PLACEHOLDER, [apiKey]);
-  const realKey = apiKey || KEY_PLACEHOLDER;
-  const urlForSnippet = baseUrl || "http://localhost:20128/v1";
-  const envBlock = SNIPPETS[0].build(urlForSnippet, realKey);
+  // A restricted key can only call what it lists, so only offer those models.
+  const access = selectedKey?.access;
+  const allowed = access?.restricted ? new Set(access.allow.map((entry) => entry.toLowerCase())) : null;
+  const callable = allowed ? models.filter((model) => allowed.has(model.id.toLowerCase())) : models;
+  const selectedModel = callable.find((model) => model.id === modelId)?.id || callable[0]?.id || MODEL_PLACEHOLDER;
 
-  if (!expanded) {
-    return (
-      <Card className="min-w-0 gap-0 py-0">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5">
-          <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
-            <Rocket aria-hidden className="size-4 text-muted-foreground" />
-            Quick start
-          </span>
-          <span className="hidden text-sm text-muted-foreground sm:inline">·</span>
-          <code
-            className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
-            title={baseUrl}
-          >
-            {baseUrl || " "}
-          </code>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => copy(baseUrl, "bar-url")}
-              disabled={!baseUrl}
-              aria-label="Copy base URL"
-            >
-              <CopyGlyph done={copied === "bar-url"} />
-              <span className="hidden sm:inline">Endpoint</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => copy(envBlock, "bar-env")}
-              aria-label="Copy environment variables"
-            >
-              <CopyGlyph done={copied === "bar-env"} />
-              <span className="hidden sm:inline">Env vars</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={toggle}
-              aria-expanded={false}
-            >
-              Expand
-              <ChevronDown aria-hidden />
-            </Button>
-          </div>
-        </div>
-      </Card>
-    );
-  }
+  const shown = { baseUrl, model: selectedModel, key: maskKey(selectedKey?.key) || KEY_PLACEHOLDER };
+  const real = { ...shown, key: selectedKey?.key || KEY_PLACEHOLDER };
 
   return (
-    <Card className="min-w-0 gap-0 overflow-hidden py-0">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <Rocket aria-hidden className="size-4 text-muted-foreground" />
-            Quick start
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Point any OpenAI-compatible SDK, CLI, or agent at {APP_CONFIG.name} in two steps.
-          </p>
+    <div className={cn("flex min-w-0 flex-col gap-5", className)}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-sm font-semibold leading-none">Base URL</span>
+        <div className="flex h-9 items-center rounded-md bg-muted pl-3 pr-1">
+          <code className="min-w-0 flex-1 truncate font-mono text-[13px]" data-i18n-skip="true">{baseUrl}</code>
+          <Button variant="ghost" size="icon-xs" disabled={!baseUrl} onClick={() => copy(baseUrl, "url")} aria-label="Copy base URL" title="Copy base URL">
+            <CopyIcon done={copied === "url"} />
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={toggle}
-          aria-expanded
-        >
-          Collapse
-          <ChevronDown aria-hidden className="rotate-180" />
-        </Button>
       </div>
 
-      <div className="grid min-w-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <section className="min-w-0 px-4 py-4 sm:px-5" aria-labelledby="qs-step-1">
-          <StepLabel index={1} id="qs-step-1">Base URL</StepLabel>
-          <div className="mt-3 flex items-center gap-2">
-            <label className="sr-only" htmlFor="gateway-base-url">
-              Base URL
-            </label>
-            <Input
-              id="gateway-base-url"
-              value={baseUrl}
-              readOnly
-              className="min-w-0 flex-1 font-mono text-sm"
-            />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => copy(baseUrl, "base-url")}
-              disabled={!baseUrl}
-              aria-label="Copy base URL"
-              title="Copy base URL"
-            >
-              <CopyGlyph done={copied === "base-url"} />
-            </Button>
-          </div>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            OpenAI-compatible. Authenticate with a {APP_CONFIG.name} API key
-            {apiKey ? (
-              <>
-                {" "}— using <span className="font-mono text-foreground">{displayKey}</span>.
-              </>
-            ) : (
-              <> — create one under API Keys first.</>
-            )}
-          </p>
-        </section>
-
-        <section
-          className="min-w-0 border-t px-4 py-4 sm:px-5 lg:border-l lg:border-t-0"
-          aria-labelledby="qs-step-2"
-        >
-          <Tabs value={snippet} onValueChange={setSnippet} className="gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <StepLabel index={2} id="qs-step-2">Send a request</StepLabel>
-              <div className="flex items-center gap-2">
-                <TabsList className="h-8">
-                  {SNIPPETS.map((item) => (
-                    <TabsTrigger key={item.id} value={item.id} className="px-2 text-xs">
-                      {item.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
+      <div className="grid min-w-0 gap-5 sm:grid-cols-2 sm:gap-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="connect-key">Key</Label>
+          {usable.length ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <LegacySelect
+                id="connect-key"
+                className="min-w-0 flex-1"
+                value={selectedKey?.id || ""}
+                onChange={(event) => setKeyId(event.target.value)}
+                options={usable.map((key) => ({ value: key.id, label: key.name || maskKey(key.key) }))}
+              />
+              <Button variant="outline" size="icon" onClick={() => copy(selectedKey.key, "key")} aria-label="Copy key" title="Copy key">
+                <CopyIcon done={copied === "key"} />
+              </Button>
             </div>
-            {SNIPPETS.map((item) => {
-              const shown = item.build(urlForSnippet, displayKey);
-              const real = item.build(urlForSnippet, realKey);
-              return (
-                <TabsContent key={item.id} value={item.id} className="mt-0">
-                  <div className="relative">
-                    <pre className="terminal-block custom-scrollbar max-h-56 overflow-auto px-3.5 py-3 pr-12">
-                      <code className="block whitespace-pre">{shown}</code>
-                    </pre>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => copy(real, `snippet-${item.id}`)}
-                      aria-label={`Copy ${item.label} snippet`}
-                      title="Copy (includes your key)"
-                      className={cn(
-                        "absolute right-2 top-2 text-[oklch(0.75_0.01_260)] hover:bg-white/10 hover:text-white",
-                      )}
-                    >
-                      <CopyGlyph done={copied === `snippet-${item.id}`} />
-                    </Button>
-                  </div>
-                </TabsContent>
-              );
-            })}
-          </Tabs>
-        </section>
+          ) : (
+            <Button asChild variant="outline" className="justify-start">
+              <Link id="connect-key" href={shellPath("/dashboard/api-keys?new=1")}>
+                {keys.length ? "No working key. Create one" : "Create a key"}
+              </Link>
+            </Button>
+          )}
+        </div>
+        <LegacySelect
+          id="connect-model"
+          label="Model"
+          className="min-w-0"
+          disabled={!callable.length}
+          value={callable.length ? selectedModel : ""}
+          onChange={(event) => setModelId(event.target.value)}
+          placeholder={modelsLoading ? "Loading models…" : "No model available"}
+          options={callable.map((model) => ({ value: model.id, label: model.id }))}
+        />
       </div>
-    </Card>
+
+      <Tabs defaultValue="curl" className="min-w-0 gap-3">
+        <TabsList aria-label="Client">
+          {SNIPPETS.map((snippet) => (
+            <TabsTrigger key={snippet.id} value={snippet.id}>{snippet.label}</TabsTrigger>
+          ))}
+        </TabsList>
+        {SNIPPETS.map((snippet) => (
+          <TabsContent key={snippet.id} value={snippet.id} className="min-w-0">
+            <div className="terminal-block relative">
+              <pre className="min-h-32 overflow-x-auto py-3.5 pl-4 pr-14" data-i18n-skip="true" tabIndex={0}>
+                <code>{snippet.build(shown)}</code>
+              </pre>
+              <button
+                type="button"
+                onClick={() => copy(snippet.build(real), snippet.id)}
+                aria-label="Copy snippet with the full key"
+                title="Copy snippet with the full key"
+                className="absolute right-0 top-0 flex h-9 w-11 items-center justify-center rounded-[inherit] bg-[var(--code)] text-white/80 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 [&_svg]:size-4"
+              >
+                <CopyIcon done={copied === snippet.id} />
+              </button>
+            </div>
+          </TabsContent>
+        ))}
+        {selectedKey ? (
+          <p className="text-[13px] text-muted-foreground">The key is masked here. Copying the snippet includes the full key.</p>
+        ) : null}
+      </Tabs>
+    </div>
   );
 }
-
-function CopyGlyph({ done }) {
-  return done ? <Check aria-hidden className="text-success" /> : <Copy aria-hidden />;
-}
-
-CopyGlyph.propTypes = { done: PropTypes.bool };
-
-function StepLabel({ index, id, children }) {
-  return (
-    <h3 id={id} className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-md border bg-muted font-mono text-[11px] font-semibold text-muted-foreground">
-        {index}
-      </span>
-      {children}
-    </h3>
-  );
-}
-
-StepLabel.propTypes = {
-  index: PropTypes.number.isRequired,
-  id: PropTypes.string,
-  children: PropTypes.node,
-};
 
 QuickStartPanel.propTypes = {
-  apiKey: PropTypes.string,
-  isNewUser: PropTypes.bool,
+  keys: PropTypes.arrayOf(PropTypes.object),
+  className: PropTypes.string,
 };

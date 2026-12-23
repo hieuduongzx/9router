@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { TriangleAlert } from "lucide-react";
 import { MITM_TOOLS } from "@/shared/constants/cliTools";
 import { getModelsByProviderId } from "@/shared/constants/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
-import { MitmServerCard, MitmToolCard } from "@/app/(dashboard)/dashboard/cli-tools/components";
-import { Icon } from "@/shared/components/ui/icon";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import MitmServerPanel from "./MitmServerPanel";
+import MitmToolPanel from "./MitmToolPanel";
 
 export default function MitmPageClient() {
   const [connections, setConnections] = useState([]);
@@ -76,43 +78,41 @@ export default function MitmPageClient() {
   const mitmTools = Object.entries(MITM_TOOLS);
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <div className="flex items-start gap-2 px-3 py-2 bg-yellow-500/10 border border-yellow-500/30">
-        <Icon name="warning" className="size-[16px] text-yellow-500 mt-0.5 shrink-0" />
-        <p className="text-xs text-destructive dark:text-yellow-400 leading-relaxed">
-          ⚠️ MITM intercepts HTTPS traffic of IDE tools (Antigravity, GitHub Copilot, Kiro) via local CA to redirect requests to your providers. May violate ToS → account ban. Use at your own risk.
-        </p>
-      </div>
+    <div className="grid min-w-0 gap-8">
+      <Alert variant="warning" role="note">
+        <TriangleAlert aria-hidden />
+        <AlertTitle className="line-clamp-none">This changes how the whole machine handles HTTPS</AlertTitle>
+        <AlertDescription>
+          <p className="max-w-[75ch]">
+            Interception installs a root certificate and edits DNS on the machine Router2k runs on, then reads the traffic of Antigravity, GitHub Copilot or Kiro. It may break the terms of those services and can get your account banned. Use it at your own risk, and only on a machine you control.
+          </p>
+        </AlertDescription>
+      </Alert>
 
-      {/* MITM Server Card */}
-      <MitmServerCard
-        apiKeys={apiKeys}
-        cloudEnabled={cloudEnabled}
-        onStatusChange={setMitmStatus}
-      />
+      <MitmServerPanel apiKeys={apiKeys} cloudEnabled={cloudEnabled} onStatusChange={setMitmStatus} />
 
-      {/* Tool Cards */}
-      <div className="grid gap-3 sm:gap-4">
-        {mitmTools.map(([toolId, tool]) => (
-          <MitmToolCard
-            key={toolId}
-            tool={tool}
-            isExpanded={expandedTool === toolId}
-            onToggle={() => setExpandedTool(expandedTool === toolId ? null : toolId)}
-            serverRunning={mitmStatus.running}
-            dnsActive={mitmStatus.dnsStatus?.[toolId] || false}
-            hasCachedPassword={mitmStatus.hasCachedPassword || false}
-            needsSudoPassword={mitmStatus.needsSudoPassword !== false}
-            isWin={mitmStatus.isWin === true}
-            apiKeys={apiKeys}
-            activeProviders={getActiveProviders()}
-            hasActiveProviders={hasActiveProviders()}
-            modelAliases={modelAliases}
-            cloudEnabled={cloudEnabled}
-            onDnsChange={(data) => setMitmStatus(prev => ({ ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus }))}
-          />
-        ))}
-      </div>
+      <section aria-labelledby="mitm-apps-title">
+        <h2 id="mitm-apps-title" className="mb-4 text-lg font-semibold">Apps</h2>
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {mitmTools.map(([toolId, tool]) => (
+            <MitmToolPanel
+              key={toolId}
+              tool={tool}
+              isExpanded={expandedTool === toolId}
+              onToggle={() => setExpandedTool(expandedTool === toolId ? null : toolId)}
+              serverRunning={mitmStatus.running}
+              dnsActive={mitmStatus.dnsStatus?.[toolId] || false}
+              hasCachedPassword={mitmStatus.hasCachedPassword || false}
+              needsSudoPassword={mitmStatus.needsSudoPassword !== false}
+              isWin={mitmStatus.isWin === true}
+              activeProviders={getActiveProviders()}
+              hasActiveProviders={hasActiveProviders()}
+              modelAliases={modelAliases}
+              onDnsChange={(data) => setMitmStatus((prev) => ({ ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus }))}
+            />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

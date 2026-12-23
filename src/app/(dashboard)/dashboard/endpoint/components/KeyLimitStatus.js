@@ -1,59 +1,71 @@
 "use client";
 
-// Read-only limit state for one API key row: a status badge (next to the name)
-// and a compact usage meter + expiry line (in the row footer).
 import PropTypes from "prop-types";
+
+import PunchMeter from "@/shared/components/PunchMeter";
+import { Badge } from "@/shared/components/ui/badge";
 import { KEY_LIMIT_RESETS, KEY_LIMIT_WARN_RATIO } from "@/shared/constants/apiKeys.js";
-import { formatLimitAmount } from "@/shared/utils/keyLimits.js";
+import { formatLimitAmount, isKeyExpired } from "@/shared/utils/keyLimits.js";
+import { cn } from "@/shared/utils/cn";
+import { daysUntil } from "../../components/format";
 
-const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-const fmtFullDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const EXPIRY_WARN_DAYS = 7;
+const SHORT_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
-export function KeyLimitBadge({ status }) {
-  if (!status?.expired && !status?.blocked) return null;
+/**
+ * What a key can do right now, worst news first. `rank` orders keys by how
+ * soon they need attention (lower is sooner).
+ */
+export function keyState(key) {
+  const status = key.limitStatus;
+  const denied = key.access?.restricted && !key.access.allow?.length;
+  if (key.isActive === false) return { id: "paused", label: "Paused", variant: "secondary", rank: 6 };
+  if (status?.expired || isKeyExpired(key)) return { id: "expired", label: "Expired", variant: "error", rank: 0 };
+  if (status?.blocked) return { id: "blocked", label: "Limit reached", variant: "error", rank: 1 };
+  if (denied) return { id: "denied", label: "No models allowed", variant: "warning", rank: 2 };
+  if (status?.limit && status.ratio >= KEY_LIMIT_WARN_RATIO) {
+    return { id: "near", label: "Near limit", variant: "warning", rank: 3 };
+  }
+  if (key.expiresAt && daysUntil(key.expiresAt) <= EXPIRY_WARN_DAYS) {
+    return { id: "expiring", label: "Expires soon", variant: "warning", rank: 4 };
+  }
+  return { id: "active", label: "Active", variant: "success", rank: 5 };
+}
+
+export function KeyStateBadge({ state, className }) {
   return (
-    <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">
-      {status.expired ? "Expired" : "Limit reached"}
-    </span>
+    <Badge variant={state.variant} className={cn("gap-1.5", className)}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {state.label}
+    </Badge>
   );
 }
 
-export function KeyLimitMeter({ status }) {
-  if (!status) return null;
-  const { limit, used, ratio, resetsAt, expiresAt, expired } = status;
-  const pct = limit ? Math.min(100, Math.round(ratio * 100)) : 0;
-  const barColor = !limit ? "" : ratio >= 1 ? "bg-red-500" : ratio >= KEY_LIMIT_WARN_RATIO ? "bg-amber-500" : "bg-primary";
-  const resetLabel = limit && (resetsAt ? `resets ${fmtDate(resetsAt)}` : KEY_LIMIT_RESETS.find((r) => r.value === limit.reset)?.per);
+/** Spend against the key's limit and when the count starts over. */
+export function KeyLimitMeter({ status, className }) {
+  const limit = status?.limit;
+  if (!limit) return null;
+  const reset = KEY_LIMIT_RESETS.find((option) => option.value === limit.reset);
 
   return (
-    <>
-      {limit && (
-        <div
-          className="flex items-center gap-2 text-xs text-text-muted"
-          title={`${formatLimitAmount(limit.type, used)} of ${formatLimitAmount(limit.type, limit.value)} used (${pct}%)`}
-        >
-          <div
-            role="progressbar"
-            aria-label="Usage limit"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct}
-            className="h-1.5 w-20 overflow-hidden rounded-full bg-black/5 dark:bg-white/10"
-          >
-            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
-          </div>
-          <span className="tabular-nums">
-            {formatLimitAmount(limit.type, used, { unit: false })} / {formatLimitAmount(limit.type, limit.value)}
+    <div className={cn("min-w-0", className)}>
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="font-semibold">
+          {formatLimitAmount(limit.type, status.used, { unit: false })}
+          <span className="font-normal text-muted-foreground">
+            {" "}<span>of</span> <span>{formatLimitAmount(limit.type, limit.value)}</span>
           </span>
-          <span>· {resetLabel}</span>
-        </div>
-      )}
-      {expiresAt && (
-        <span className={`text-xs ${expired ? "text-red-600 dark:text-red-400" : "text-text-muted"}`}>
-          {expired ? "Expired" : "Expires"} {fmtFullDate(expiresAt)}
         </span>
-      )}
-    </>
+        <span className="shrink-0 text-muted-foreground">
+          {status.resetsAt ? (
+            <><span>Resets</span> <span>{SHORT_DATE.format(new Date(status.resetsAt))}</span></>
+          ) : (
+            <span>{reset?.per || "in total"}</span>
+          )}
+        </span>
+      </div>
+      <PunchMeter used={status.ratio} label="Limit used" className="mt-1.5" />
+    </div>
   );
 }
 
@@ -66,5 +78,9 @@ const statusShape = PropTypes.shape({
   ratio: PropTypes.number,
   resetsAt: PropTypes.string,
 });
-KeyLimitBadge.propTypes = { status: statusShape };
-KeyLimitMeter.propTypes = { status: statusShape };
+
+KeyStateBadge.propTypes = {
+  state: PropTypes.shape({ label: PropTypes.string, variant: PropTypes.string }).isRequired,
+  className: PropTypes.string,
+};
+KeyLimitMeter.propTypes = { status: statusShape, className: PropTypes.string };

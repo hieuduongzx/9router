@@ -22,17 +22,25 @@ export default function ProviderIcon({
   fallbackColor,
 }) {
   const effectiveSrc = resolveSrc(src, providerId);
-  const [errored, setErrored] = useState(false);
+  // Remembered per source, so a reused icon tries again when its provider changes.
+  const [failedSrc, setFailedSrc] = useState(null);
 
-  if (!effectiveSrc || errored) {
+  const handleError = () => {
+    const m = effectiveSrc.match(/^\/providers\/([^/]+)\.png$/i);
+    if (m) markProviderIconMissing(m[1]);
+    if (providerId) markProviderIconMissing(providerId);
+    setFailedSrc(effectiveSrc);
+  };
+
+  if (!effectiveSrc || failedSrc === effectiveSrc) {
     return (
       <span
-        className={`inline-flex items-center justify-center font-bold rounded-sm ${className}`.trim()}
+        className={`inline-flex items-center justify-center rounded-sm font-semibold ${className}`.trim()}
         style={{
           width: size,
           height: size,
           color: fallbackColor,
-          fontSize: Math.max(10, Math.floor(size * 0.38)),
+          fontSize: Math.max(11, Math.floor(size * 0.38)),
         }}
       >
         {fallbackText}
@@ -46,15 +54,14 @@ export default function ProviderIcon({
       alt={alt}
       width={size}
       height={size}
-      className={className}
+      // Many logos are black on transparent, so dark mode puts them on a white tile.
+      className={`rounded-sm dark:bg-white ${className}`.trim()}
       loading="lazy"
       decoding="async"
-      onError={() => {
-        const m = effectiveSrc.match(/^\/providers\/([^/]+)\.png$/i);
-        if (m) markProviderIconMissing(m[1]);
-        if (providerId) markProviderIconMissing(providerId);
-        setErrored(true);
-      }}
+      // A server-rendered image can fail before React listens for the error event. SVGs are left
+      // out: without a size of their own they report a width of 0 in Firefox.
+      ref={(image) => { if (image?.complete && image.currentSrc && image.naturalWidth === 0 && !effectiveSrc.endsWith(".svg")) handleError(); }}
+      onError={handleError}
     />
   );
 }

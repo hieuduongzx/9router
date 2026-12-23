@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 // CLI bundling needs workspace root so tracing includes hoisted node_modules (slim ~50MB).
@@ -112,4 +114,18 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+// File tracing evaluates paths such as join(homedir(), ".codex", name) and then lists everything
+// below them. Unless the repo itself is inside the home folder, that reads the whole home folder
+// until the build runs out of memory. An empty home avoids it (cli/scripts/build-cli.js does too).
+function setEmptyHome() {
+  const home = join(tmpdir(), "9router-build-home");
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  process.env.APPDATA = join(home, "AppData", "Roaming");
+  process.env.LOCALAPPDATA = join(home, "AppData", "Local");
+}
+
+export default function config(phase) {
+  if (phase === PHASE_PRODUCTION_BUILD) setEmptyHome();
+  return nextConfig;
+}

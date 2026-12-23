@@ -2,30 +2,16 @@
 
 import { useCallback, useState } from "react";
 import PropTypes from "prop-types";
+import { Check, ChevronDown, ChevronRight, ChevronUp, CircleX, Copy } from "lucide-react";
 import Drawer from "./Drawer";
+import StatusPill, { getStatusTone } from "./StatusPill";
+import { formatCount, formatDateTime, formatDuration, formatExactMoney } from "./usageFormat";
 import { cn } from "@/shared/utils/cn";
-import { getCachedTokens, getCacheCreationTokens, getInputTokens } from "@/shared/utils/requestTokens";
+import { getCachedTokens, getCacheCreationTokens, getInputTokens, getOutputTokens } from "@/shared/utils/requestTokens";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { Icon } from "@/shared/components/ui/icon";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
+import { Button } from "@/shared/components/ui/button";
 import { formatRequestReasoning } from "@/shared/utils/requestReasoning";
-
-const MONEY_FORMAT = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
-
-function formatCost(value) {
-  return Number.isFinite(value) ? MONEY_FORMAT.format(value) : "—";
-}
-
-function formatTiming(ms) {
-  const value = Number(ms);
-  if (!Number.isFinite(value)) return "—";
-  return value >= 1000 ? `${(value / 1000).toFixed(3)}s` : `${Math.round(value)}ms`;
-}
 
 const REPORT_FIELD_LIMIT = 4000;
 
@@ -52,7 +38,7 @@ export function buildDetailReport(detail, providerName) {
   const tokens = detail.tokens || {};
   const request = detail.request || {};
   const lines = [
-    "=== 9router request detail ===",
+    "=== Router2k request detail ===",
     `id           : ${detail.id || "—"}`,
     `time         : ${detail.timestamp || "—"}`,
     `provider     : ${providerName || detail.providerName || detail.provider || "—"}${
@@ -64,9 +50,9 @@ export function buildDetailReport(detail, providerName) {
     `thinking     : request ${formatRequestReasoning(detail.reasoning?.request)} / upstream ${formatRequestReasoning(detail.reasoning?.upstream)}`,
     `mode         : ${request.stream === true ? "stream" : request.stream === false ? "sync" : "—"}`,
     `status       : ${detail.status || "—"}`,
-    `latency      : ttft ${formatTiming(detail.latency?.ttft)} / total ${formatTiming(detail.latency?.total)}`,
+    `latency      : ttft ${formatDuration(detail.latency?.ttft)} / total ${formatDuration(detail.latency?.total)}`,
     `tokens       : in ${getInputTokens(tokens)} (cached ${getCachedTokens(tokens)}, cacheCreate ${getCacheCreationTokens(tokens)}) / out ${tokens.completion_tokens || tokens.output_tokens || 0}`,
-    `cost         : total ${formatCost(detail.cost)} (in ${formatCost(detail.costInput)} / out ${formatCost(detail.costOutput)})`,
+    `cost         : total ${formatExactMoney(detail.cost)} (in ${formatExactMoney(detail.costInput)} / out ${formatExactMoney(detail.costOutput)})`,
   ];
 
   if (detail.account?.username || detail.account?.apiKeyName || detail.apiKeyName) {
@@ -110,78 +96,118 @@ export function buildDetailReport(detail, providerName) {
   return lines.join("\n");
 }
 
-function SummarySection({ icon, title, action, children }) {
+function Section({ title, children }) {
   return (
-    <div className="flex items-start gap-3">
-      <span className="relative z-10 flex size-5 shrink-0 items-center justify-center bg-surface">
-        <Icon name={icon} className="size-[16px] text-muted-foreground" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground tracking-wide text-muted-foreground">{title}</span>
-          {action}
-        </div>
-        <div className="border border-border">{children}</div>
+    <section>
+      <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+Section.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };
+
+function Row({ label, children }) {
+  return (
+    <div className="flex items-baseline justify-between gap-6 py-2.5 text-sm">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-foreground">{children}</dd>
+    </div>
+  );
+}
+
+Row.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
+
+function Figure({ label, value }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 truncate text-lg font-semibold text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+Figure.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
+
+function toText(value) {
+  if (value === null || value === undefined) return "";
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+function Payload({ title, value, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const { copied, copy } = useCopyToClipboard(1500);
+  const text = toText(value);
+  if (!text) return null;
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 py-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+        >
+          <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-90")} />
+          <span className="truncate">{title}</span>
+        </button>
+        <Button variant="ghost" size="sm" onClick={() => copy(text)} aria-label={`Copy ${title}`}>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
       </div>
+      {open ? (
+        <pre className="terminal-block mb-3 max-h-[320px] max-w-full overflow-auto whitespace-pre-wrap break-words p-4">{text}</pre>
+      ) : null}
     </div>
   );
 }
 
-function SummaryRow({ label, value, strong = false, mono = true }) {
+Payload.propTypes = { title: PropTypes.string.isRequired, value: PropTypes.any, defaultOpen: PropTypes.bool };
+
+function TokenTable({ detail }) {
+  const tokens = detail.tokens;
+  const input = getInputTokens(tokens);
+  const output = getOutputTokens(tokens);
+  const cached = getCachedTokens(tokens);
+  const rows = [
+    { label: "Input", tokens: input, cost: detail.costInput },
+    // Always listed, even at zero: "read nothing from cache" is the fact people check for.
+    { label: input > 0 ? `Read from cache (${Math.round((cached / input) * 100)}%)` : "Read from cache", tokens: cached, part: true },
+    { label: "Written to cache", tokens: getCacheCreationTokens(tokens), part: true },
+    { label: "Output", tokens: output, cost: detail.costOutput },
+    ...(Number.isFinite(tokens?.reasoning_tokens) ? [{ label: "Thinking", tokens: tokens.reasoning_tokens, part: true }] : []),
+  ];
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn(mono && "font-mono tabular-nums", strong ? "font-semibold text-foreground" : "text-foreground")}>
-        {value}
-      </span>
-    </div>
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-border text-xs text-muted-foreground">
+          <th scope="col" className="py-2 text-left font-medium"><span className="sr-only">Kind</span></th>
+          <th scope="col" className="py-2 text-right font-medium">Tokens</th>
+          <th scope="col" className="py-2 text-right font-medium">Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label} className={row.part ? "text-muted-foreground" : "text-foreground"}>
+            <th scope="row" className={cn("py-1.5 text-left font-normal", row.part && "pl-4")}>{row.label}</th>
+            <td className="py-1.5 text-right">{formatCount(row.tokens)}</td>
+            <td className="py-1.5 text-right">{row.part ? "" : formatExactMoney(row.cost)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="border-t border-border font-semibold">
+          <th scope="row" className="py-2 text-left">Total</th>
+          <td className="py-2 text-right">{formatCount(input + output)}</td>
+          <td className="py-2 text-right">{formatExactMoney(detail.cost)}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 
-function NavButton({ icon, onClick, disabled, label }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className="flex size-8 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      <Icon name={icon} className="size-[18px]" />
-    </button>
-  );
-}
-
-function CollapsibleSection({ title, children, defaultOpen = false, icon = null }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
-
-  return (
-    <div className="border border-border">
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between bg-surface-2/40 p-3 transition-colors hover:bg-surface-2"
-      >
-        <div className="flex items-center gap-2">
-          {icon && <Icon name={icon} className="size-[18px] text-muted-foreground" />}
-          <span className="font-mono text-sm font-semibold text-foreground">{title}</span>
-        </div>
-        <Icon name="chevron_right" className={cn(
-          "size-[20px] text-muted-foreground transition-transform duration-200",
-          isOpen && "rotate-90",
-        )} />
-      </button>
-      {isOpen && <div className="border-t border-border p-4">{children}</div>}
-    </div>
-  );
-}
-
-CollapsibleSection.propTypes = {
-  title: PropTypes.string.isRequired,
-  children: PropTypes.node.isRequired,
-  defaultOpen: PropTypes.bool,
-  icon: PropTypes.string,
-};
+TokenTable.propTypes = { detail: PropTypes.object.isRequired };
 
 export function useRequestDetailDrawer() {
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -253,226 +279,146 @@ export default function RequestDetailDrawer({
   // stored under a generated id); `detail.provider` is that raw id, last resort.
   const resolvedProviderName = providerName || detail?.providerName || detail?.provider || "Unknown";
   const { copied, copy } = useCopyToClipboard(1500);
-  const completed = detail?.status === "success" || detail?.status === "ok";
-  const inputTokens = getInputTokens(detail?.tokens);
-  const outputTokens = detail?.tokens?.completion_tokens || detail?.tokens?.output_tokens || 0;
-  const cachedTokens = getCachedTokens(detail?.tokens);
-  const cacheWriteTokens = getCacheCreationTokens(detail?.tokens);
-  // Input already includes the cache-read portion, so it is the denominator.
-  const cacheRate = inputTokens > 0 ? Math.round((cachedTokens / inputTokens) * 100) : 0;
 
-  const headerActions = (
+  const headerActions = (onPrev || onNext) ? (
     <>
-      {detail && (
-        <NavButton
-          icon={copied === "report" ? "check" : "content_copy"}
-          onClick={() => copy(buildDetailReport(detail, resolvedProviderName), "report")}
-          label="Copy debug report"
-        />
-      )}
-      {(onPrev || onNext) && (
-        <>
-          <NavButton icon="expand_less" onClick={onPrev} disabled={!hasPrev} label="Previous request" />
-          <NavButton icon="expand_more" onClick={onNext} disabled={!hasNext} label="Next request" />
-        </>
-      )}
+      <Button variant="ghost" size="icon-sm" onClick={onPrev} disabled={!hasPrev} aria-label="Previous request"><ChevronUp aria-hidden /></Button>
+      <Button variant="ghost" size="icon-sm" onClick={onNext} disabled={!hasNext} aria-label="Next request"><ChevronDown aria-hidden /></Button>
     </>
-  );
+  ) : null;
 
   return (
-    <Drawer
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Usage Details"
-      headerActions={headerActions}
-      width="lg"
-    >
-      {detail && (
-        <div className="space-y-6">
-        <div className="relative space-y-6">
-          <span className="pointer-events-none absolute bottom-2 left-[9px] top-2 w-px bg-border" aria-hidden />
-          <SummarySection
-            icon="layers"
-            title="Request"
-            action={<span className="font-mono text-[11px] text-muted-foreground">{new Date(detail.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }).toUpperCase()}</span>}
-          >
-            <SummaryRow label="Mode" value={detail.request?.stream === true ? "stream" : detail.request?.stream === false ? "sync" : "—"} />
-            {showProviderDetails && <SummaryRow label="Provider" value={resolvedProviderName} mono={false} />}
-            <SummaryRow label="Model" value={detail.model || "—"} />
-            <SummaryRow label="Request thinking / effort" value={formatRequestReasoning(detail.reasoning?.request)} />
-            <SummaryRow label="Upstream thinking / effort" value={formatRequestReasoning(detail.reasoning?.upstream)} />
-            <p className="px-3 pb-2.5 text-xs text-muted-foreground">Upstream is the setting sent to the provider. — means no setting was recorded.</p>
-            {(detail.account?.apiKeyName || detail.apiKeyName) && (
-              <SummaryRow label="API key" value={detail.account?.apiKeyName || detail.apiKeyName} />
-            )}
-            {detail.account?.username && <SummaryRow label="Account" value={detail.account.username} mono={false} />}
-          </SummarySection>
-
-          <SummarySection icon="tag" title="Tokens">
-            <SummaryRow label="Input" value={NUMBER_FORMAT.format(inputTokens)} />
-            <SummaryRow label="Output" value={NUMBER_FORMAT.format(outputTokens)} />
-            <SummaryRow label="Reasoning" value={Number.isFinite(detail.tokens?.reasoning_tokens) ? NUMBER_FORMAT.format(detail.tokens.reasoning_tokens) : "—"} />
-            <SummaryRow
-              label="Total"
-              strong
-              value={NUMBER_FORMAT.format(inputTokens + outputTokens)}
-            />
-            {/* Always rendered, including at zero: "no cache rows" and "cache
-                read nothing" are different facts, and the second is the one an
-                operator is checking for. Cached is a subset of Input. */}
-            <SummaryRow
-              label="Cached"
-              value={inputTokens > 0
-                ? `${NUMBER_FORMAT.format(cachedTokens)} · ${cacheRate}%`
-                : NUMBER_FORMAT.format(cachedTokens)}
-            />
-            <SummaryRow label="Cache write" value={NUMBER_FORMAT.format(cacheWriteTokens)} />
-          </SummarySection>
-
-          <SummarySection icon="payments" title="Cost">
-            {Number.isFinite(detail.costInput) && <SummaryRow label="Input" value={formatCost(detail.costInput)} />}
-            {Number.isFinite(detail.costOutput) && <SummaryRow label="Output" value={formatCost(detail.costOutput)} />}
-            <SummaryRow label="Total" strong value={formatCost(detail.cost)} />
-            {Number.isFinite(detail.cost) && <SummaryRow label="Credits Used" value={formatCost(detail.cost)} />}
-          </SummarySection>
-
-          <SummarySection icon="troubleshoot" title="Diagnostics">
-            <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="text-muted-foreground">Trace ID</span>
-              <div className="flex items-center gap-1.5">
-                <span className="rounded-sm border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-                  {String(detail.id || "").slice(0, 8)}…
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copy(detail.id || "", "trace")}
-                  className="flex size-6 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                  aria-label="Copy trace ID"
-                >
-                  <Icon name={copied === "trace" ? "check" : "content_copy"} className="size-[13px]" />
-                </button>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-sm">
-              <span className="text-muted-foreground">Debug report</span>
-              <button
-                type="button"
-                onClick={() => copy(buildDetailReport(detail, resolvedProviderName), "report")}
-                className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border px-2 font-mono text-[11px] text-foreground transition-colors hover:bg-surface-2"
-              >
-                <Icon name={copied === "report" ? "check" : "content_copy"} className="size-[13px]" />
-                {copied === "report" ? "Copied" : "Copy all"}
-              </button>
-            </div>
-          </SummarySection>
-
-          <div className="flex items-start gap-3">
-            <span className="relative z-10 flex size-5 shrink-0 items-center justify-center bg-surface">
-              <span className={cn("size-2 ", completed ? "bg-success" : "bg-destructive")} />
-            </span>
-            <p className={cn("font-mono text-xs", completed ? "text-success dark:text-success" : "text-destructive dark:text-destructive")}>
-              {completed
-                ? `Response completed in ${formatTiming(detail.latency?.total)}`
-                : `Response failed after ${formatTiming(detail.latency?.total)}`}
-            </p>
-          </div>
-        </div>
-
-          {detail.pxpipe && (
-            <div className="border border-border p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <Icon name="image" className="size-[18px] text-muted-foreground" />
-                <span className="font-mono text-sm font-semibold text-foreground">PXPIPE</span>
-                <span className={cn(
-                  "rounded-sm border px-2 py-0.5 text-xs font-medium text-muted-foreground",
-                  detail.pxpipe.applied
-                    ? "border-success/30 bg-success/10 text-success dark:text-success"
-                    : "border-warning/30 bg-warning/10 text-warning dark:text-warning",
-                )}>
-                  {detail.pxpipe.applied ? "Activated" : "Skipped"}
-                </span>
-              </div>
-              {detail.pxpipe.applied ? (
-                <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-                  <div>
-                    <span className="block text-xs text-muted-foreground">Original (est.)</span>
-                    <span className="font-mono">{(detail.pxpipe.tokensBeforeEst || 0).toLocaleString()} tokens</span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">Compressed (est.)</span>
-                    <span className="font-mono">{(detail.pxpipe.tokensAfterEst || 0).toLocaleString()} tokens</span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">Saved</span>
-                    <span className="font-mono text-success dark:text-success">{detail.pxpipe.savedPct || 0}%</span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">Images</span>
-                    <span className="font-mono">{detail.pxpipe.imageCount || 0} ({detail.pxpipe.durationMs || 0}ms)</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Reason: <span className="font-mono">{detail.pxpipe.reason}</span>
-                  {detail.pxpipe.detail ? ` — ${detail.pxpipe.detail}` : ""}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Icon name="code" className="size-[16px] text-muted-foreground" />
-              <span className="text-xs font-medium text-muted-foreground tracking-wide text-muted-foreground">Raw Payloads</span>
-              <span className="h-px flex-1 bg-border" aria-hidden />
-            </div>
-            <CollapsibleSection title="Client Request (Input)" icon="input">
-              <pre className="terminal-block max-h-[300px] max-w-full overflow-auto rounded-sm p-3 sm:p-4">
-                {JSON.stringify(detail.request, null, 2)}
-              </pre>
-            </CollapsibleSection>
-
-            {showProviderDetails && detail.providerRequest && (
-              <CollapsibleSection title="Provider Request (Translated)" icon="translate">
-                <pre className="terminal-block max-h-[300px] max-w-full overflow-auto rounded-sm p-3 sm:p-4">
-                  {JSON.stringify(detail.providerRequest, null, 2)}
-                </pre>
-              </CollapsibleSection>
-            )}
-
-            {showProviderDetails && detail.providerResponse && (
-              <CollapsibleSection title="Provider Response (Raw)" icon="data_object">
-                <pre className="terminal-block max-h-[300px] max-w-full overflow-auto rounded-sm p-3 sm:p-4">
-                  {typeof detail.providerResponse === "object"
-                    ? JSON.stringify(detail.providerResponse, null, 2)
-                    : detail.providerResponse}
-                </pre>
-              </CollapsibleSection>
-            )}
-
-            <CollapsibleSection title="Client Response (Final)" icon="output">
-              {detail.response?.thinking && (
-                <div className="mb-4">
-                  <h4 className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <Icon name="psychology" className="size-[16px]" />
-                    Thinking Process
-                  </h4>
-                  <pre className="terminal-block max-h-[200px] max-w-full overflow-auto rounded-sm p-3 sm:p-4">
-                    {detail.response.thinking}
-                  </pre>
-                </div>
-              )}
-              <h4 className="mb-2 font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">Content</h4>
-              <pre className="terminal-block max-h-[300px] max-w-full overflow-auto rounded-sm p-3 sm:p-4">
-                {detail.response?.content || "[No content]"}
-              </pre>
-            </CollapsibleSection>
-          </div>
-        </div>
-      )}
+    <Drawer isOpen={isOpen} onClose={onClose} title="Request details" headerActions={headerActions} width="lg">
+      {detail ? (
+        // Keyed so opened payloads close again when stepping to the next request.
+        <DetailBody
+          key={detail.id}
+          detail={detail}
+          providerName={resolvedProviderName}
+          showProviderDetails={showProviderDetails}
+          copied={copied}
+          copy={copy}
+        />
+      ) : null}
     </Drawer>
   );
 }
+
+function DetailBody({ detail, providerName, showProviderDetails, copied, copy }) {
+  const failed = ["failed", "rateLimited"].includes(getStatusTone(detail.status).key);
+  const streamed = detail.request?.stream;
+  const mode = streamed === true ? "Streaming" : streamed === false ? "Single response" : "—";
+  const keyName = detail.account?.apiKeyName || detail.apiKeyName;
+  const error = detail.response?.error;
+  const errorCode = detail.response?.status;
+  // Account history returns payloads as `{ redacted: true }`; only the admin detail route carries them.
+  const redacted = Boolean(detail.request?.redacted);
+  const pxpipe = detail.pxpipe;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <StatusPill status={detail.status} />
+          <span className="text-[13px] text-muted-foreground">{formatDateTime(detail.timestamp, { seconds: true })}</span>
+        </div>
+        <p className="mt-3 break-words text-xl font-semibold tracking-[-0.01em] text-foreground">{detail.model || "Unknown model"}</p>
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <Figure label="Cost" value={formatExactMoney(detail.cost)} />
+          <Figure label="Duration" value={formatDuration(detail.latency?.total)} />
+          <Figure label="First token" value={detail.latency?.ttft > 0 ? formatDuration(detail.latency.ttft) : "—"} />
+          <Figure label="Tokens" value={formatCount(getInputTokens(detail.tokens) + getOutputTokens(detail.tokens))} />
+        </dl>
+        {failed && error ? (
+          <Alert variant="destructive" className="mt-5">
+            <CircleX aria-hidden />
+            <AlertTitle>{errorCode ? `The provider answered ${errorCode}` : "The request failed"}</AlertTitle>
+            <AlertDescription><p className="break-words">{toText(error)}</p></AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+
+      <Section title="Route">
+        <dl className="divide-y divide-border border-y border-border">
+          {detail.publicModel && detail.publicModel !== detail.model ? <Row label="Model requested">{detail.publicModel}</Row> : null}
+          <Row label="Model used">{detail.model || "—"}</Row>
+          {showProviderDetails ? <Row label="Provider">{providerName}</Row> : null}
+          {showProviderDetails && detail.connectionId ? (
+            <Row label="Provider account"><code className="font-mono text-xs">{detail.connectionId}</code></Row>
+          ) : null}
+          {keyName ? <Row label="API key">{keyName}</Row> : null}
+          {detail.account?.username ? <Row label="Account">{detail.account.username}</Row> : null}
+          <Row label="Mode">{mode}</Row>
+          <Row label="Thinking requested">{formatRequestReasoning(detail.reasoning?.request, "Not set")}</Row>
+          <Row label="Thinking sent to provider">{formatRequestReasoning(detail.reasoning?.upstream, "Not set")}</Row>
+        </dl>
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          When a route falls back to another provider, each attempt is logged as its own request.
+        </p>
+      </Section>
+
+      <Section title="Tokens and cost">
+        <TokenTable detail={detail} />
+      </Section>
+
+      {pxpipe ? (
+        <Section title="Image compression (PXPIPE)">
+          <dl className="divide-y divide-border border-y border-border">
+            <Row label="Result">{pxpipe.applied ? "Applied" : "Skipped"}</Row>
+            {pxpipe.applied ? (
+              <>
+                <Row label="Input before, estimated">{formatCount(pxpipe.tokensBeforeEst)} tokens</Row>
+                <Row label="Input after, estimated">{formatCount(pxpipe.tokensAfterEst)} tokens</Row>
+                <Row label="Savings">{pxpipe.savedPct || 0}%</Row>
+                <Row label="Images">{pxpipe.imageCount || 0} in {formatDuration(pxpipe.durationMs || 0)}</Row>
+              </>
+            ) : (
+              <Row label="Reason">{[pxpipe.reason, pxpipe.detail].filter(Boolean).join(": ") || "—"}</Row>
+            )}
+          </dl>
+        </Section>
+      ) : null}
+
+      <Section title="Payloads">
+        {redacted ? (
+          <p className="text-sm text-muted-foreground">Prompts and replies are not shown in account history.</p>
+        ) : (
+          <div className="divide-y divide-border border-y border-border">
+            <Payload title="Client request" value={detail.request} />
+            {showProviderDetails ? <Payload title="Request sent to provider" value={detail.providerRequest} /> : null}
+            {showProviderDetails ? <Payload title="Provider response" value={detail.providerResponse} /> : null}
+            <Payload title="Thinking" value={detail.response?.thinking} />
+            <Payload title="Response to client" value={detail.response?.content || (error ? "" : "[No content]")} />
+          </div>
+        )}
+      </Section>
+
+      <Section title="For support">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <code className="min-w-0 break-all font-mono text-xs text-muted-foreground">{detail.id}</code>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => copy(String(detail.id || ""), "trace")}>
+              {copied === "trace" ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copied === "trace" ? "Copied" : "Copy ID"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => copy(buildDetailReport(detail, providerName), "report")}>
+              {copied === "report" ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copied === "report" ? "Copied" : "Copy report"}
+            </Button>
+          </div>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+DetailBody.propTypes = {
+  detail: PropTypes.object.isRequired,
+  providerName: PropTypes.string,
+  showProviderDetails: PropTypes.bool,
+  copied: PropTypes.string,
+  copy: PropTypes.func.isRequired,
+};
 
 RequestDetailDrawer.propTypes = {
   detail: PropTypes.object,

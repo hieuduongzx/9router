@@ -459,22 +459,10 @@ export async function proxy(request) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Protect all admin dashboard routes - admin only
+  // Admin pages need an administrator session whatever `requireLogin` says:
+  // turning it off opens nothing here, and must not lock administrators out of
+  // the setting that turns it back on.
   if (pathname.startsWith("/admin")) {
-    let requireLogin = true;
-
-    try {
-      const settings = await loadSettings();
-      if (settings) requireLogin = settings.requireLogin !== false;
-    } catch {
-      // On error, keep the secure default.
-    }
-
-    // If login is disabled, deny access to admin routes
-    if (!requireLogin) {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-
     // Verify JWT token and admin role
     const token = request.cookies.get("auth_token")?.value;
     if (token) {
