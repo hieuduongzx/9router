@@ -7,6 +7,7 @@ import {
   getUserTokenSaverSettings,
   updateUserSettings,
 } from "@/lib/db/repos/userSettingsRepo";
+import { normalizePromptConfig, validatePromptConfig } from "@/lib/tokenSaver/promptConfig";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -56,6 +57,14 @@ export async function PATCH(request) {
     const patch = sanitizeTokenSaverPatch(body);
     if (Object.keys(patch).length === 0) {
       return NextResponse.json({ error: "No token saver settings to update." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    if (patch.customPromptConfig != null) {
+      const error = validatePromptConfig(patch.customPromptConfig);
+      if (error) return NextResponse.json({ error }, { status: 400, headers: NO_STORE_HEADERS });
+      patch.customPromptConfig = normalizePromptConfig(patch.customPromptConfig);
+    }
+    if (patch.customPrompt !== undefined && typeof patch.customPrompt !== "string") {
+      return NextResponse.json({ error: "Invalid custom prompt." }, { status: 400, headers: NO_STORE_HEADERS });
     }
     const settings = await updateUserSettings(account.id, patch);
     return NextResponse.json(settings, { headers: NO_STORE_HEADERS });

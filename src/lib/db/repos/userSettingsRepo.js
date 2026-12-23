@@ -1,5 +1,6 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
+import { legacyPromptConfig } from "./settingsRepo.js";
 
 const DEFAULT_HEADROOM_URL = process.env.HEADROOM_URL || "http://localhost:8787";
 
@@ -17,6 +18,8 @@ export const DEFAULT_USER_TOKEN_SAVER_SETTINGS = {
   ponytailLevel: "full",
   customPromptEnabled: false,
   customPrompt: "",
+  // Named presets (system text + example pairs); null until first saved.
+  customPromptConfig: null,
   reaAllowEnabled: false,
   pxpipeEnabled: false,
   pxpipeMinChars: 25000,
@@ -24,7 +27,11 @@ export const DEFAULT_USER_TOKEN_SAVER_SETTINGS = {
 };
 
 function mergeUserSettings(raw) {
-  return { ...DEFAULT_USER_TOKEN_SAVER_SETTINGS, ...(raw || {}) };
+  const merged = { ...DEFAULT_USER_TOKEN_SAVER_SETTINGS, ...(raw || {}) };
+  const config = merged.customPromptConfig;
+  if (!Array.isArray(config?.presets)) merged.customPromptConfig = legacyPromptConfig(merged.customPrompt);
+  else merged.customPrompt = config.presets.find((p) => p?.name === config.active)?.system ?? "";
+  return merged;
 }
 
 async function readRaw(userId) {
@@ -53,6 +60,13 @@ export async function updateUserSettings(userId, updates) {
   db.transaction(function () {
     const row = db.get(`SELECT data FROM userSettings WHERE userId = ?`, [userId]);
     const current = row ? parseJson(row.data, {}) : {};
+    // Older clients send only the active preset's system text; keep its pairs.
+    if (typeof updates?.customPrompt === "string" && !updates.customPromptConfig) {
+      const config = current.customPromptConfig;
+      const active = config?.presets?.find((p) => p.name === config.active);
+      if (active) active.system = updates.customPrompt;
+      else current.customPromptConfig = legacyPromptConfig(updates.customPrompt);
+    }
     next = mergeUserSettings({ ...current, ...(updates || {}) });
     db.run(
       `INSERT INTO userSettings(userId, data) VALUES(?, ?) ON CONFLICT(userId) DO UPDATE SET data = excluded.data`,

@@ -113,6 +113,7 @@ const ADMIN_USAGE_PREFIXES = [
 
 const ACCOUNT_SAFE_USAGE_PATHS = new Set([
   "/api/usage/chart",
+  "/api/usage/keys",
   "/api/usage/providers",
   "/api/usage/request-details",
   "/api/usage/stats",

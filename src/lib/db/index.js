@@ -56,7 +56,7 @@ export {
 
 // API keys
 export {
-  getApiKeys, getApiKeyById, getApiKeyByKey, createApiKey, updateApiKey, deleteApiKey, validateApiKey, resolveApiKey,
+  getApiKeys, getApiKeyById, getApiKeyByKey, createApiKey, updateApiKey, deleteApiKey, validateApiKey, resolveApiKey, getApiKeyPeriodUsage,
 } from "./repos/apiKeysRepo.js";
 
 // Combos
@@ -96,8 +96,8 @@ export {
 
 // Usage
 export {
-  statsEmitter, trackPendingRequest, getActiveRequests,
-  saveRequestUsage, saveRequestFailure, getUsageHistory, getUsageStats, getSystemUsageOverview, getChartData,
+  statsEmitter, trackPendingRequest, getActiveRequests, getActiveProviders,
+  saveRequestUsage, saveRequestFailure, getUsageHistory, getUsageStats, getKeyUsage, getSystemUsageOverview, getChartData,
   getUsageByOwner, getUsageFacets, getModelRanking, pruneUsageHistory, USAGE_STATUS_BUCKETS,
   appendRequestLog, getRecentLogs, getRequestLogsPage,
 } from "./repos/usageRepo.js";
@@ -123,7 +123,7 @@ export async function exportDb() {
     // ownerUserId must survive the round-trip: authorizeBillableApiKey rejects an
     // ownerless key with 403, so dropping it here silently bricks every key on restore.
     // `access` carries per-key combo/model restrictions (unrestricted on older backups).
-    apiKeys: db.all(`SELECT * FROM apiKeys`).map((r) => ({ id: r.id, key: r.key, name: r.name, machineId: r.machineId, ownerUserId: r.ownerUserId || null, isActive: r.isActive === 1, createdAt: r.createdAt, access: keyAccessFromColumns(r.accessRestricted, r.accessAllow) })),
+    apiKeys: db.all(`SELECT * FROM apiKeys`).map((r) => ({ id: r.id, key: r.key, name: r.name, note: r.note || null, machineId: r.machineId, ownerUserId: r.ownerUserId || null, isActive: r.isActive === 1, createdAt: r.createdAt, access: keyAccessFromColumns(r.accessRestricted, r.accessAllow), limit: r.limitType && r.limitValue > 0 ? { type: r.limitType, value: r.limitValue, reset: r.limitReset || "never" } : null, expiresAt: r.expiresAt || null })),
     // Accounts and their balances are part of the gateway's state, not telemetry —
     // a backup without them restores a gateway nobody can sign into or bill.
     users: db.all(`SELECT * FROM users`).map((r) => ({
@@ -219,7 +219,7 @@ export async function importDb(payload) {
       db.run(`DELETE FROM externalIdentities`);
       db.run(`DELETE FROM users`);
     }
-    db.run(`DELETE FROM kv WHERE scope IN ('modelAliases', 'customModels', 'publishedModels', 'modelProviders', 'mitmAlias', 'pricing', 'disabledModels')`);
+    db.run(`DELETE FROM kv WHERE scope IN ('modelAliases', 'customModels', 'publishedModels', 'modelProviders', 'mitmAlias', 'pricing', 'disabledModels', 'providerModels')`);
 
     // Users must land before apiKeys and creditLedger so their FKs resolve.
     if (restoreAccounts) {
@@ -321,8 +321,9 @@ export async function importDb(payload) {
       }
       const cols = keyAccessToColumns(access);
       db.run(
-        `INSERT OR REPLACE INTO apiKeys(id, key, name, machineId, ownerUserId, isActive, createdAt, accessRestricted, accessAllow) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [k.id, k.key, k.name || null, k.machineId || null, owner, k.isActive === false ? 0 : 1, k.createdAt || new Date().toISOString(), cols.accessRestricted, cols.accessAllow]
+        `INSERT OR REPLACE INTO apiKeys(id, key, name, note, machineId, ownerUserId, isActive, createdAt, accessRestricted, accessAllow, limitType, limitValue, limitReset, expiresAt) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [k.id, k.key, k.name || null, k.note || null, k.machineId || null, owner, k.isActive === false ? 0 : 1, k.createdAt || new Date().toISOString(), cols.accessRestricted, cols.accessAllow,
+          k.limit?.type || null, k.limit?.value || null, k.limit?.reset || null, k.expiresAt || null]
       );
     }
     for (const c of payload.combos || []) {

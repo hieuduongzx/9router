@@ -29,17 +29,28 @@ export async function GET(request) {
     if (!owner) return NextResponse.json({ error: "Account login required" }, { status: 403 });
     const { searchParams } = new URL(request.url);
     const period = searchParams.get("period") || "7d";
-    const apiKeyId = searchParams.get("apiKeyId") || "all";
+    // `keyId` is the documented public filter: strict, so a typo is an error
+    // instead of an empty report. `apiKeyId` is the dashboard's own selector.
+    const keyId = searchParams.get("keyId");
+    if (keyId !== null && (!keyId.trim() || searchParams.getAll("keyId").length !== 1)) {
+      return NextResponse.json({ error: "Invalid keyId" }, { status: 400 });
+    }
+    const apiKeyId = keyId || searchParams.get("apiKeyId") || "all";
     const systemScope = searchParams.get("scope") === "system";
 
     if (!VALID_PERIODS.has(period)) {
       return NextResponse.json({ error: "Invalid period" }, { status: 400 });
     }
 
-    const apiKeyFilter = await resolveApiKeyFilter(apiKeyId, owner, systemScope);
+    const apiKeyFilter = keyId !== null
+      ? (await getApiKeyById(keyId, owner.id))?.key
+      : await resolveApiKeyFilter(apiKeyId, owner, systemScope);
+    if (keyId !== null && !apiKeyFilter) {
+      return NextResponse.json({ error: "Unknown keyId" }, { status: 404 });
+    }
     const stats = await getUsageStats(period, {
       apiKeyFilter,
-      forceHistory: systemScope,
+      forceHistory: systemScope || keyId !== null,
     });
     return NextResponse.json(stats);
   } catch (error) {

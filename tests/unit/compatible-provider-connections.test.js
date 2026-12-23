@@ -15,8 +15,23 @@ vi.mock("next/server", () => ({
     },
   },
 }));
+// driver.js keeps the adapter on globalThis so it survives module reloads.
+// Close it and reset the slot before removing a temp dir (required on Windows).
+async function resetDbAdapter() {
+  const state = globalThis._dbAdapter;
+  if (state?.initPromise) {
+    try {
+      await state.initPromise;
+    } catch {}
+  }
+  try {
+    state?.instance?.close?.();
+  } catch {}
+  globalThis._dbAdapter = { instance: null, initPromise: null, logged: false };
+}
 
 async function setupTestContext(nodeData) {
+  await resetDbAdapter();
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "9router-compatible-provider-"));
   process.env.DATA_DIR = tempDir;
   vi.resetModules();
@@ -33,17 +48,15 @@ async function setupTestContext(nodeData) {
     node,
     POST,
     getProviderConnections,
-    cleanup() {
-      try {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      } catch (error) {
-        if (error?.code !== "EPERM") throw error;
-      }
+    async cleanup() {
+      await resetDbAdapter();
+      fs.rmSync(tempDir, { recursive: true, force: true });
     },
   };
 }
 
 async function setupNodeCreationContext() {
+  await resetDbAdapter();
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "9router-compatible-node-"));
   process.env.DATA_DIR = tempDir;
   vi.resetModules();
@@ -54,12 +67,9 @@ async function setupNodeCreationContext() {
   return {
     POST,
     getProviderConnections,
-    cleanup() {
-      try {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      } catch (error) {
-        if (error?.code !== "EPERM") throw error;
-      }
+    async cleanup() {
+      await resetDbAdapter();
+      fs.rmSync(tempDir, { recursive: true, force: true });
     },
   };
 }
@@ -99,10 +109,10 @@ describe("compatible provider connections API", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.resetModules();
     vi.clearAllMocks();
-    cleanup();
+    await cleanup();
     cleanup = () => {};
     if (originalDataDir === undefined) delete process.env.DATA_DIR;
     else process.env.DATA_DIR = originalDataDir;

@@ -94,7 +94,16 @@ export async function getModelPricingCatalog(models) {
   if (entries.length === 0) return [];
 
   const userPricing = await getUserPricing();
-  const { getPricingForModel: resolveDefault } = await import("open-sse/providers/pricing.js");
+  const { getPricingForModel: resolveConst, PROVIDER_PRICING, isFreeModel } = await import("open-sse/providers/pricing.js");
+  const { getCatalogPricing } = await import("open-sse/providers/catalogOverride.js");
+  // A hand-written gateway price and a free namespace stay authoritative; next
+  // comes the list price synced daily from models.dev, so a price change upstream
+  // needs no code change; the static tables remain the fallback.
+  const resolveDefault = (provider, model) => {
+    if (provider && PROVIDER_PRICING[provider]?.[model]) return PROVIDER_PRICING[provider][model];
+    const synced = isFreeModel(model) ? null : getCatalogPricing(provider, model);
+    return synced || resolveConst(provider, model);
+  };
 
   return entries.map(({ provider, model }) => {
     if (!model) return { pricing: null, defaultPricing: null, source: "unpriced" };

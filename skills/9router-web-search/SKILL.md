@@ -1,6 +1,6 @@
 ---
 name: 9router-web-search
-description: Web and X search via 9Router /v1/search using Tavily / Exa / Brave / Serper / SearXNG / Google PSE / Linkup / SearchAPI / You.com / Perplexity / TinyFish / Xquik. Use when the user wants to search the web, look up information, find articles, or query public X posts.
+description: Web and X search via 9Router /v1/search using Tavily / Exa / Brave / Serper / SearXNG / Google PSE / Linkup / SearchAPI / You.com / Perplexity / Jina / TinyFish / Xquik. Use when the user wants to search the web, look up information, find articles, or query public X posts.
 ---
 
 # 9Router — Web Search
@@ -108,6 +108,7 @@ All accept `query` + `max_results`. Optional fields vary:
 | `youcom` | country, language, time_range, domain_filter, full_page | — |
 | `searxng` | language, time_range | Self-hosted, **noAuth** |
 | `tinyfish` | country→location, language, news/research_paper, time_range | Free Search API (`X-API-Key`) |
+| `jina-reader` | country, language, domain_filter (include only), news | Needs a Jina key; each search spends Jina tokens (see Jina's pricing) |
 | `xquik` | X/Twitter search operators, language, cursor pagination | `queryType: Latest/Top`, `cursor` (options) |
 | `xai` | chat-based via xAI Responses `web_search` | API key / OAuth |
 

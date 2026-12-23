@@ -5,6 +5,7 @@ import { applyOutboundProxyEnv } from "@/lib/network/outboundProxy";
 import { getDashboardAuthSession } from "@/lib/auth/dashboardSession";
 import { getUserById, hasSecureAdminAccount, updateUserPassword, verifyUserPassword } from "@/lib/db/repos/usersRepo";
 import { resetComboRotation } from "open-sse/services/combo.js";
+import { normalizePromptConfig, validatePromptConfig } from "@/lib/tokenSaver/promptConfig";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -48,6 +49,15 @@ export async function GET() {
 export async function PATCH(request) {
   try {
     const body = await request.json();
+    if (body.customPromptConfig !== undefined) {
+      const error = validatePromptConfig(body.customPromptConfig);
+      if (error) return NextResponse.json({ error }, { status: 400 });
+      body.customPromptConfig = normalizePromptConfig(body.customPromptConfig);
+    }
+    if ((body.customPromptEnabled !== undefined && typeof body.customPromptEnabled !== "boolean") ||
+        (body.customPrompt !== undefined && typeof body.customPrompt !== "string")) {
+      return NextResponse.json({ error: "Invalid custom prompt settings" }, { status: 400 });
+    }
 
     // Strip protected secrets before any internal handling sets them
     for (const key of PROTECTED_SETTING_KEYS) delete body[key];
