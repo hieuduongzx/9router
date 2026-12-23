@@ -244,14 +244,57 @@ function stopObserver() {
   if (observer) observer.disconnect();
 }
 
+const HYDRATION_POLL_MS = 50;
+const HYDRATION_LIMIT_MS = 3000;
+
+// React stores its own key on every element it has taken over.
+const isHydrated = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber$"));
+
+const isBoundaryStart = (node) => node.nodeType === Node.COMMENT_NODE && /^\$[?!~]?$/.test(node.data);
+const isBoundaryEnd = (node) => node.nodeType === Node.COMMENT_NODE && node.data === "/$";
+
+// React finishes the elements of one level in order, so the last one tells about all of them.
+function lastElementOf(boundary) {
+  let last = null;
+  let depth = 0;
+  for (let node = boundary.nextSibling; node; node = node.nextSibling) {
+    if (isBoundaryStart(node)) depth += 1;
+    else if (isBoundaryEnd(node)) {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (depth === 0 && node.nodeType === Node.ELEMENT_NODE && !["SCRIPT", "TEMPLATE"].includes(node.tagName)) last = node;
+  }
+  return last;
+}
+
+// Server HTML wraps each <Suspense> in "$" and "/$" comments ("$?" while it still streams).
+// React hydrates those parts one by one, after the rest of the page.
+export function hasPendingHydration(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  let comment;
+  while ((comment = walker.nextNode())) {
+    if (comment.data === "$?") return true;
+    if (comment.data !== "$") continue;
+    const last = lastElementOf(comment);
+    if (last && !isHydrated(last)) return true;
+  }
+  return false;
+}
+
 // React checks server text while it hydrates, so text must not change before that is done.
-// Hydration keeps the main thread busy; the first idle moment after load comes after it.
 async function whenHydrated() {
   if (document.readyState !== "complete") {
     await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
   }
-  if (typeof window.requestIdleCallback !== "function") return;
-  await new Promise((resolve) => window.requestIdleCallback(resolve, { timeout: 1500 }));
+  if (typeof window.requestIdleCallback === "function") {
+    await new Promise((resolve) => window.requestIdleCallback(resolve, { timeout: 1500 }));
+  }
+  const deadline = Date.now() + HYDRATION_LIMIT_MS;
+  // One finished part can reveal another, so the page must look done twice in a row.
+  for (let settled = 0; settled < 2 && Date.now() < deadline; ) {
+    settled = hasPendingHydration(document.body) ? 0 : settled + 1;
+    if (settled < 2) await new Promise((resolve) => setTimeout(resolve, HYDRATION_POLL_MS));
+  }
 }
 
 // Initialize runtime i18n

@@ -36,7 +36,7 @@ function ToolRow({ tool, href, state }) {
       >
         <ToolIcon tool={tool} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{tool.name}</p>
+          <p className="text-sm font-semibold" data-i18n-skip="true">{tool.name}</p>
           <p className="text-[13px] text-muted-foreground max-sm:line-clamp-1">{tool.description}</p>
         </div>
         {state ? <ToolStateBadge state={state} /> : null}

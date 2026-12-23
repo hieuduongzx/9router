@@ -277,7 +277,7 @@ export default function ToolLayout({
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-5 py-4 sm:px-6">
         <ToolIcon tool={tool} />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{tool.name}</p>
+          <p className="font-semibold" data-i18n-skip="true">{tool.name}</p>
           {currentUrl ? (
             <p className="break-all text-[13px] text-muted-foreground">
               <span>Now using</span> <span className="font-mono" data-i18n-skip="true">{currentUrl}</span>

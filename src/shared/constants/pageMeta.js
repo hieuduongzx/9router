@@ -118,6 +118,7 @@ const DYNAMIC_ROUTES = [
     // /providers/[id]
     pattern: /^\/providers\/([^/]+)$/,
     resolve: ([, providerId], prefix) => {
+      if (providerId === "new") return null;
       const info = AI_PROVIDERS[providerId];
       const name = info?.name || customProviderName(providerId);
       return {
@@ -143,6 +144,7 @@ const DYNAMIC_ROUTES = [
     pattern: /^\/cli-tools\/([^/]+)$/,
     resolve: ([, toolId], prefix) => ({
       title: CLI_TOOLS[toolId]?.name || toolId,
+      titleIsName: true,
       description: "Configure this tool to route through the gateway",
       breadcrumbs: [{ label: "CLI tools", href: `${prefix}/cli-tools` }, { label: CLI_TOOLS[toolId]?.name || toolId }],
     }),
@@ -185,6 +187,8 @@ export function getPageMeta(pathname) {
     if (meta) {
       return {
         title: meta.title || "",
+        // A product name such as "Continue" must not be translated.
+        titleIsName: Boolean(meta.titleIsName),
         description: meta.description || "",
         breadcrumbs: withPrefix(meta.breadcrumbs, prefix),
       };

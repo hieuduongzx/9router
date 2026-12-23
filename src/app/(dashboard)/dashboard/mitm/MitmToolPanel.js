@@ -124,7 +124,7 @@ export default function MitmToolPanel({
           className="flex min-h-16 w-full items-center gap-4 px-5 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-6"
         >
           <ToolIcon tool={tool} />
-          <span className="min-w-0 flex-1 text-sm font-semibold">{tool.name}</span>
+          <span className="min-w-0 flex-1 text-sm font-semibold" data-i18n-skip="true">{tool.name}</span>
           <Badge variant={badge.variant} dot>{badge.label}</Badge>
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", isExpanded && "rotate-180")} />
         </button>

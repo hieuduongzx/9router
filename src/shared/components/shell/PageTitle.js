@@ -19,7 +19,7 @@ const noop = () => () => {};
  * `<PageActions>`.
  */
 export default function PageTitle() {
-  const { title, description, breadcrumbs } = getPageMeta(usePathname());
+  const { title, titleIsName, description, breadcrumbs } = getPageMeta(usePathname());
   if (!title) return null;
   const parents = breadcrumbs.slice(0, -1);
   const current = breadcrumbs[breadcrumbs.length - 1];
@@ -49,7 +49,7 @@ export default function PageTitle() {
               fallbackText={String(current.label).slice(0, 2).toUpperCase()}
             />
           ) : null}
-          <span className="min-w-0 break-words">{title}</span>
+          <span className="min-w-0 break-words" data-i18n-skip={titleIsName ? "true" : undefined}>{title}</span>
         </h1>
         {description ? <p className="mt-1 max-w-[70ch] text-[15px] text-muted-foreground">{description}</p> : null}
       </div>

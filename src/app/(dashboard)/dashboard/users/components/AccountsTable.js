@@ -38,7 +38,7 @@ function Balance({ user }) {
     <>
       <span className="block font-semibold">{formatCredit(user.creditCents)}</span>
       {state ? (
-        <span className={cn("block text-xs", state === "empty" ? "text-destructive" : "text-warning")}>{state === "empty" ? "Empty" : "Low"}</span>
+        <span className={cn("block text-xs", state === "empty" ? "text-destructive" : "text-warning")}>{state === "empty" ? "Empty" : "Running low"}</span>
       ) : null}
     </>
   );

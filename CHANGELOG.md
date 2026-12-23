@@ -47,8 +47,9 @@
   reorder by drag, buttons or menu; search, filters and bulk actions on the list
 - **Model picker**: one searchable picker for routes, CLI tools and media, with
   multi-select and typing a model ID by hand
-- **Vietnamese**: the rebuilt interface is translated. Other languages show
-  English where a new string has no translation yet
+- **Vietnamese**: the rebuilt interface is translated, including server error
+  messages, quota messages, CLI tool guides and agent skills. Other languages
+  show English where a new string has no translation yet
 - **Combos**: the Smart Router (System One) strategy from upstream v0.5.109 is
   available in the route table — pick the router model and the routing policy
   (Smart / Strict Lock / Per-Turn / Custom) inline, next to the strategy
@@ -128,6 +129,11 @@
   the other way — out of the header and into the foot of the rail
 
 ## Fixes
+- **Translation**: text is translated only after React has taken over every part
+  of the page. A slow device could show a hydration error on `/admin/activity`
+- **Vietnamese**: the "Low" thinking level was shown as "running out", and the
+  tool named Continue as a verb
+- **Providers**: `/providers/new` no longer requests a logo that doesn't exist
 - **Model routes**: renaming a route or media combo keeps its routing strategy and
   custom price, and a new route no longer inherits a deleted route's strategy
 - **Usage**: daily chart bars are calendar days ending today; they were one day off
