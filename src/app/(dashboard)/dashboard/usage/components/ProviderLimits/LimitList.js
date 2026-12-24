@@ -57,7 +57,7 @@ function LimitLine({ quota }) {
         : "text-warning";
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-[13px] lg:grid-cols-[9rem_minmax(5rem,1fr)_7.5rem_5rem_8.5rem] lg:gap-y-0">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-sm lg:grid-cols-[9rem_minmax(5rem,1fr)_7.5rem_5rem_8.5rem] lg:gap-y-0">
       <span className="truncate font-medium" title={quota.name}>{quota.name}</span>
       <span className="max-lg:order-3 max-lg:col-span-2">
         {measured ? <PunchMeter used={1 - remaining / 100} label={`${quota.name}: used`} /> : null}

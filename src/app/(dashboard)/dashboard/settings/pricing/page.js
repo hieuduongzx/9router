@@ -197,7 +197,7 @@ export default function PricingSettingsPage() {
       ) : null}
 
       {pricing || !error ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-6 lg:flex-row lg:items-center">
             <label className="relative block lg:w-72">
               <span className="sr-only">Search rates</span>
@@ -260,11 +260,11 @@ export default function PricingSettingsPage() {
                   <TableRow key={row.key}>
                     <TableCell className="max-w-[18rem] max-sm:max-w-0 max-sm:w-full">
                       <span className="block truncate font-semibold" title={row.model}>{row.model}</span>
-                      <span className="block truncate text-[13px] text-muted-foreground">
+                      <span className="block truncate text-sm text-muted-foreground">
                         {row.providerName}
                         {row.override ? <span className="font-medium text-foreground md:hidden">, override</span> : null}
                       </span>
-                      <span className="mt-1 block text-[13px] sm:hidden">{`${formatRateValue(row.rates.input)} in, ${formatRateValue(row.rates.output)} out`}</span>
+                      <span className="mt-1 block text-sm sm:hidden">{`${formatRateValue(row.rates.input)} in, ${formatRateValue(row.rates.output)} out`}</span>
                     </TableCell>
                     {RATE_FIELDS.map((field) => <RateCell key={field.id} row={row} field={field} />)}
                     <TableCell className="max-md:hidden">

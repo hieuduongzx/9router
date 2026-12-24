@@ -94,12 +94,12 @@ export default function AddCustomModelModal({ storageAlias, displayAlias, kind, 
             />
             <Button variant="outline" onClick={runTest} loading={test?.state === "testing"} disabled={!id}>Test</Button>
           </div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             <span>As the provider writes it. Clients will call</span>{" "}
             <code className="font-mono break-all text-foreground">{`${displayAlias}/${id || example}`}</code>
           </p>
           {test?.state === "ok" ? <Badge variant="success" dot className="self-start">Working</Badge> : null}
-          {test?.state === "error" ? <p role="alert" className="text-[13px] break-words text-destructive">{test.error}</p> : null}
+          {test?.state === "error" ? <p role="alert" className="text-sm break-words text-destructive">{test.error}</p> : null}
         </div>
 
         {canChooseType && type === "llm" ? (
@@ -110,7 +110,7 @@ export default function AddCustomModelModal({ storageAlias, displayAlias, kind, 
                 <Checkbox className="mt-0.5" checked={caps[key]} onCheckedChange={(checked) => setCaps((previous) => ({ ...previous, [key]: checked === true }))} />
                 <span>
                   <span className="block font-medium">{meta.label}</span>
-                  <span className="block text-[13px] text-muted-foreground">{meta.desc}</span>
+                  <span className="block text-sm text-muted-foreground">{meta.desc}</span>
                 </span>
               </label>
             ))}

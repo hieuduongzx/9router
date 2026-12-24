@@ -45,7 +45,7 @@ function SettingRow({ title, description, ...toggle }) {
     <div className="flex items-start justify-between gap-6 py-4 last:pb-0">
       <div>
         <p className="text-sm font-semibold">{title}</p>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
       <Toggle ariaLabel={title} {...toggle} />
     </div>
@@ -83,7 +83,7 @@ export function PoolFormDialog({ pool, onSave, onClose }) {
           onChange={set("proxyUrl")}
           placeholder="http://user:pass@127.0.0.1:7897"
           hint="Protocol, host and port. Add user:pass@ if the proxy asks for a sign-in."
-          inputClassName="font-mono text-[13px]"
+          inputClassName="font-mono text-sm"
           autoComplete="off"
           spellCheck={false}
         />
@@ -93,7 +93,7 @@ export function PoolFormDialog({ pool, onSave, onClose }) {
           onChange={set("noProxy")}
           placeholder="localhost,127.0.0.1,.internal"
           hint="Optional. Separate them with commas."
-          inputClassName="font-mono text-[13px]"
+          inputClassName="font-mono text-sm"
           autoComplete="off"
           spellCheck={false}
         />
@@ -169,9 +169,9 @@ export function ImportDialog({ onImport, onClose }) {
           autoComplete="off"
           spellCheck={false}
           aria-invalid={invalid.length > 0 || undefined}
-          className="max-h-72 min-h-40 break-all font-mono text-[13px]"
+          className="max-h-72 min-h-40 break-all font-mono text-sm"
         />
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <span>Accepted:</span> <code className="font-mono">protocol://user:pass@host:port</code> <span>or</span> <code className="font-mono">host:port:user:pass</code>
         </p>
         <div aria-live="polite" className="text-sm">
@@ -217,11 +217,11 @@ export function DeployRelayDialog({ relay, onDeploy, onClose }) {
         <ConnectSteps>
           <ConnectStep title="Create a token">
             <details className="group">
-              <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 pr-1.5 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 pr-1.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
                 <ChevronRight aria-hidden className="size-3.5 transition-transform duration-150 group-open:rotate-90" />
                 <span>Where to find it</span>
               </summary>
-              <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-[13px]">
+              <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-sm">
                 {relay.tokenSteps.map((step) => <li key={step}>{step}</li>)}
               </ol>
             </details>

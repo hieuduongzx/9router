@@ -34,7 +34,7 @@ export default function RoutesPage() {
       <div className="flex flex-col gap-4" aria-busy="true">
         <Skeleton className="h-10 w-72 max-w-full" />
         <Skeleton className="h-9 w-full max-w-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       </div>
     );
   }

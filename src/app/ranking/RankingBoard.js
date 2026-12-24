@@ -7,7 +7,6 @@ import EmptyState from "@/shared/components/EmptyState";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
 import { cn } from "@/shared/utils/cn";
 
 const PERIODS = [
@@ -21,6 +20,11 @@ const SORTS = [
   { value: "requests", label: "Requests" },
   { value: "tokens", label: "Tokens" },
 ];
+
+/** Segments named in the share strip; the rest is one grey block. */
+const STRIP_SHOWN = 5;
+const STRIP_TONES = ["bg-white/85", "bg-white/60", "bg-white/42", "bg-white/28", "bg-white/18"];
+const COLUMNS = "sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] sm:items-center sm:gap-x-4 lg:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem_6rem_6.5rem]";
 
 const NUMBER = new Intl.NumberFormat("en-US");
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -93,84 +97,94 @@ export default function RankingBoard() {
   const total = Number(sort === "tokens" ? data?.totalTokens : data?.totalRequests) || 0;
   const leaderValue = Math.max(1, ...models.map((model) => Number(model[metric]) || 0));
 
+  const strip = models.slice(0, STRIP_SHOWN).map((model) => ({ name: model.model, share: total > 0 ? (Number(model[metric]) || 0) / total : 0 }));
+  const rest = Math.max(0, 1 - strip.reduce((sum, entry) => sum + entry.share, 0));
+
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex flex-wrap items-center gap-3 p-4 sm:p-6">
+    <div>
+      <div className="flex flex-wrap items-center gap-2.5">
         <SegmentedControl ariaLabel="Time range" options={PERIODS} value={period} onChange={setPeriod} />
         <SegmentedControl ariaLabel="Rank by" options={SORTS} value={sort} onChange={setSort} />
-        <div className="flex items-center gap-3 sm:ml-auto">
-          <p className="text-sm text-muted-foreground">
-            {data ? `${format(NUMBER, data.totalRequests)} requests, ${format(COMPACT, data.totalTokens)} tokens` : ""}
-          </p>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Refresh ranking"
-            title="Refresh ranking"
-            onClick={() => {
-              setLoading(true);
-              setRefreshNonce((nonce) => nonce + 1);
-            }}
-          >
-            <RefreshCw className={loading && data ? "animate-spin" : undefined} />
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="sm:ml-auto"
+          aria-label="Refresh ranking"
+          title="Refresh ranking"
+          onClick={() => {
+            setLoading(true);
+            setRefreshNonce((nonce) => nonce + 1);
+          }}
+        >
+          <RefreshCw className={loading && data ? "animate-spin" : undefined} />
+        </Button>
       </div>
 
       {loading && !data ? (
-        <div className="grid gap-3 px-6 pb-6" role="status" aria-label="Loading ranking">
-          {Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} className="h-11" />)}
+        <div className="mt-8 grid gap-1.5" role="status" aria-label="Loading ranking">
+          <Skeleton className="mb-6 h-16 rounded-md" />
+          {Array.from({ length: 8 }).map((_, index) => <Skeleton key={index} className="h-11 rounded-md" />)}
         </div>
       ) : error ? (
         <EmptyState title="The ranking did not load" description={`${error}. Refresh to try again.`} />
       ) : models.length === 0 ? (
         <EmptyState title="No calls in this period" description="Choose a longer time range to see earlier traffic." />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-14">Rank</TableHead>
-              <TableHead>Model</TableHead>
-              <TableHead className="w-[26%] max-md:hidden">Share of {sort}</TableHead>
-              <TableHead numeric className={cn(sort !== "requests" && "max-sm:hidden")}>Requests</TableHead>
-              <TableHead numeric className={cn(sort !== "tokens" && "max-sm:hidden")}>Tokens</TableHead>
-              <TableHead numeric className="max-lg:hidden">Cost</TableHead>
-              <TableHead numeric className="max-lg:hidden">Last call</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {models.map((model) => {
+        <>
+          <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
+            {[["Requests", format(NUMBER, data.totalRequests)], ["Tokens", format(COMPACT, data.totalTokens)], ["Models", format(NUMBER, models.length)]].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="font-headline mt-0.5 text-2xl tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div aria-hidden className="mt-6 flex h-9 gap-0.5 overflow-hidden rounded-md">
+            {strip.map((entry, index) => (
+              <span key={entry.name} title={entry.name} className={cn("min-w-1 transition-[flex-grow] duration-300 ease-snappy", STRIP_TONES[index])} style={{ flex: `${entry.share} 1 0` }} />
+            ))}
+            {rest > 0.001 ? <span className="min-w-1 bg-white/8" style={{ flex: `${rest} 1 0` }} /> : null}
+          </div>
+
+          <div aria-hidden className={cn("mb-1.5 mt-8 hidden rounded-md bg-muted px-3.5 py-1.5 text-xs text-muted-foreground", COLUMNS)}>
+            <span>Rank</span>
+            <span>Model</span>
+            <span className="text-right">Requests</span>
+            <span className="text-right">Tokens</span>
+            <span className="hidden text-right lg:block">Cost</span>
+            <span className="hidden text-right lg:block">Last call</span>
+          </div>
+          <ol className="grid gap-1.5 max-sm:mt-8">
+            {models.map((model, index) => {
               const value = Number(model[metric]) || 0;
+              const share = total > 0 ? `${((value / total) * 100).toFixed(1)}%` : "0%";
               return (
-                <TableRow key={`${model.rank}-${model.model}`}>
-                  <TableCell className={cn("font-semibold", model.rank > 3 && "font-normal text-muted-foreground")}>
-                    {model.rank}
-                  </TableCell>
-                  <TableCell className="max-w-[22rem] max-sm:max-w-[10rem]">
-                    <span className="block truncate font-semibold" title={model.model}>{model.model}</span>
-                  </TableCell>
-                  <TableCell className="max-md:hidden">
-                    <span className="flex items-center gap-3">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                        <span
-                          className="block h-full rounded-full bg-chart-1"
-                          style={{ width: `${Math.max(2, Math.round((value / leaderValue) * 100))}%` }}
-                        />
-                      </span>
-                      <span className="w-12 text-right text-[13px] text-muted-foreground">
-                        {total > 0 ? `${((value / total) * 100).toFixed(1)}%` : "0%"}
-                      </span>
+                <li key={`${model.rank}-${model.model}`} className="relative overflow-hidden rounded-md bg-card text-sm">
+                  <span aria-hidden className="absolute inset-y-0 left-0 bg-white/7 transition-[width] duration-300 ease-snappy" style={{ width: `${(value / leaderValue) * 100}%` }} />
+                  <div className={cn("relative px-3.5 py-3", COLUMNS)}>
+                    <span className="hidden items-center gap-2 font-mono text-xs text-muted-foreground sm:flex">
+                      {index < STRIP_SHOWN ? <span aria-hidden className={cn("size-2 rounded-[2px]", STRIP_TONES[index])} /> : null}
+                      {model.rank}
                     </span>
-                  </TableCell>
-                  <TableCell numeric className={cn(sort === "requests" ? "font-semibold" : "max-sm:hidden")}>{format(NUMBER, model.requests)}</TableCell>
-                  <TableCell numeric className={cn(sort === "tokens" ? "font-semibold" : "max-sm:hidden")}>{format(COMPACT, model.totalTokens)}</TableCell>
-                  <TableCell numeric className="max-lg:hidden">{format(COST, model.cost)}</TableCell>
-                  <TableCell numeric className="text-muted-foreground max-lg:hidden">{formatRelative(model.lastUsed)}</TableCell>
-                </TableRow>
+                    <span className="flex min-w-0 items-baseline gap-2.5">
+                      <span className="font-mono text-xs text-muted-foreground sm:hidden">{model.rank}</span>
+                      <span className="truncate font-semibold" title={model.model} data-i18n-skip="true">{model.model}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground max-sm:ml-auto">{share}</span>
+                    </span>
+                    <span className={cn("text-right tabular-nums max-sm:hidden", sort === "requests" ? "font-semibold" : "text-muted-foreground")}>{format(NUMBER, model.requests)}</span>
+                    <span className={cn("text-right tabular-nums max-sm:hidden", sort === "tokens" ? "font-semibold" : "text-muted-foreground")}>{format(COMPACT, model.totalTokens)}</span>
+                    <span className="hidden text-right tabular-nums text-muted-foreground lg:block">{format(COST, model.cost)}</span>
+                    <span className="hidden text-right tabular-nums text-muted-foreground lg:block">{formatRelative(model.lastUsed)}</span>
+                    <dl className="mt-2 flex gap-5 text-xs text-muted-foreground sm:hidden">
+                      <div className="flex gap-1.5"><dt>Requests</dt><dd className="tabular-nums text-foreground">{format(NUMBER, model.requests)}</dd></div>
+                      <div className="flex gap-1.5"><dt>Tokens</dt><dd className="tabular-nums text-foreground">{format(COMPACT, model.totalTokens)}</dd></div>
+                    </dl>
+                  </div>
+                </li>
               );
             })}
-          </TableBody>
-        </Table>
+          </ol>
+        </>
       )}
     </div>
   );

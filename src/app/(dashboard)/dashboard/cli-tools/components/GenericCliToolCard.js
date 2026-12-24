@@ -517,7 +517,7 @@ export default function GenericCliToolCard({
                       />
                       {caps.reasoning ? (
                         <fieldset className="sm:col-span-2">
-                          <legend className="mb-1 text-[13px] text-muted-foreground">Thinking levels it supports</legend>
+                          <legend className="mb-1 text-sm text-muted-foreground">Thinking levels it supports</legend>
                           <div className="flex flex-wrap gap-1">
                             {PI_THINKING_LEVELS.map((level) => {
                               const enabled = (caps.thinkingLevels ?? PI_DEFAULT_THINKING_LEVELS).includes(level);

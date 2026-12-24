@@ -93,7 +93,7 @@ export default function ProfileTab({ account, isSso, onUserChange }) {
 
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start">
-      <section aria-labelledby="identity" className="rounded-xl border bg-card p-5 sm:p-6">
+      <section aria-labelledby="identity" className="rounded-lg border bg-card p-5 sm:p-6">
         <h2 id="identity" className="text-base font-semibold">Name and email</h2>
         {isSso || !user ? (
           <p className="mt-2 max-w-[60ch] text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ export default function ProfileTab({ account, isSso, onUserChange }) {
         )}
       </section>
 
-      <section aria-labelledby="account-facts" className="rounded-xl border bg-card p-5 sm:p-6">
+      <section aria-labelledby="account-facts" className="rounded-lg border bg-card p-5 sm:p-6">
         <h2 id="account-facts" className="text-base font-semibold">This account</h2>
         <dl className="mt-3 divide-y text-sm">
           <Fact label="Signed in as"><span className="block truncate" data-i18n-skip="true">{shownName}</span></Fact>

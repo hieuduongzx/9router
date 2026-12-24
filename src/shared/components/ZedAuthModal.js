@@ -366,7 +366,7 @@ export default function ZedAuthModal({ isOpen, providerInfo, onSuccess, onClose 
                     value={callbackUrl}
                     onChange={(event) => setCallbackUrl(event.target.value)}
                     placeholder="http://127.0.0.1:.../?user_id=...&access_token=..."
-                    inputClassName="font-mono text-[13px]"
+                    inputClassName="font-mono text-sm"
                     autoComplete="off"
                     spellCheck={false}
                   />

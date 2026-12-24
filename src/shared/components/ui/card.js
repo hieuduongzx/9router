@@ -3,15 +3,14 @@
 import { cn } from "@/shared/utils/cn";
 
 /**
- * Card surface: white on the tinted canvas, no border and no shadow. The
- * surface step is the edge. Don't nest one inside another; use `bg-muted`
+ * Card surface: one grey step off the page panel, with a hairline edge. Don't nest one inside another; use `bg-muted`
  * with `rounded-lg` for a panel within a card.
  */
 function Card({ className, ...props }) {
   return (
     <div
       data-slot="card"
-      className={cn("flex flex-col gap-4 rounded-xl border bg-card py-5 text-card-foreground", className)}
+      className={cn("flex flex-col gap-4 rounded-lg border bg-card py-5 text-card-foreground", className)}
       {...props}
     />
   );
@@ -36,7 +35,7 @@ function CardTitle({ className, ...props }) {
   return (
     <div
       data-slot="card-title"
-      className={cn("text-base font-bold leading-6 tracking-[-0.01em]", className)}
+      className={cn("text-sm font-semibold", className)}
       {...props}
     />
   );

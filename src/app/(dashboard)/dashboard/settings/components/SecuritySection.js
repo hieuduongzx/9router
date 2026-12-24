@@ -66,7 +66,7 @@ export default function SecuritySection({ settings, change, save }) {
           title="Remote access"
           description={
             remote ? (
-              <>You opened this page at <code className="break-all font-mono text-[13px] text-foreground">{hostname}</code>, so other machines may be able to as well.</>
+              <>You opened this page at <code className="break-all font-mono text-sm text-foreground">{hostname}</code>, so other machines may be able to as well.</>
             ) : (
               "You opened this page on the machine that runs the server."
             )

@@ -28,7 +28,7 @@ function StatusLine({ ok, label, detail }) {
         : <Minus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
       <div>
         <p className="text-sm font-semibold">{label}</p>
-        <p className="text-[13px] text-muted-foreground">{detail}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
       </div>
     </li>
   );
@@ -120,10 +120,10 @@ export default function MitmServerPanel({ apiKeys, cloudEnabled, onStatusChange 
     else setPendingAction(action);
   };
 
-  if (!status) return <Skeleton className="h-96 rounded-xl" />;
+  if (!status) return <Skeleton className="h-96 rounded-lg" />;
 
   return (
-    <section className="min-w-0 rounded-xl border bg-card" aria-labelledby="mitm-server-title">
+    <section className="min-w-0 rounded-lg border bg-card" aria-labelledby="mitm-server-title">
       <div className="px-5 pt-5 sm:px-6 sm:pt-6">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="mitm-server-title" className="text-lg font-semibold">Interception server</h2>
@@ -150,7 +150,7 @@ export default function MitmServerPanel({ apiKeys, cloudEnabled, onStatusChange 
             placeholder={DEFAULT_MITM_ROUTER_BASE}
             disabled={isRunning}
             spellCheck={false}
-            className="font-mono text-[13px] md:text-[13px]"
+            className="font-mono text-sm md:text-sm"
           />
         </Field>
         {!isRunning ? (
@@ -185,7 +185,7 @@ export default function MitmServerPanel({ apiKeys, cloudEnabled, onStatusChange 
             <Button type="button" variant="outline" onClick={() => handleAction("trust-cert")} disabled={loading}>Trust certificate</Button>
           ) : null}
         </div>
-        <p className="max-w-[70ch] text-[13px] text-muted-foreground">
+        <p className="max-w-[70ch] text-sm text-muted-foreground">
           {isRunning
             ? "Nothing is intercepted until you turn on DNS for an app below."
             : "Starting creates a root certificate, adds it to this system's trust store and opens port 443."}

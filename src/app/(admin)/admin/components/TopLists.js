@@ -5,11 +5,12 @@ import Link from "next/link";
 import PropTypes from "prop-types";
 
 import EmptyState from "@/shared/components/EmptyState";
+import Panel from "@/shared/components/Panel";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { providerLabel } from "@/shared/utils/providerLabel";
 import { METRICS, METRIC_BY_VALUE, formatPercent } from "./overviewFormat";
 
-const ROWS = 8;
+const ROWS = 6;
 /** Buckets for requests without an account; they have no page to open. */
 const NO_ACCOUNT = new Set(["__local__", "__unassigned__"]);
 
@@ -38,7 +39,7 @@ function buildLists(stats, period) {
     {
       title: "Accounts",
       href: "/admin/users",
-      linkLabel: "All accounts",
+      linkLabel: "See all",
       rows: Object.values(stats?.byUser || {}).map((user) =>
         toRow(user, {
           id: user.userId || user.username,
@@ -49,7 +50,7 @@ function buildLists(stats, period) {
     {
       title: "Models",
       href: "/admin/models",
-      linkLabel: "All models",
+      linkLabel: "See all",
       rows: Object.values(stats?.byModel || {}).map((model) =>
         toRow(model, {
           id: `${model.rawModel}|${model.provider}`,
@@ -61,7 +62,7 @@ function buildLists(stats, period) {
     {
       title: "Providers",
       href: "/admin/providers",
-      linkLabel: "All providers",
+      linkLabel: "See all",
       rows: Object.values(stats?.byProvider || {}).map((provider) =>
         toRow(provider, {
           id: provider.providerId || provider.provider,
@@ -77,34 +78,28 @@ function TopList({ title, href, linkLabel, rows, metric }) {
   const total = used.reduce((sum, row) => sum + row[metric], 0);
 
   return (
-    <section className="flex min-w-0 flex-col">
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
-        <h3 className="text-base font-semibold">{title}</h3>
-        <Link href={href} className="rounded-sm py-1.5 text-sm text-muted-foreground underline decoration-border underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">{linkLabel}</Link>
-      </div>
+    <Panel title={title} href={href} linkLabel={linkLabel}>
       {used.length === 0 ? (
         <EmptyState compact title="No requests in this period" />
       ) : (
-        <ol className="divide-y divide-border">
+        <ol className="flex flex-col gap-4 px-4 pb-4 pt-2">
           {used.slice(0, ROWS).map((row) => {
             const share = total > 0 ? (row[metric] / total) * 100 : 0;
             return (
-              <li key={row.id} className="py-3">
+              <li key={row.id} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   {row.href ? (
-                    <Link href={row.href} title={row.name} className="min-w-0 truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">{row.name}</Link>
+                    <Link href={row.href} title={row.name} data-i18n-skip="true" className="min-w-0 truncate rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">{row.name}</Link>
                   ) : (
-                    <span className="min-w-0 truncate font-semibold" title={row.name}>{row.name}</span>
+                    <span className="min-w-0 truncate font-medium" title={row.name}>{row.name}</span>
                   )}
                   <span className="shrink-0 font-semibold tabular-nums">{METRIC_BY_VALUE[metric].format(row[metric])}</span>
                 </div>
-                <div aria-hidden className="my-2 h-1 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-foreground" style={{ width: `${share}%` }} />
+                <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-chart-1" style={{ width: `${share}%` }} />
                 </div>
-                <div className="flex justify-between gap-3 text-[13px] text-muted-foreground">
-                  <span className="min-w-0 truncate">
-                    {summaryOf(row, metric)}
-                  </span>
+                <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
+                  <span className="min-w-0 truncate">{summaryOf(row, metric)}</span>
                   <span className="shrink-0 tabular-nums">{formatPercent(share)}</span>
                 </div>
               </li>
@@ -112,8 +107,8 @@ function TopList({ title, href, linkLabel, rows, metric }) {
           })}
         </ol>
       )}
-      {used.length > ROWS ? <p className="pt-2 text-[13px] text-muted-foreground">{`${used.length - ROWS} more had requests in this period`}</p> : null}
-    </section>
+      {used.length > ROWS ? <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">{`${used.length - ROWS} more had requests in this period`}</p> : null}
+    </Panel>
   );
 }
 
@@ -122,15 +117,15 @@ TopList.propTypes = { title: PropTypes.string, href: PropTypes.string, linkLabel
 export default function TopLists({ stats, period, periodLabel }) {
   const [metric, setMetric] = useState("cost");
   return (
-    <section aria-labelledby="top" className="flex min-w-0 flex-col gap-5">
+    <section aria-labelledby="top" className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="top" className="text-lg font-semibold">Who and what uses it most</h2>
+          <h2 id="top" className="text-sm font-semibold">Who and what uses it most</h2>
           <p className="text-sm text-muted-foreground">{periodLabel}</p>
         </div>
-        <SegmentedControl ariaLabel="Rank by" options={METRICS} value={metric} onChange={setMetric} size="lg" />
+        <SegmentedControl ariaLabel="Rank by" options={METRICS} value={metric} onChange={setMetric} />
       </div>
-      <div className="grid min-w-0 gap-x-10 gap-y-8 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
         {buildLists(stats, period).map((list) => <TopList key={list.title} {...list} metric={metric} />)}
       </div>
     </section>

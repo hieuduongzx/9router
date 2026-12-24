@@ -30,11 +30,11 @@ export default function DefaultToolCard({ tool, baseUrl, apiKeys, activeProvider
 
   return (
     <div className="grid min-w-0 gap-6">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-5 py-4 sm:px-6">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-5 py-4 sm:px-6">
         <ToolIcon tool={tool} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{tool.name}</p>
-          <p className="text-[13px] text-muted-foreground">{tool.description}</p>
+          <p className="text-sm text-muted-foreground">{tool.description}</p>
         </div>
         <ToolStateBadge state="guide" />
       </div>
@@ -42,7 +42,7 @@ export default function DefaultToolCard({ tool, baseUrl, apiKeys, activeProvider
       <ToolNotes notes={notes} />
 
       {steps.length ? (
-        <ol className="divide-y rounded-xl border bg-card px-5 sm:px-6">
+        <ol className="divide-y rounded-lg border bg-card px-5 sm:px-6">
           {steps.map((item) => (
             <li key={item.step} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 py-5">
               <span className="text-sm font-semibold tabular-nums text-muted-foreground">{item.step}</span>
@@ -72,7 +72,7 @@ export default function DefaultToolCard({ tool, baseUrl, apiKeys, activeProvider
                 {item.value ? (
                   item.copyable
                     ? <TerminalBlock className="mt-3 max-w-xl" command={replaceVars(item.value)} prompt="" />
-                    : <code className="mt-3 inline-block max-w-full break-all rounded-sm bg-muted px-2 py-1 font-mono text-[13px]" data-i18n-skip="true">{replaceVars(item.value)}</code>
+                    : <code className="mt-3 inline-block max-w-full break-all rounded-sm bg-muted px-2 py-1 font-mono text-sm" data-i18n-skip="true">{replaceVars(item.value)}</code>
                 ) : null}
               </div>
             </li>
@@ -81,7 +81,7 @@ export default function DefaultToolCard({ tool, baseUrl, apiKeys, activeProvider
       ) : null}
 
       {!needsCloud && tool.codeBlock ? (
-        <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="guide-config-title">
+        <section className="min-w-0 rounded-lg border bg-card p-5 sm:p-6" aria-labelledby="guide-config-title">
           <h2 id="guide-config-title" className="mb-4 text-base font-semibold">Config to paste</h2>
           <ConfigFiles
             configs={[{ filename: tool.codeBlock.filename || tool.codeBlock.language, content: replaceVars(tool.codeBlock.code) }]}

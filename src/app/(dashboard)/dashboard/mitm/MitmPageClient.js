@@ -93,7 +93,7 @@ export default function MitmPageClient() {
 
       <section aria-labelledby="mitm-apps-title">
         <h2 id="mitm-apps-title" className="mb-4 text-lg font-semibold">Apps</h2>
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {mitmTools.map(([toolId, tool]) => (
             <MitmToolPanel
               key={toolId}

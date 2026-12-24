@@ -46,7 +46,7 @@ export default function KeysPanel({ apiKeys, period, loading }) {
 
   if (!loading && apiKeys.length === 0) {
     return (
-      <section className="rounded-xl border border-border bg-card">
+      <section className="rounded-lg border border-border bg-card">
         <EmptyState compact title="No API keys" description="This account can't send requests until it creates a key." />
       </section>
     );
@@ -60,7 +60,7 @@ export default function KeysPanel({ apiKeys, period, loading }) {
     const shown = visible.has(key.id);
     return (
       <span className="flex min-w-0 items-center gap-1">
-        <code className="min-w-0 break-all font-mono text-[13px] text-muted-foreground">{shown ? key.key : maskKey(key.key)}</code>
+        <code className="min-w-0 break-all font-mono text-sm text-muted-foreground">{shown ? key.key : maskKey(key.key)}</code>
         <Button variant="ghost" size="icon" onClick={() => toggle(key.id)} aria-pressed={shown} aria-label={shown ? `Hide ${name}` : `Show ${name}`} title={shown ? "Hide key" : "Show key"}>
           {shown ? <EyeOff /> : <Eye />}
         </Button>
@@ -74,7 +74,7 @@ export default function KeysPanel({ apiKeys, period, loading }) {
   const number = (row, read, format) => (row ? format(read(row)) : <span className="text-muted-foreground">—</span>);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
+    <section className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="border-b border-border px-5 py-4 sm:px-6">
         <h3 className="text-base font-semibold">{`${active} of ${apiKeys.length} keys active`}</h3>
         <p className="mt-0.5 text-sm text-muted-foreground">

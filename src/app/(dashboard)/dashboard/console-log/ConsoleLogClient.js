@@ -127,7 +127,7 @@ export default function ConsoleLogClient() {
       <div className="flex flex-col gap-3 border-b px-4 py-3 sm:px-6 lg:flex-row lg:items-center">
         <h1 className="flex items-baseline gap-3">
           <span className="text-base font-semibold">Console log</span>
-          <span role="status" className={cn("text-[13px] font-normal text-muted-foreground", connection === "lost" && !paused && "text-destructive")}>{status}</span>
+          <span role="status" className={cn("text-sm font-normal text-muted-foreground", connection === "lost" && !paused && "text-destructive")}>{status}</span>
         </h1>
         <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
           <SegmentedControl options={LEVELS} value={level} onChange={setLevel} size="lg" ariaLabel="Level" />
@@ -163,7 +163,7 @@ export default function ConsoleLogClient() {
       <div className="relative min-h-0 flex-1">
         <div ref={scrollRef} onScroll={handleScroll} tabIndex={0} role="log" aria-label="Console log" className="h-full overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/40">
           {visible.length ? (
-            <ul className="py-3 font-mono text-[13px] leading-5" data-i18n-skip="true">
+            <ul className="py-3 font-mono text-sm leading-5" data-i18n-skip="true">
               {visible.map((entry) => <LogLine key={entry.id} entry={entry} />)}
             </ul>
           ) : connection === "connecting" ? null : (

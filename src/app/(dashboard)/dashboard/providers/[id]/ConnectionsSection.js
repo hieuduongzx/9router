@@ -73,11 +73,11 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
   };
 
   return (
-    <section aria-labelledby={`connections-${providerId}`} className="rounded-xl border bg-card">
+    <section aria-labelledby={`connections-${providerId}`} className="rounded-lg border bg-card">
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 id={`connections-${providerId}`} className="text-base font-semibold">Connections</h2>
-          {count > 1 ? <p className="mt-0.5 text-[13px] text-muted-foreground">Tried from the top; the next one takes over when one fails.</p> : null}
+          {count > 1 ? <p className="mt-0.5 text-sm text-muted-foreground">Tried from the top; the next one takes over when one fails.</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">{addActions}</div>
       </div>
@@ -99,7 +99,7 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
         <>
           {canSelect ? (
             <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-2 sm:px-5">
-              <label className="flex cursor-pointer items-center gap-3 text-[13px] text-muted-foreground">
+              <label className="flex cursor-pointer items-center gap-3 text-sm text-muted-foreground">
                 <Checkbox
                   checked={selected.length === count ? true : selected.length > 0 ? "indeterminate" : false}
                   onCheckedChange={() => setSelection(selected.length === count ? [] : connections.map((connection) => connection.id))}

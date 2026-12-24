@@ -20,7 +20,7 @@ export default function ConnectionsCard({ providerId, isOAuth, loginProviderId =
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-5" aria-busy="true">
+      <div className="flex flex-col gap-4 rounded-lg border bg-card p-5" aria-busy="true">
         <Skeleton className="h-6 w-32" />
         <Skeleton className="h-9 w-full" />
         <Skeleton className="h-9 w-full" />

@@ -14,7 +14,7 @@ function ResultLine({ name, result }) {
   const view = testResultView(result) || { tone: "muted", label: "Not reached" };
   const Mark = view.busy ? LoaderCircle : MARKS[view.tone];
   return (
-    <li className="flex min-w-0 items-start gap-2 text-[13px]">
+    <li className="flex min-w-0 items-start gap-2 text-sm">
       <Mark aria-hidden className={cn("mt-0.5 size-4 shrink-0", COLORS[view.tone], view.busy && "animate-spin")} />
       <span className="min-w-0 break-words">
         <span className="font-medium text-foreground">{name}</span>{" "}
@@ -40,7 +40,7 @@ export default function RouteTestResult({ test, context, showMembers = true }) {
         )}
       </p>
       {test.strategy === "smart" ? (
-        <p className="text-[13px] text-muted-foreground">Members are tested in order. The router model is not part of this test.</p>
+        <p className="text-sm text-muted-foreground">Members are tested in order. The router model is not part of this test.</p>
       ) : null}
       {showMembers || test.judge ? (
         <ul className="flex flex-col gap-1.5">

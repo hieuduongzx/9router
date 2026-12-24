@@ -7,33 +7,47 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   Router2k design tokens: black and white
+   Router2k design tokens: black, white and the greys between
    ------------------------------------------------------------
-   Every neutral has zero chroma. The only hues are the four status colours
-   (success / warning / destructive / info), used small and next to a word.
-   There is no brand colour: emphasis is black on white, size and space.
+   Depth comes from four neutral steps, not from colour:
+     canvas  the app frame behind everything (the sidebar sits on it)
+     background  the page panel
+     card  a raised or grouped area on the page
+     popover  what floats above
+   `live` is the one accent. It marks what is on, selected right now or the
+   next step: switches, the setup card, the current series in a chart. Never a
+   page, a heading or a plain button. The four status colours stay small and
+   next to a word. `forecast` is only for figures that have not happened yet.
 
    Contrast (checked, both modes): foreground, muted-foreground, primary and
    every status colour are >= 4.5:1 on background, card and muted. Never fade
    `text-muted-foreground` with an opacity modifier; pick a token instead.
    ============================================================ */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
 
+  --canvas: oklch(0.975 0 0);
   --background: oklch(1 0 0);
-  --foreground: oklch(0.17 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.17 0 0);
+  --foreground: oklch(0.19 0 0);
+  --card: oklch(0.988 0 0);
+  --card-foreground: oklch(0.19 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.17 0 0);
-  --primary: oklch(0.17 0 0);
+  --popover-foreground: oklch(0.19 0 0);
+  --control: oklch(1 0 0);
+  --primary: oklch(0.19 0 0);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.955 0 0);
-  --secondary-foreground: oklch(0.17 0 0);
-  --muted: oklch(0.973 0 0);
-  --muted-foreground: oklch(0.485 0 0);
-  --accent: oklch(0.96 0 0);
-  --accent-foreground: oklch(0.17 0 0);
+  --secondary: oklch(0.945 0 0);
+  --secondary-foreground: oklch(0.19 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.49 0 0);
+  --accent: oklch(0.945 0 0);
+  --accent-foreground: oklch(0.19 0 0);
+
+  --live: oklch(0.54 0.225 264);
+  --live-foreground: oklch(1 0 0);
+  --live-soft: oklch(0.72 0.135 264);
+  --forecast: oklch(0.66 0.135 75);
+  --forecast-foreground: oklch(0.52 0.11 70);
 
   --destructive: oklch(0.535 0.2 27);
   --destructive-foreground: oklch(1 0 0);
@@ -44,18 +58,21 @@
   --info: oklch(0.5 0.115 240);
   --info-foreground: oklch(1 0 0);
 
-  --border: oklch(0.915 0 0);
-  --input: oklch(0.86 0 0);
+  --border: oklch(0.912 0 0);
+  --input: oklch(0.875 0 0);
   --ring: oklch(0.45 0 0);
+  /* Rules that frame a public page. */
+  --grid-line: oklch(0.9 0 0);
 
-  /* Categorical series: a grey ramp, darkest first. Neighbours are also told
-     apart by a direct label, a dash pattern or a gap. */
-  --chart-1: oklch(0.2 0 0);
-  --chart-2: oklch(0.5 0 0);
-  --chart-3: oklch(0.67 0 0);
-  --chart-4: oklch(0.79 0 0);
-  --chart-5: oklch(0.88 0 0);
-  --chart-line: var(--chart-1);
+  /* Categorical series and bars: a grey ramp, darkest first. Neighbours are also
+     told apart by a direct label, a dash pattern or a gap. A line that tracks one
+     figure over time takes the accent. */
+  --chart-1: oklch(0.24 0 0);
+  --chart-2: oklch(0.44 0 0);
+  --chart-3: oklch(0.58 0 0);
+  --chart-4: oklch(0.74 0 0);
+  --chart-5: oklch(0.86 0 0);
+  --chart-line: var(--live);
   --chart-bar: var(--chart-1);
 
   /* Which metric a number is. Fills only, never text. */
@@ -66,30 +83,40 @@
   --chip-info: var(--chart-3);
 
   /* Code surface: near-black in both themes. */
-  --code: oklch(0.17 0 0);
+  --code: oklch(0.18 0 0);
   --code-foreground: oklch(0.95 0 0);
   --code-muted: oklch(0.72 0 0);
 
-  --float: 0 1px 2px oklch(0 0 0 / 5%), 0 12px 32px -8px oklch(0 0 0 / 16%);
+  /* A control you can press sits a hair above the page. */
+  --lift: 0 1px 1px oklch(0 0 0 / 4%), 0 1px 3px oklch(0 0 0 / 6%);
+  --float: 0 1px 2px oklch(0 0 0 / 5%), 0 12px 32px -8px oklch(0 0 0 / 18%);
 
   color-scheme: light;
 }
 
 .dark {
-  --background: oklch(0.14 0 0);
+  --canvas: oklch(0.125 0 0);
+  --background: oklch(0.158 0 0);
   --foreground: oklch(0.965 0 0);
-  --card: oklch(0.165 0 0);
+  --card: oklch(0.188 0 0);
   --card-foreground: oklch(0.965 0 0);
-  --popover: oklch(0.195 0 0);
+  --popover: oklch(0.21 0 0);
   --popover-foreground: oklch(0.965 0 0);
-  --primary: oklch(0.965 0 0);
+  --control: oklch(0.225 0 0);
+  --primary: oklch(0.975 0 0);
   --primary-foreground: oklch(0.17 0 0);
-  --secondary: oklch(0.25 0 0);
+  --secondary: oklch(0.255 0 0);
   --secondary-foreground: oklch(0.965 0 0);
-  --muted: oklch(0.215 0 0);
+  --muted: oklch(0.225 0 0);
   --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.24 0 0);
+  --accent: oklch(0.255 0 0);
   --accent-foreground: oklch(0.965 0 0);
+
+  --live: oklch(0.565 0.2 264);
+  --live-foreground: oklch(1 0 0);
+  --live-soft: oklch(0.45 0.14 264);
+  --forecast: oklch(0.79 0.135 80);
+  --forecast-foreground: oklch(0.82 0.125 82);
 
   --destructive: oklch(0.735 0.155 25);
   --destructive-foreground: oklch(0.17 0 0);
@@ -100,39 +127,64 @@
   --info: oklch(0.77 0.105 235);
   --info-foreground: oklch(0.17 0 0);
 
-  --border: oklch(0.275 0 0);
-  --input: oklch(0.36 0 0);
+  --border: oklch(0.268 0 0);
+  --input: oklch(0.33 0 0);
   --ring: oklch(0.7 0 0);
+  --grid-line: oklch(0.262 0 0);
 
-  --chart-1: oklch(0.95 0 0);
-  --chart-2: oklch(0.7 0 0);
-  --chart-3: oklch(0.55 0 0);
-  --chart-4: oklch(0.44 0 0);
-  --chart-5: oklch(0.35 0 0);
+  --chart-1: oklch(0.93 0 0);
+  --chart-2: oklch(0.78 0 0);
+  --chart-3: oklch(0.66 0 0);
+  --chart-4: oklch(0.49 0 0);
+  --chart-5: oklch(0.37 0 0);
+  --chart-line: oklch(0.69 0.165 264);
 
-  --code: oklch(0.195 0 0);
+  --code: oklch(0.13 0 0);
 
-  --float: 0 1px 2px oklch(0 0 0 / 30%), 0 16px 40px -8px oklch(0 0 0 / 60%);
+  --lift: inset 0 1px 0 oklch(1 0 0 / 5%), 0 1px 2px oklch(0 0 0 / 40%);
+  --float: 0 1px 2px oklch(0 0 0 / 30%), 0 16px 40px -8px oklch(0 0 0 / 65%);
 
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* xs 4 · sm 6 · md 8 (controls) · lg 10 (nested panels) · xl 14 (cards) */
-  --radius-xs: calc(var(--radius) - 6px);
+  /* xs 3 · sm 4 · md 6 (controls) · lg 8 (cards) · xl 10 · 2xl 12 (app panel) */
+  --radius-xs: calc(var(--radius) - 5px);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
   --radius-2xl: calc(var(--radius) + 4px);
+
+  /* The console runs at 13px with medium weights; Inter is drawn for it. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --font-weight-medium: 480;
+  --font-weight-semibold: 560;
+  --font-weight-bold: 620;
 
   --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
   --shadow-float: var(--float);
+  --shadow-lift: var(--lift);
 
+  --color-canvas: var(--canvas);
+  --color-control: var(--control);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-live-soft: var(--live-soft);
+  --color-forecast: var(--forecast);
+  --color-forecast-foreground: var(--forecast-foreground);
+  --color-grid-line: var(--grid-line);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -252,11 +304,24 @@
    Type voices
    ============================================================ */
 
-/* Titles and large figures. Never for body copy, labels or table cells. */
+/* Titles and large figures inside the console. */
 @utility font-display {
   font-family: var(--font-display);
-  font-weight: 620;
-  letter-spacing: -0.025em;
+  font-weight: 560;
+  letter-spacing: -0.022em;
+}
+
+/* The public voice: monospace headlines, public navigation and public buttons. */
+@utility font-headline {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+}
+@utility font-label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 /* ============================================================
@@ -271,7 +336,7 @@
   }
   .thead-data th {
     font-size: 0.75rem;
-    font-weight: 550;
+    font-weight: 480;
     color: var(--color-muted-foreground);
     white-space: nowrap;
     text-align: left;
@@ -292,7 +357,7 @@
     display: grid;
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     background-color: var(--color-card);
   }
 
@@ -308,6 +373,95 @@
   .terminal-block .terminal-prompt {
     color: var(--code-muted);
     user-select: none;
+  }
+}
+
+/* ============================================================
+   Public pages
+   ============================================================ */
+@layer components {
+  /* Dots on an uneven grid, thinning out towards the top of the section. */
+  .dot-field {
+    background-image: radial-gradient(circle, var(--foreground) 0.6px, transparent 1px);
+    background-size: 9px 9px;
+    mask-image:
+      linear-gradient(to top, black, transparent),
+      repeating-linear-gradient(90deg, black 0 27px, transparent 27px 45px, black 45px 81px, transparent 81px 90px);
+    mask-composite: intersect;
+  }
+
+  /* The model wheel: cards turn on a drum, one step at a time. */
+  .reel {
+    perspective: 900px;
+    mask-image: linear-gradient(to bottom, transparent, black 24%, black 76%, transparent);
+  }
+  .reel-card {
+    transition:
+      transform 620ms var(--ease-snappy),
+      opacity 420ms linear,
+      background-color 420ms linear;
+  }
+  .reel-cursor {
+    animation: reel-press 2600ms var(--ease-snappy) infinite;
+  }
+
+  /* Range input: a filled track and a square thumb, like the switches. */
+  .range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 16px;
+    background: linear-gradient(var(--foreground), var(--foreground)) left center / var(--fill, 0%) 2px no-repeat, linear-gradient(var(--input), var(--input)) center / 100% 2px no-repeat;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--foreground);
+  }
+  .range::-moz-range-thumb {
+    width: 10px;
+    height: 16px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--foreground);
+  }
+
+  /* A call that moves along its route in the fallback drawing. */
+  .route-dash {
+    stroke-dasharray: 4 6;
+    animation: route-dash 700ms linear infinite;
+  }
+}
+@keyframes reel-press {
+  0% {
+    transform: translate(26px, 30px);
+    opacity: 0;
+  }
+  24%,
+  30% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: translate(0, 0) scale(0.84);
+  }
+  42%,
+  70% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: translate(18px, 22px);
+    opacity: 0;
+  }
+}
+@keyframes route-dash {
+  to {
+    stroke-dashoffset: -10;
   }
 }
 

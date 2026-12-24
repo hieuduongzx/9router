@@ -24,7 +24,7 @@ export function ConfigFiles({ configs = [], secret = "", className }) {
       {configs.map((config) => (
         <section key={config.filename} className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="min-w-0 flex-1 basis-56 break-all font-mono text-[13px]" data-i18n-skip="true">{config.filename}</span>
+            <span className="min-w-0 flex-1 basis-56 break-all font-mono text-sm" data-i18n-skip="true">{config.filename}</span>
             {canMask && config.content.includes(secret) ? (
               <Button type="button" variant="ghost" size="sm" aria-pressed={revealed} onClick={() => setRevealed((value) => !value)}>
                 {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
@@ -36,7 +36,7 @@ export function ConfigFiles({ configs = [], secret = "", className }) {
               <span>{copied === config.filename ? "Copied" : "Copy"}</span>
             </Button>
           </div>
-          <pre className="terminal-block max-h-[26rem] overflow-auto whitespace-pre-wrap wrap-anywhere p-4 font-mono text-[13px]" data-i18n-skip="true" tabIndex={0}>
+          <pre className="terminal-block max-h-[26rem] overflow-auto whitespace-pre-wrap wrap-anywhere p-4 font-mono text-sm" data-i18n-skip="true" tabIndex={0}>
             {canMask && !revealed ? config.content.replaceAll(secret, mask(secret)) : config.content}
           </pre>
         </section>

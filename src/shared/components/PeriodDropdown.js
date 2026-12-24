@@ -13,7 +13,7 @@ export default function PeriodDropdown({ value, onChange, disabled = false, clas
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "h-9 appearance-none rounded-md border border-input bg-card pl-3 pr-8 text-sm font-semibold leading-4 text-foreground outline-none transition-colors hover:border-foreground/40",
+          "h-8 appearance-none rounded-md border border-input bg-control shadow-lift max-md:h-9 pl-3 pr-8 text-sm font-medium leading-4 text-foreground outline-none transition-colors hover:border-foreground/30",
           "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
           "disabled:cursor-not-allowed disabled:opacity-50"
         )}

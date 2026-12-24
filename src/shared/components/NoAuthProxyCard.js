@@ -75,7 +75,7 @@ export default function NoAuthProxyCard({ providerId }) {
   if (!options.some((option) => option.value === choice)) options.push({ value: choice, label: "Pool missing or inactive" });
 
   return (
-    <section className="rounded-xl border bg-card p-4 sm:p-5">
+    <section className="rounded-lg border bg-card p-4 sm:p-5">
       <h2 className="text-base font-semibold">No sign-in needed</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">This provider is ready to use.</p>
       <Select

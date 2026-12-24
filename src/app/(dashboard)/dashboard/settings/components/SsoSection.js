@@ -32,8 +32,8 @@ function CopyValue({ label, value, copied, onCopy, action }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-56">
-        <p className="text-[13px] text-muted-foreground">{label}</p>
-        <code className="mt-0.5 block break-all font-mono text-[13px]">{value}</code>
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <code className="mt-0.5 block break-all font-mono text-sm">{value}</code>
       </div>
       <span className="flex items-center gap-2">
         {action}
@@ -142,7 +142,7 @@ export default function SsoSection({ settings, save }) {
                     download="Router2k-sp-metadata.xml"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-sm px-1 text-[13px] font-semibold underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                    className="rounded-sm px-1 text-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
                   >
                     Download
                   </a>
@@ -170,7 +170,7 @@ export default function SsoSection({ settings, save }) {
                 onChange={forms.setSamlField("samlCert")}
                 disabled={locked}
                 aria-describedby={`${certId}-hint`}
-                className="font-mono text-[13px]"
+                className="font-mono text-sm"
               />
               <p id={`${certId}-hint`} className="text-xs text-muted-foreground">PEM block or plain Base64.</p>
             </div>

@@ -79,11 +79,11 @@ export function Field({ label, hint, htmlFor, error, children, className }) {
     <div className={cn("grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start", className)}>
       <div className="min-w-0 sm:pt-2">
         <Label htmlFor={htmlFor} className="block break-words text-sm font-semibold">{label}</Label>
-        {hint ? <p className="mt-1 text-[13px] text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="mt-1 text-sm text-muted-foreground">{hint}</p> : null}
       </div>
       <div className="min-w-0">
         {children}
-        {error ? <p role="alert" className="mt-1.5 text-[13px] text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="mt-1.5 text-sm text-destructive">{error}</p> : null}
       </div>
     </div>
   );
@@ -108,7 +108,7 @@ export function ModelInput({ id, value = "", onChange, onPick, canPick, placehol
           placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
-          className="pr-9 font-mono text-[13px] md:text-[13px]"
+          className="pr-9 font-mono text-sm md:text-sm"
         />
         {value ? (
           <Button
@@ -145,7 +145,7 @@ export function ModelList({ models, onRemove, empty, renderExtra }) {
       {models.map((model) => (
         <li key={model} className="py-1.5 pl-3 pr-1.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 break-all font-mono text-[13px]" data-i18n-skip="true">{model}</span>
+            <span className="min-w-0 flex-1 break-all font-mono text-sm" data-i18n-skip="true">{model}</span>
             <Button type="button" variant="ghost" size="icon-sm" onClick={() => onRemove(model)} aria-label={`Remove ${model}`}>
               <X aria-hidden />
             </Button>
@@ -173,7 +173,7 @@ export function SwitchField({ label, hint, checked, onChange, disabled }) {
     <div className="flex items-start justify-between gap-6 py-4">
       <div className="min-w-0">
         <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
-        {hint ? <p className="mt-1 max-w-[60ch] text-[13px] text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">{hint}</p> : null}
       </div>
       <Toggle id={id} checked={checked} onChange={onChange} disabled={disabled} />
     </div>
@@ -188,7 +188,7 @@ export function MoreSettings({ label, hint, children }) {
         <ChevronRight aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
         <span>{label}</span>
       </summary>
-      {hint ? <p className="mt-1 pl-6 text-[13px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-1 pl-6 text-sm text-muted-foreground">{hint}</p> : null}
       <div className="mt-2 divide-y">{children}</div>
     </details>
   );
@@ -197,7 +197,7 @@ export function MoreSettings({ label, hint, children }) {
 function InstallHelp({ tool, install = {}, error }) {
   const docsUrl = install.docsUrl || tool.docsUrl;
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-5 sm:p-6">
+    <div className="grid gap-4 rounded-lg border bg-card p-5 sm:p-6">
       <div>
         <h2 className="text-base font-semibold">{install.title || <><span data-i18n-skip="true">{tool.name}</span> <span>was not found on this server</span></>}</h2>
         <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
@@ -208,7 +208,7 @@ function InstallHelp({ tool, install = {}, error }) {
       {install.command ? <TerminalBlock command={install.command} /> : null}
       {install.verify ? (
         <p className="text-sm text-muted-foreground">
-          <span>Then check it with</span> <code className="rounded-xs bg-muted px-1.5 py-0.5 font-mono text-[13px] text-foreground">{install.verify}</code>
+          <span>Then check it with</span> <code className="rounded-xs bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">{install.verify}</code>
         </p>
       ) : null}
       {docsUrl ? (
@@ -229,10 +229,10 @@ function InstallHelp({ tool, install = {}, error }) {
 export function ToolSkeleton() {
   return (
     <div className="grid gap-6" role="status" aria-label="Loading">
-      <Skeleton className="h-16 rounded-xl" />
+      <Skeleton className="h-16 rounded-lg" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
+        <Skeleton className="h-80 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg" />
       </div>
     </div>
   );
@@ -274,21 +274,21 @@ export default function ToolLayout({
 
   return (
     <div className="grid min-w-0 gap-6">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-5 py-4 sm:px-6">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-5 py-4 sm:px-6">
         <ToolIcon tool={tool} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold" data-i18n-skip="true">{tool.name}</p>
           {currentUrl ? (
-            <p className="break-all text-[13px] text-muted-foreground">
+            <p className="break-all text-sm text-muted-foreground">
               <span>Now using</span> <span className="font-mono" data-i18n-skip="true">{currentUrl}</span>
               {currentExtra ? <span data-i18n-skip="true"> · {currentExtra}</span> : null}
             </p>
           ) : (
-            <p className="text-[13px] text-muted-foreground">{tool.description}</p>
+            <p className="text-sm text-muted-foreground">{tool.description}</p>
           )}
         </div>
         {checking ? (
-          <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+          <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
             <Loader2 aria-hidden className="size-4 animate-spin" />
             <span>Checking</span>
           </span>
@@ -302,7 +302,7 @@ export default function ToolLayout({
       {before}
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
-        <section className="min-w-0 rounded-xl border bg-card" aria-label="Settings">
+        <section className="min-w-0 rounded-lg border bg-card" aria-label="Settings">
           <div className="divide-y px-5 py-1 sm:px-6">{children}</div>
           {message ? (
             <div className="px-5 pb-4 sm:px-6">
@@ -322,16 +322,16 @@ export default function ToolLayout({
                 {resetting ? <Loader2 aria-hidden className="animate-spin" /> : null}
                 <span>Reset</span>
               </Button>
-              <p className="basis-full text-[13px] text-muted-foreground">
+              <p className="basis-full text-sm text-muted-foreground">
                 {applyDisabled && applyHint ? applyHint : "Apply writes the file on this server. Reset removes what Router2k added to it."}
               </p>
             </div>
           ) : null}
         </section>
 
-        <section className="min-w-0 rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="tool-config-title">
+        <section className="min-w-0 rounded-lg border bg-card p-5 sm:p-6" aria-labelledby="tool-config-title">
           <h2 id="tool-config-title" className="text-base font-semibold">Config file</h2>
-          <p className="mb-4 mt-1 text-[13px] text-muted-foreground">What these settings produce. Copy it to set up another machine by hand.</p>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">What these settings produce. Copy it to set up another machine by hand.</p>
           <ConfigFiles configs={configs} secret={secret} />
         </section>
       </div>

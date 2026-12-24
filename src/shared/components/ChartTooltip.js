@@ -42,7 +42,7 @@ export default function ChartTooltip({
   return (
     <div
       className={cn(
-        "min-w-40 max-w-72 rounded-lg bg-popover px-3 py-2.5 text-[13px] text-popover-foreground shadow-float ring-1 ring-foreground/8",
+        "min-w-40 max-w-72 rounded-lg bg-popover px-3 py-2.5 text-sm text-popover-foreground shadow-float ring-1 ring-foreground/8",
         className,
       )}
     >

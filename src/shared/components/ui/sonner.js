@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Toaster as Sonner } from "sonner";
 
 import { useTheme } from "@/shared/hooks/useTheme";
+import { isConsolePath } from "@/store/themeStore";
 
 /**
  * One toast surface for the whole app. Replaces the hand-rolled renderer that
@@ -11,10 +13,12 @@ import { useTheme } from "@/shared/hooks/useTheme";
  */
 function Toaster(props) {
   const { theme } = useTheme();
+  // Public pages are always dark, whatever the console theme is.
+  const inConsole = isConsolePath(usePathname());
 
   return (
     <Sonner
-      theme={theme === "system" ? "system" : theme}
+      theme={inConsole ? theme : "dark"}
       className="toaster group"
       position="top-right"
       closeButton

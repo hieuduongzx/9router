@@ -72,7 +72,7 @@ function Detail({ label, value, copyValue, copied, onCopy }) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-3 py-1.5">
       <div className="min-w-0">
-        <dt className="text-[13px] text-muted-foreground">{label}</dt>
+        <dt className="text-sm text-muted-foreground">{label}</dt>
         <dd className="break-words font-semibold" data-i18n-skip="true">{value}</dd>
       </div>
       {copyValue ? (
@@ -220,7 +220,7 @@ function AmountForm({ vndPerUsd, onCreated }) {
         <dt className="text-muted-foreground">You transfer</dt>
         <dd className="text-right">
           <span className="font-display block text-xl">{cents ? formatVnd((cents * vndPerUsd) / 100) : "—"}</span>
-          <span className="block text-[13px] text-muted-foreground">$1 = {formatVnd(vndPerUsd)}</span>
+          <span className="block text-sm text-muted-foreground">$1 = {formatVnd(vndPerUsd)}</span>
         </dd>
       </dl>
       <Button type="submit" className="self-start" loading={submitting} disabled={!cents}>Show payment details</Button>
@@ -274,7 +274,7 @@ export default function TopUpPanel({ sepay, payment, onPaymentChange, onSettled,
   }
 
   return (
-    <section aria-labelledby="add-credit" className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
+    <section aria-labelledby="add-credit" className="min-w-0 rounded-lg border bg-card p-5 sm:p-6">
       <h2 id="add-credit" className="text-base font-semibold">Add credit</h2>
       {sepay?.enabled && !payment && !paid ? (
         <p className="mb-5 mt-1 text-sm text-muted-foreground">Pay by transfer from a Vietnamese bank account. Credit arrives shortly after the money does.</p>

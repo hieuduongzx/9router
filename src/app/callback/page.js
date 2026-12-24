@@ -17,7 +17,7 @@ function Frame({ status, children }) {
   const [title, body] = COPY[status];
   return (
     <div className="flex min-h-dvh items-center justify-center p-5">
-      <main className="w-full max-w-md rounded-xl border bg-card p-8 text-card-foreground" role="status" aria-live="polite">
+      <main className="w-full max-w-md rounded-lg border bg-card p-8 text-card-foreground" role="status" aria-live="polite">
         <BrandMark className="size-10" />
         <h1 className="font-display mt-6 text-2xl">{title}</h1>
         <p className="mt-1.5 text-muted-foreground">{body}</p>

@@ -168,7 +168,7 @@ export default function ProvidersPage() {
       {loading ? (
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading providers">
           <Skeleton className="h-7 w-32" />
-          <div className="divide-y rounded-xl border">
+          <div className="divide-y rounded-lg border">
             {Array.from({ length: 5 }, (_, index) => (
               <div key={index} className="flex items-center gap-3 px-5 py-3.5"><Skeleton className="size-7" /><Skeleton className="h-4 w-40" /></div>
             ))}

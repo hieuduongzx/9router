@@ -110,7 +110,7 @@ export default function UsageCredentialModal({
             required={field.required}
           />
         ))}
-        <p className="text-[13px] text-muted-foreground">Saved values are never shown again. Leave a field empty to keep what is saved.</p>
+        <p className="text-sm text-muted-foreground">Saved values are never shown again. Leave a field empty to keep what is saved.</p>
         <ConnectError>{error}</ConnectError>
         {credential?.helpUrl ? (
           <a

@@ -52,7 +52,7 @@ function LevelPicker({ levels, value, onChange, label }) {
         value={value}
         onChange={onChange}
       />
-      {current ? <p className="mt-2 text-[13px] text-muted-foreground">{current.hint}</p> : null}
+      {current ? <p className="mt-2 text-sm text-muted-foreground">{current.hint}</p> : null}
     </div>
   );
 }
@@ -181,7 +181,7 @@ export default function TokenSaverClient() {
           <Link href={shellPath("/dashboard/pxpipe")} className="group flex items-center justify-between gap-6 py-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <span className="min-w-0">
               <span className="block text-sm font-semibold group-hover:underline group-hover:underline-offset-4">Send long prompts as images</span>
-              <span className="mt-1 block max-w-[65ch] text-[13px] text-muted-foreground">PXPIPE has its own page with settings and measured results.</span>
+              <span className="mt-1 block max-w-[65ch] text-sm text-muted-foreground">PXPIPE has its own page with settings and measured results.</span>
             </span>
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </Link>

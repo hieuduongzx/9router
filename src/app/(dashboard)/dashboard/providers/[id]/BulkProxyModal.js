@@ -67,7 +67,7 @@ export default function BulkProxyModal({ targets, isSelection, proxyPools, onApp
             />
             <span className="min-w-0">
               <span className="block truncate font-medium">{option.label}</span>
-              {option.hint ? <span className="block text-[13px] text-muted-foreground">{option.hint}</span> : null}
+              {option.hint ? <span className="block text-sm text-muted-foreground">{option.hint}</span> : null}
             </span>
           </label>
         ))}

@@ -36,7 +36,7 @@ function RefreshCountdown() {
     };
   }, []);
 
-  return <span className="inline-block w-8 text-right text-[13px] text-muted-foreground">{seconds}s</span>;
+  return <span className="inline-block w-8 text-right text-sm text-muted-foreground">{seconds}s</span>;
 }
 
 export default function RefreshControls({ autoRefresh, onAutoRefresh, refreshing, onRefresh, cycle }) {

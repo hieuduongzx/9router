@@ -90,7 +90,7 @@ export default function KeyAccessControls({ access, onChange }) {
                       <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent">
                         <Checkbox checked={checked} onCheckedChange={(next) => select([{ value: model.id }], next === true)} />
                         <span className="min-w-0 flex-1 truncate font-medium">{model.id}</span>
-                        <span className="shrink-0 text-[13px] text-muted-foreground">{model.provider}</span>
+                        <span className="shrink-0 text-sm text-muted-foreground">{model.provider}</span>
                       </label>
                     </li>
                   );
@@ -106,7 +106,7 @@ export default function KeyAccessControls({ access, onChange }) {
           {others.length && !loading ? (
             <ul className="flex flex-wrap gap-1.5" aria-label="Other allowed models">
               {others.map((entry) => (
-                <li key={entry} className="flex max-w-full items-center gap-1 rounded-sm bg-secondary pl-2.5 text-[13px]">
+                <li key={entry} className="flex max-w-full items-center gap-1 rounded-sm bg-secondary pl-2.5 text-sm">
                   <span className="min-w-0 break-all">{entry}</span>
                   <button
                     type="button"
@@ -129,7 +129,7 @@ export default function KeyAccessControls({ access, onChange }) {
           ) : null}
 
           {access.allow.length === 0 ? (
-            <p role="status" className="text-[13px] text-warning">Nothing is chosen, so this key could not make any call.</p>
+            <p role="status" className="text-sm text-warning">Nothing is chosen, so this key could not make any call.</p>
           ) : null}
         </>
       ) : null}

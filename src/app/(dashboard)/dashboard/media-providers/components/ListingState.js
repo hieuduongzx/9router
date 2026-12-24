@@ -10,7 +10,7 @@ export function ListingSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true">
       <Skeleton className="h-6 w-32" />
-      <Skeleton className="h-44 w-full rounded-xl" />
+      <Skeleton className="h-44 w-full rounded-lg" />
       <Skeleton className="mt-6 h-6 w-32" />
       <Skeleton className="h-64 w-full" />
     </div>

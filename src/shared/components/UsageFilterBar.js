@@ -24,12 +24,12 @@ export const EMPTY_USAGE_FILTERS = {
 const STATUS_LABELS = { success: "Succeeded", error: "Failed", rate_limited: "Rate limited" };
 
 const CONTROL_CLASS = cn(
-  "h-9 w-full max-w-full appearance-none truncate rounded-md border border-input bg-card pl-3 pr-8 text-sm text-foreground outline-none transition-colors hover:border-foreground/40",
+  "h-8 w-full max-w-full appearance-none truncate rounded-md border border-input bg-control shadow-lift max-md:h-9 pl-3 pr-8 text-sm text-foreground outline-none transition-colors hover:border-foreground/40",
   "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
   "disabled:cursor-not-allowed disabled:opacity-50",
 );
 const DATE_CLASS = cn(
-  "h-9 min-w-0 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none transition-colors hover:border-foreground/40",
+  "h-8 min-w-0 rounded-md border border-input bg-control shadow-lift max-md:h-9 px-2.5 text-sm text-foreground outline-none transition-colors hover:border-foreground/40",
   "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
 );
 
@@ -241,7 +241,7 @@ export default function UsageFilterBar({
             type="button"
             onClick={() => set({ provider: "" })}
             aria-label={`Remove filter Provider: ${providerLabels[strayProvider] || strayProvider}`}
-            className="inline-flex h-9 min-w-0 items-center gap-1.5 rounded-md bg-secondary pl-3 pr-2.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 sm:max-w-[240px]"
+            className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-secondary pl-3 pr-2.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 sm:max-w-[240px]"
           >
             <span className="shrink-0 text-muted-foreground">Provider</span>
             <span className="truncate font-semibold">{providerLabels[strayProvider] || strayProvider}</span>

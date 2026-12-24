@@ -125,7 +125,7 @@ export default function QuickStartPanel({ keys = [], className }) {
       <div className="flex min-w-0 flex-col gap-2">
         <span className="text-sm font-semibold leading-none">Base URL</span>
         <div className="flex h-9 items-center rounded-md bg-muted pl-3 pr-1">
-          <code className="min-w-0 flex-1 truncate font-mono text-[13px]" data-i18n-skip="true">{baseUrl}</code>
+          <code className="min-w-0 flex-1 truncate font-mono text-sm" data-i18n-skip="true">{baseUrl}</code>
           <Button variant="ghost" size="icon-xs" disabled={!baseUrl} onClick={() => copy(baseUrl, "url")} aria-label="Copy base URL" title="Copy base URL">
             <CopyIcon done={copied === "url"} />
           </Button>
@@ -193,7 +193,7 @@ export default function QuickStartPanel({ keys = [], className }) {
           </TabsContent>
         ))}
         {selectedKey ? (
-          <p className="text-[13px] text-muted-foreground">The key is masked here. Copying the snippet includes the full key.</p>
+          <p className="text-sm text-muted-foreground">The key is masked here. Copying the snippet includes the full key.</p>
         ) : null}
       </Tabs>
     </div>

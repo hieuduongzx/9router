@@ -28,13 +28,13 @@ function ClaudeGrants({ grants }) {
           <TableRow key={grant.id}>
             <TableCell className="whitespace-normal">
               <span className="block font-medium">{grant.label || grant.id}</span>
-              <span className="block text-[13px] text-muted-foreground">{claudeGrantStatus(grant)}</span>
+              <span className="block text-sm text-muted-foreground">{claudeGrantStatus(grant)}</span>
             </TableCell>
             <TableCell numeric>{grant.resetsLeft} / {grant.resetsTotal}</TableCell>
             <TableCell className="whitespace-normal max-sm:hidden">{formatClaudeResetClears(grant.clears)}</TableCell>
             <TableCell>
               <span className="block">{formatCreditDate(grant.endsAt)}</span>
-              <span className="block text-[13px] text-muted-foreground">{formatTimeRemaining(grant.endsAt)}</span>
+              <span className="block text-sm text-muted-foreground">{formatTimeRemaining(grant.endsAt)}</span>
             </TableCell>
           </TableRow>
         ))}
@@ -60,7 +60,7 @@ function CodexCredits({ credits }) {
             <TableCell className="max-sm:hidden">{formatCreditDate(credit.grantedAt)}</TableCell>
             <TableCell>
               <span className="block">{formatCreditDate(credit.expiresAt)}</span>
-              <span className="block text-[13px] text-muted-foreground">{formatTimeRemaining(credit.expiresAt)}</span>
+              <span className="block text-sm text-muted-foreground">{formatTimeRemaining(credit.expiresAt)}</span>
             </TableCell>
           </TableRow>
         ))}
@@ -123,7 +123,7 @@ export default function ResetCreditsDialog({ connection, accountName, resetCredi
       ) : isClaude ? (
         <>
           <ClaudeGrants grants={grants} />
-          <p className="px-6 py-3 text-[13px] text-muted-foreground">
+          <p className="px-6 py-3 text-sm text-muted-foreground">
             <span>The weekly limit still resets on</span> <span>{formatCreditDate(resetCredits.weeklyResetsAt)}</span>
           </p>
         </>

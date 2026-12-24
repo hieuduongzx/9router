@@ -1,20 +1,19 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 import { fetchJson } from "../components/format";
 import ProfileTab from "./ProfileTab";
 import SecurityTab from "./SecurityTab";
-import WalletTab from "./WalletTab";
 
 const TABS = [
   { id: "profile", label: "Profile" },
-  { id: "wallet", label: "Wallet" },
   { id: "security", label: "Security" },
 ];
 
@@ -22,7 +21,7 @@ function AccountSkeleton() {
   return (
     <div className="flex flex-col gap-6" role="status" aria-label="Loading your account">
       <Skeleton className="h-10 w-64" />
-      <Skeleton className="h-80 rounded-xl" />
+      <Skeleton className="h-80 rounded-lg" />
     </div>
   );
 }
@@ -30,7 +29,14 @@ function AccountSkeleton() {
 function AccountPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const billingHref = useShellPath()("/dashboard/billing");
   const requested = searchParams?.get("tab");
+  // The wallet used to be a tab here; old links and payment returns still say so.
+  const movedToBilling = requested === "wallet";
+  useEffect(() => {
+    if (movedToBilling) router.replace(billingHref);
+  }, [movedToBilling, billingHref, router]);
   const activeTab = TABS.some((tab) => tab.id === requested) ? requested : "profile";
   const [account, setAccount] = useState(null);
   const [error, setError] = useState("");
@@ -72,7 +78,7 @@ function AccountPage() {
       </Alert>
     );
   }
-  if (!account) return <AccountSkeleton />;
+  if (!account || movedToBilling) return <AccountSkeleton />;
 
   // Identity and password belong to the provider for single sign-on sessions.
   const isSso = account.oidcLogin === true || account.samlLogin === true;
@@ -90,9 +96,6 @@ function AccountPage() {
           isSso={isSso}
           onUserChange={(user) => setAccount((current) => ({ ...current, displayName: user.username, user }))}
         />
-      </TabsContent>
-      <TabsContent value="wallet">
-        <WalletTab isAdmin={account.role === "admin"} />
       </TabsContent>
       <TabsContent value="security">
         <SecurityTab isSso={isSso} username={account.user?.username || ""} />

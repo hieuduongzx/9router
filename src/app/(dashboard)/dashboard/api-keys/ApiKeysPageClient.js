@@ -39,7 +39,7 @@ function KeyExpiry({ apiKey }) {
     <span title={formatDateTime(apiKey.expiresAt)}>
       <span className="block">{formatDate(apiKey.expiresAt)}</span>
       {days > 0 && days <= 30 ? (
-        <span className="block text-[13px] text-muted-foreground">
+        <span className="block text-sm text-muted-foreground">
           {days === 1 ? "Less than a day left" : <>{days} <span>days left</span></>}
         </span>
       ) : null}
@@ -175,12 +175,12 @@ export default function ApiKeysPageClient() {
       ) : null}
 
       {loading ? (
-        <div className="grid gap-3 rounded-xl border bg-card p-5 sm:p-6" role="status" aria-label="Loading keys">
+        <div className="grid gap-3 rounded-lg border bg-card p-5 sm:p-6" role="status" aria-label="Loading keys">
           {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-14" />)}
         </div>
       ) : keys.length === 0 ? (
         loadError ? null : (
-          <div className="rounded-xl border bg-card">
+          <div className="rounded-lg border bg-card">
             <EmptyState
               icon="key"
               title="No keys yet"
@@ -190,7 +190,7 @@ export default function ApiKeysPageClient() {
           </div>
         )
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-lg border bg-card">
           {keys.length > SEARCH_FROM ? (
             <div className="border-b p-4 sm:px-6">
               <label className="relative block sm:w-80">
@@ -232,13 +232,13 @@ export default function ApiKeysPageClient() {
                           {state.id === "active" ? null : <KeyStateBadge state={state} />}
                         </span>
                         {key.note ? (
-                          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground lg:max-w-52" title={key.note}>{key.note}</span>
+                          <span className="mt-0.5 block truncate text-sm text-muted-foreground lg:max-w-52" title={key.note}>{key.note}</span>
                         ) : null}
                       </Cell>
                       <Cell className="max-lg:col-span-3 max-lg:row-start-2">
                         <span className="flex min-w-0 items-center">
                           <code
-                            className={cn("min-w-0 font-mono text-[13px]", isVisible ? "break-all whitespace-normal lg:w-52" : "truncate text-muted-foreground")}
+                            className={cn("min-w-0 font-mono text-sm", isVisible ? "break-all whitespace-normal lg:w-52" : "truncate text-muted-foreground")}
                             data-i18n-skip="true"
                           >
                             {isVisible ? key.key : maskKey(key.key)}

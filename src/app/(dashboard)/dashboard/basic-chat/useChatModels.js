@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { getModelsByProviderId } from "@/shared/constants/models";
 import { isAnthropicCompatibleProvider, isOpenAICompatibleProvider } from "@/shared/constants/providers";
+import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
 
 function toProviderModel(raw, connection, isLive) {
@@ -51,18 +52,22 @@ async function loadProviderGroups() {
 
 /**
  * Models this chat can call. Published models always work; the ones behind them
- * are listed only while the gateway accepts unpublished models.
+ * are listed for administrators only, while the gateway accepts unpublished models.
  */
 export function useChatModels() {
   const published = usePublishedModels();
+  const { status, account } = useAuthStatus();
+  const isAdmin = account?.role === "admin";
   const [direct, setDirect] = useState({ groups: [], loading: true });
 
   useEffect(() => {
+    if (status === "loading") return undefined;
     let active = true;
     (async () => {
       let groups = [];
       try {
-        const settings = await fetch("/api/settings").then((res) => (res.ok ? res.json() : null));
+        // The settings are readable by administrators only.
+        const settings = isAdmin ? await fetch("/api/settings").then((res) => (res.ok ? res.json() : null)) : null;
         if (settings?.restrictToPublishedModels === false) groups = await loadProviderGroups();
       } catch {
         // Published models are enough to chat with.
@@ -70,7 +75,7 @@ export function useChatModels() {
       if (active) setDirect({ groups, loading: false });
     })();
     return () => { active = false; };
-  }, []);
+  }, [status, isAdmin]);
 
   return useMemo(() => {
     const groups = new Map();

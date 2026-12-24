@@ -55,12 +55,12 @@ export default function PxpipeControls({ status, health, onChanged }) {
   );
 
   return (
-    <section className="rounded-xl border bg-card" aria-label="PXPIPE settings">
+    <section className="rounded-lg border bg-card" aria-label="PXPIPE settings">
       <div className="divide-y px-5 py-1 sm:px-6">
         <div className="flex items-start justify-between gap-6 py-4">
           <div>
             <p className="text-sm font-semibold">Use PXPIPE for my requests</p>
-            <p className="mt-1 max-w-[65ch] text-[13px] text-muted-foreground">
+            <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
               Turns long prompt text into images, which some models bill for less. Small print can be misread, so keep it off when exact wording matters. Experimental.
             </p>
           </div>
@@ -99,7 +99,7 @@ export default function PxpipeControls({ status, health, onChanged }) {
             )}
           </div>
           {health?.checks?.length ? (
-            <ul className="mt-3 grid gap-1 text-[13px]">
+            <ul className="mt-3 grid gap-1 text-sm">
               {health.checks.map((check) => (
                 <li key={check.id} className="flex gap-2">
                   <span className={check.ok ? "text-success" : "text-destructive"}>{check.ok ? "Passed" : "Failed"}</span>

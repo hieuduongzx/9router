@@ -13,7 +13,7 @@ const tokensOf = (row) => (row.promptTokens || 0) + (row.completionTokens || 0);
 
 function Panel({ title, description, children }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+    <section className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
       <div className="border-b border-border px-5 py-4 sm:px-6">
         <h3 className="text-base font-semibold">{title}</h3>
         {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
@@ -46,7 +46,7 @@ export function ModelUsage({ title, models, periodLabel }) {
               <TableRow key={`${model.provider}/${model.rawModel}`}>
                 <TableCell className="max-w-[11rem] sm:max-w-none">
                   <span className="block truncate font-semibold">{model.rawModel || "Unknown model"}</span>
-                  <span className="block truncate text-[13px] text-muted-foreground">{providerLabel(model.provider)}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{providerLabel(model.provider)}</span>
                 </TableCell>
                 <TableCell numeric>{NUMBER_FORMAT.format(model.requests)}</TableCell>
                 <TableCell numeric className="max-sm:hidden">{COMPACT_FORMAT.format(tokensOf(model))}</TableCell>
@@ -85,7 +85,7 @@ export function RecentRequests({ title, requests }) {
               <TableRow key={`${request.timestamp}-${index}`}>
                 <TableCell className="max-w-[9rem] sm:max-w-none">
                   <span className="block truncate font-semibold">{request.model}</span>
-                  <span className="block truncate text-[13px] text-muted-foreground">{providerLabel(request.provider)}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{providerLabel(request.provider)}</span>
                 </TableCell>
                 <TableCell><StatusPill status={request.status} /></TableCell>
                 <TableCell numeric className="max-sm:hidden">{NUMBER_FORMAT.format(tokensOf(request))}</TableCell>

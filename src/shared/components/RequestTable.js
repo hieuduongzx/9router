@@ -105,8 +105,8 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{row.model || "—"}</span>
-                <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{row.account || row.apiKey}</span>
-                <span className="mt-0.5 block text-[13px] text-muted-foreground">{formatDateTime(row.time)}</span>
+                <span className="mt-0.5 block truncate text-sm text-muted-foreground">{row.account || row.apiKey}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{formatDateTime(row.time)}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1.5">
                 <span className="text-sm font-semibold">{formatRequestCost(row.cost)}</span>
@@ -117,7 +117,7 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
         ))}
       </ul>
 
-      <Table containerClassName="max-md:hidden" className="text-[13px]">
+      <Table containerClassName="max-md:hidden" className="text-sm">
         <caption className="sr-only">{caption}</caption>
         <TableHeader>
           <TableRow>

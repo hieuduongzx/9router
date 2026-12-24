@@ -47,7 +47,7 @@ function ReplyFacts({ message }) {
     Number.isFinite(message.totalMs) ? `${seconds(message.totalMs)} in total` : "",
   ].filter(Boolean);
   if (!facts.length) return null;
-  return <p className="py-1 text-[13px] tabular-nums text-muted-foreground">{facts.join(" · ")}</p>;
+  return <p className="py-1 text-sm tabular-nums text-muted-foreground">{facts.join(" · ")}</p>;
 }
 
 const ChatMessage = memo(function ChatMessage({ message, streamingText, onRetry }) {
@@ -67,28 +67,28 @@ const ChatMessage = memo(function ChatMessage({ message, streamingText, onRetry 
               // eslint-disable-next-line @next/next/no-img-element
               <img key={attachment.id} src={attachment.dataUrl} alt={attachment.name} className="max-h-56 max-w-full rounded-lg border object-contain" />
             ) : (
-              <span key={attachment.id} className="rounded-lg border px-3 py-2 text-[13px] text-muted-foreground">{attachment.name}</span>
+              <span key={attachment.id} className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">{attachment.name}</span>
             )))}
           </div>
         ) : null}
-        {content ? <p className="ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-xl bg-secondary px-4 py-2.5 text-[15px] leading-6" data-i18n-skip="true">{content}</p> : null}
+        {content ? <p className="ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-secondary px-4 py-2.5 text-base leading-6" data-i18n-skip="true">{content}</p> : null}
       </li>
     );
   }
 
   return (
     <li className="min-w-0">
-      <h3 className="mb-1.5 text-[13px] font-semibold" data-i18n-skip="true">{message.modelName || "Assistant"}</h3>
+      <h3 className="mb-1.5 text-sm font-semibold" data-i18n-skip="true">{message.modelName || "Assistant"}</h3>
       {parts.length ? (
-        <div className="grid min-w-0 gap-3 text-[15px] leading-7" data-i18n-skip="true">
+        <div className="grid min-w-0 gap-3 text-base leading-7" data-i18n-skip="true">
           {parts.map((part, index) => (part.code !== undefined
             ? <CodeBlock key={index} code={part.code} language={part.language} />
             : <p key={index} className="whitespace-pre-wrap break-words">{part.text}</p>))}
         </div>
       ) : null}
-      {streaming && !content ? <p className="animate-pulse text-[15px] text-muted-foreground motion-reduce:animate-none">Waiting for the reply</p> : null}
-      {message.status === "stopped" && !streaming ? <p className="mt-2 text-[13px] text-muted-foreground">Stopped before the end.</p> : null}
-      {message.status === "done" && !content ? <p className="text-[15px] text-muted-foreground">The model sent an empty reply.</p> : null}
+      {streaming && !content ? <p className="animate-pulse text-base text-muted-foreground motion-reduce:animate-none">Waiting for the reply</p> : null}
+      {message.status === "stopped" && !streaming ? <p className="mt-2 text-sm text-muted-foreground">Stopped before the end.</p> : null}
+      {message.status === "done" && !content ? <p className="text-base text-muted-foreground">The model sent an empty reply.</p> : null}
       {message.status === "error" ? (
         <Alert variant="destructive" className="mt-2"><AlertDescription className="break-words">{message.error || textValue(message.content)}</AlertDescription></Alert>
       ) : null}

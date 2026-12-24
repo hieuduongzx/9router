@@ -14,7 +14,7 @@ const PROVIDERS = [
 ];
 
 function Code({ children }) {
-  return <code className="break-all rounded-sm bg-muted px-1 py-0.5 font-mono text-[13px] text-foreground">{children}</code>;
+  return <code className="break-all rounded-sm bg-muted px-1 py-0.5 font-mono text-sm text-foreground">{children}</code>;
 }
 
 Code.propTypes = { children: PropTypes.node };

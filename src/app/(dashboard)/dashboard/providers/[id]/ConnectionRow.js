@@ -32,7 +32,7 @@ function Facts({ connection, isOAuth, proxy, autoPingSummary }) {
   if (proxy?.noProxy) facts.push(`Skips ${proxy.noProxy}`);
   if (autoPingSummary) facts.push(`Auto-ping: ${autoPingSummary}`);
   return (
-    <p className={cn("text-[13px] break-words text-muted-foreground", proxy && !proxy.healthy && "text-warning")}>
+    <p className={cn("text-sm break-words text-muted-foreground", proxy && !proxy.healthy && "text-warning")}>
       {facts.filter(Boolean).join(" · ")}
     </p>
   );
@@ -49,7 +49,7 @@ function Cooldowns({ locks, now }) {
   if (locks.length === 0) return null;
   const [next, ...others] = locks;
   return (
-    <p className="text-[13px] text-warning">
+    <p className="text-sm text-warning">
       <span>{next.model === "__all" ? "Paused for every model" : `Paused for ${next.model}`}</span>{" "}
       <span className="tabular-nums">{formatRemaining(next.until, now)}</span>
       {others.length > 0 ? <span>{` and ${others.length} more`}</span> : null}
@@ -67,7 +67,7 @@ function TestResult({ result }) {
   return (
     <p
       role="status"
-      className={cn("text-[13px] break-words", failed ? "text-destructive" : result.state === "passed" ? "text-success" : "text-muted-foreground")}
+      className={cn("text-sm break-words", failed ? "text-destructive" : result.state === "passed" ? "text-success" : "text-muted-foreground")}
     >
       {failed ? `Test failed: ${result.error}` : TEST_TEXT[result.state]}
     </p>
@@ -129,7 +129,7 @@ export default function ConnectionRow({
         <Facts connection={connection} isOAuth={isOAuth} proxy={proxy} autoPingSummary={autoPing?.summary} />
         <Cooldowns locks={locks} now={now} />
         {showError ? (
-          <p className="text-[13px] break-words text-destructive">
+          <p className="text-sm break-words text-destructive">
             <span>{connection.lastError || describeError(connection)}</span>
             {connection.lastErrorAt ? <span className="text-muted-foreground">{` · ${getRelativeTime(connection.lastErrorAt)}`}</span> : null}
           </p>

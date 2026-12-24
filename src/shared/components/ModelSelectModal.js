@@ -181,7 +181,7 @@ function PickerBody({
           }}
           options={sourceOptions}
         />
-        <p className="text-[13px] text-muted-foreground max-sm:hidden">
+        <p className="text-sm text-muted-foreground max-sm:hidden">
           Leave words out with a minus, as in <code className="font-mono text-foreground">claude -haiku</code>, or search by
           pattern with <code className="font-mono text-foreground">/regex/</code>.
         </p>
@@ -212,7 +212,7 @@ function PickerBody({
 
         <div className="flex min-w-0 flex-1 flex-col">
           {loading ? null : (
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-b border-border px-5 py-1.5 text-[13px] text-muted-foreground sm:px-4">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-b border-border px-5 py-1.5 text-sm text-muted-foreground sm:px-4">
               <p aria-live="polite">
                 <span>{total}</span> <span>{total === 1 ? "model" : "models"}</span>
               </p>
@@ -253,7 +253,7 @@ function PickerBody({
             ) : null}
 
             {failed.length > 0 ? (
-              <p role="alert" className="px-5 pt-3 text-[13px] text-destructive sm:px-4">
+              <p role="alert" className="px-5 pt-3 text-sm text-destructive sm:px-4">
                 Some models could not be loaded. Close this window and open it again to retry.
               </p>
             ) : null}
@@ -285,7 +285,7 @@ function PickerBody({
               return (
                 <div key={`${section.id}:${model.value}`} role="presentation">
                   {startsGroup ? (
-                    <div role="presentation" className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-5 pb-1.5 pt-3 text-[13px] font-semibold text-foreground sm:px-4">
+                    <div role="presentation" className="sticky top-0 z-10 flex items-center gap-2 bg-popover px-5 pb-1.5 pt-3 text-sm font-semibold text-foreground sm:px-4">
                       {section.id === ROUTES ? null : <MemberIcon info={{ providerId: section.id, providerName: section.name }} size={16} />}
                       <span className="min-w-0 truncate">{section.name}</span>
                     </div>

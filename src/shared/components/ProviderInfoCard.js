@@ -32,7 +32,7 @@ export default function ProviderInfoCard({ config, provider, title = "About this
   const notice = provider?.notice?.text;
 
   return (
-    <section className="rounded-xl border bg-card p-4 sm:p-5">
+    <section className="rounded-lg border bg-card p-4 sm:p-5">
       <div className="mb-4 flex items-start justify-between gap-3">
         <h2 className="text-base font-semibold">{title}</h2>
         {linkUrl ? (
@@ -45,7 +45,7 @@ export default function ProviderInfoCard({ config, provider, title = "About this
       <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
         {rows.map(([key, { label, format, code, isLink }]) => {
           const text = format ? format(config[key]) : config[key];
-          const valueClass = code ? "font-mono text-[13px] [overflow-wrap:anywhere]" : "break-words";
+          const valueClass = code ? "font-mono text-sm [overflow-wrap:anywhere]" : "break-words";
           return (
             <div key={key} className={`grid min-w-0 grid-cols-[8rem_1fr] items-baseline gap-3 ${code ? "sm:col-span-2" : ""}`}>
               <dt className="text-muted-foreground">{label}</dt>

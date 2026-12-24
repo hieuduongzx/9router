@@ -39,7 +39,7 @@ export function Skeleton({ className, ...props }) {
 
 export function CardSkeleton() {
   return (
-    <div className="rounded-xl border bg-card p-6">
+    <div className="rounded-lg border bg-card p-6">
       <div className="mb-4 flex items-center justify-between">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="size-9 rounded-md" />

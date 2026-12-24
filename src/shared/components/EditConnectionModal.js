@@ -30,7 +30,7 @@ async function postForValidity(url, body) {
 function Outcome({ result, good, bad }) {
   if (!result) return null;
   return (
-    <span role="status" className="flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
+    <span role="status" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <Badge variant={result.valid ? "success" : "error"} dot>{result.valid ? good : bad}</Badge>
       {!result.valid && result.error ? <span className="min-w-0 break-words text-destructive">{result.error}</span> : null}
     </span>
@@ -200,7 +200,7 @@ function EditConnectionForm({ connection, onSave, onClose, onReconnect }) {
               </Button>
               <Button variant="outline" onClick={handleCheck} loading={busy === "check"} disabled={!form.apiKey || Boolean(busy)}>Check</Button>
             </div>
-            <p className="text-[13px] text-muted-foreground">Leave empty to keep the saved one.</p>
+            <p className="text-sm text-muted-foreground">Leave empty to keep the saved one.</p>
             <Outcome result={checkResult} good="Accepted" bad="Rejected" />
           </div>
         )}
@@ -266,7 +266,7 @@ function EditConnectionForm({ connection, onSave, onClose, onReconnect }) {
             </div>
             <Outcome result={testResult} good="Working" bad="Failed" />
             {isOAuth && onReconnect ? (
-              <p className="text-[13px] text-muted-foreground">Reconnect signs in again and keeps this connection&apos;s name, order and proxy.</p>
+              <p className="text-sm text-muted-foreground">Reconnect signs in again and keeps this connection&apos;s name, order and proxy.</p>
             ) : null}
           </div>
         ) : null}

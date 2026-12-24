@@ -103,7 +103,7 @@ function EmbeddingForm({ node, onClose, onCreated, onSaved }) {
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="outline" onClick={check} loading={checking} disabled={!apiKey || !modelId.trim() || !form.baseUrl.trim()}>Check</Button>
             {checkResult ? (
-              <span role="status" className="flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
+              <span role="status" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                 <Badge variant={checkResult.valid ? "success" : "error"} dot>{checkResult.valid ? "Working" : "Failed"}</Badge>
                 {checkResult.valid && checkResult.dimensions ? <span className="text-muted-foreground">{`${checkResult.dimensions} dimensions`}</span> : null}
                 {!checkResult.valid && checkResult.error ? <span className="min-w-0 break-words text-destructive">{checkResult.error}</span> : null}

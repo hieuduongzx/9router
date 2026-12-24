@@ -143,7 +143,7 @@ export default function HeadroomExtras({ running, refresh }) {
               <li key={extra.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1">
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="text-sm">{extra.name}</p>
-                  <p className="text-[13px] text-muted-foreground">{extra.text}</p>
+                  <p className="text-sm text-muted-foreground">{extra.text}</p>
                 </div>
                 {installed[extra.id] ? (
                   <div className="flex items-center gap-3">

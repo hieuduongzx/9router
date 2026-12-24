@@ -125,6 +125,9 @@ const ACCOUNT_DASHBOARD_PATHS = [
   "/dashboard/models",
   "/dashboard/account",
   "/dashboard/token-saver",
+  "/dashboard/billing",
+  "/dashboard/logs",
+  "/dashboard/playground",
 ];
 
 /**

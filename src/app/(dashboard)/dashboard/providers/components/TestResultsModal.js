@@ -34,7 +34,7 @@ export default function TestResultsModal({ results, providerName, onClose }) {
                     <span className="font-medium">{item.connectionName}</span>{" "}
                     <span className="text-muted-foreground">{providerName(item.provider)}</span>
                   </p>
-                  {!item.valid && reason ? <p className="text-[13px] break-words text-destructive">{reason}</p> : null}
+                  {!item.valid && reason ? <p className="text-sm break-words text-destructive">{reason}</p> : null}
                 </div>
                 {item.latencyMs !== undefined ? <span className="shrink-0 tabular-nums text-muted-foreground">{`${item.latencyMs} ms`}</span> : null}
               </li>

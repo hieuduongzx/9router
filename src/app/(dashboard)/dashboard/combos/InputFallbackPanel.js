@@ -66,7 +66,7 @@ function InputPool({ input, entry, context, onChange }) {
           ) : (
             <p className="text-sm text-muted-foreground">
               <span>No model chosen. Requests go to the free default,</span>{" "}
-              <code className="font-mono text-[13px]">{DEFAULT_MODEL}</code>
+              <code className="font-mono text-sm">{DEFAULT_MODEL}</code>
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">

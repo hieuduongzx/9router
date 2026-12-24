@@ -35,7 +35,7 @@ function readFilters(searchParams) {
 
 export default function UsagePage({ variant = "user" }) {
   return (
-    <Suspense fallback={<Skeleton className="h-[480px] rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="h-[480px] rounded-lg" />}>
       <UsageContent variant={variant} />
     </Suspense>
   );

@@ -13,7 +13,7 @@ export default async function ActivityPage() {
   if (!user?.isActive || user.role !== "admin") redirect("/dashboard");
 
   return (
-    <Suspense fallback={<Skeleton className="h-[480px] rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="h-[480px] rounded-lg" />}>
       <ActivityPageClient />
     </Suspense>
   );

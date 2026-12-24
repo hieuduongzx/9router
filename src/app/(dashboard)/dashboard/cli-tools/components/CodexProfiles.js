@@ -89,10 +89,10 @@ export default function CodexProfiles({ activeProviders, modelAliases }) {
   };
 
   return (
-    <section className="rounded-xl border bg-card" aria-labelledby="codex-profiles-title">
+    <section className="rounded-lg border bg-card" aria-labelledby="codex-profiles-title">
       <div className="px-5 pt-5 sm:px-6">
         <h2 id="codex-profiles-title" className="text-base font-semibold">Profiles for other models</h2>
-        <p className="mt-1 max-w-[70ch] text-[13px] text-muted-foreground">
+        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
           Give a model a short name, then start Codex with it. Each profile is saved as soon as you add it.
         </p>
       </div>
@@ -112,10 +112,10 @@ export default function CodexProfiles({ activeProviders, modelAliases }) {
               />
               <div className="min-w-0 flex-1" data-i18n-skip="true">
                 <p className="text-sm font-semibold">{profile.name}</p>
-                <p className="break-all font-mono text-[13px] text-muted-foreground">{profile.model}</p>
+                <p className="break-all font-mono text-sm text-muted-foreground">{profile.model}</p>
               </div>
               <div className="flex min-w-0 items-center gap-1">
-                <code className="min-w-0 break-all font-mono text-[13px]" data-i18n-skip="true">{profile.command}</code>
+                <code className="min-w-0 break-all font-mono text-sm" data-i18n-skip="true">{profile.command}</code>
                 <Button type="button" variant="ghost" size="icon" onClick={() => copy(profile.command, profile.name)} aria-label="Copy command">
                   {copied === profile.name ? <Check aria-hidden /> : <Copy aria-hidden />}
                 </Button>

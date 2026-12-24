@@ -53,7 +53,7 @@ export default function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            "flex h-9 w-full appearance-none rounded-md border border-input bg-card px-3 py-1 pr-9 text-base outline-none transition-[border-color,box-shadow] md:text-sm",
+            "flex h-8 w-full appearance-none rounded-md border border-input bg-control shadow-lift max-md:h-9 px-3 py-1 pr-9 text-[16px] outline-none transition-[border-color,box-shadow] md:text-sm",
             "hover:border-foreground/35",
             "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
             "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",

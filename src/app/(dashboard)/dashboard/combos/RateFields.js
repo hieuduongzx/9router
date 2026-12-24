@@ -67,7 +67,7 @@ export default function RateFields({ rate, routeName, billingKey, disabled = fal
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <Label htmlFor="route-free">Free</Label>
-          <p className="mt-1 text-[13px] text-muted-foreground">Requests to this route cost nothing.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Requests to this route cost nothing.</p>
         </div>
         <Switch
           id="route-free"
@@ -101,7 +101,7 @@ export default function RateFields({ rate, routeName, billingKey, disabled = fal
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-4 text-[13px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
         <p className="min-w-0">
           <span>Rates are US dollars per million tokens. Billed as</span>{" "}
           <code className="break-all font-mono text-foreground">{billingKey}</code>

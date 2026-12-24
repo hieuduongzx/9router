@@ -86,7 +86,7 @@ export default function CustomHeaders({ providerId, headers }) {
           return (
             <li key={row.id} className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[14rem_1fr_auto]">
               <Input
-                className="font-mono text-[13px]"
+                className="font-mono text-sm"
                 value={row.name}
                 readOnly={isBuiltIn}
                 onChange={(event) => setRow(row.id, { name: event.target.value })}
@@ -95,7 +95,7 @@ export default function CustomHeaders({ providerId, headers }) {
                 spellCheck={false}
               />
               <Input
-                className="col-start-1 font-mono text-[13px] sm:col-start-auto"
+                className="col-start-1 font-mono text-sm sm:col-start-auto"
                 value={row.value}
                 onChange={(event) => setRow(row.id, { value: event.target.value })}
                 placeholder="Value"
@@ -106,7 +106,7 @@ export default function CustomHeaders({ providerId, headers }) {
                 {changed ? (
                   <IconButton type="button" variant="ghost" size="sm" onClick={() => setRow(row.id, { value: builtIn[name] })} aria-label={`Reset ${name}`}>Reset</IconButton>
                 ) : isBuiltIn ? (
-                  <span className="pr-1 text-[13px] text-muted-foreground">Built in</span>
+                  <span className="pr-1 text-sm text-muted-foreground">Built in</span>
                 ) : (
                   <IconButton
                     type="button"

@@ -88,11 +88,11 @@ export default function CreditAdjustModal({ user, onClose, onUpdated, initialMod
         <Input label="Note" maxLength={200} placeholder="Optional, shown in the credit history" value={note} onChange={(event) => setNote(event.target.value)} />
         <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted px-4 py-3">
           <div>
-            <dt className="text-[13px] text-muted-foreground">Balance now</dt>
+            <dt className="text-sm text-muted-foreground">Balance now</dt>
             <dd className="mt-0.5 text-lg font-semibold">{formatCredit(balance)}</dd>
           </div>
           <div>
-            <dt className="text-[13px] text-muted-foreground">After this change</dt>
+            <dt className="text-sm text-muted-foreground">After this change</dt>
             <dd className="mt-0.5 text-lg font-semibold">{next === null || tooMuch ? "—" : formatCredit(next)}</dd>
           </div>
         </dl>

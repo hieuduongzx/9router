@@ -3,26 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, Menu, Moon, Sun, X } from "lucide-react";
+import { Globe, Menu, X } from "lucide-react";
 
 import { APP_CONFIG } from "@/shared/constants/config";
-import { useTheme } from "@/shared/hooks/useTheme";
 import { cn } from "@/shared/utils/cn";
 import BrandMark from "@/shared/components/BrandMark";
 import LanguageSwitcher from "@/shared/components/LanguageSwitcher";
 import { Button } from "@/shared/components/ui/button";
+import { PUBLIC_BUTTON } from "./Section";
 
 const LINKS = [
-  { href: "/models", label: "Rates" },
-  { href: "/ranking", label: "Ranking" },
+  { href: "/models", label: "Models" },
+  { href: "/#cost", label: "Cost" },
   { href: "/#connect", label: "Connect" },
-  { href: "/#fallback", label: "Fallback" },
+  { href: "/ranking", label: "Ranking" },
 ];
 
 /** Header for every public page. */
 export default function PublicHeader() {
   const pathname = usePathname();
-  const { isDark, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(null);
@@ -43,9 +42,9 @@ export default function PublicHeader() {
       aria-current={pathname === link.href ? "page" : undefined}
       onClick={() => setOpen(false)}
       className={cn(
-        "flex h-11 items-center rounded-md px-3 text-[15px] font-medium outline-none md:text-sm transition-colors duration-150 md:h-9",
+        "font-label flex h-11 items-center rounded-sm px-2 uppercase outline-none transition-colors duration-150 md:h-6",
         "focus-visible:ring-[3px] focus-visible:ring-ring/60",
-        pathname === link.href ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+        pathname === link.href ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {link.label}
@@ -53,43 +52,33 @@ export default function PublicHeader() {
   ));
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background">
-      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center gap-2 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-grid-line bg-background">
+      <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-5">
         <Link
           href="/"
           aria-label={`${APP_CONFIG.name} home`}
-          className="mr-4 flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          className="flex items-center gap-2.5 justify-self-start rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
         >
-          <BrandMark className="size-7" />
-          <span className="font-display text-lg">{APP_CONFIG.name}</span>
+          <BrandMark className="size-5" />
+          <span className="font-mono text-sm font-semibold">{APP_CONFIG.name}</span>
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{links}</nav>
+        <nav aria-label="Main" className="hidden items-center gap-2 md:flex">{links}</nav>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="col-start-3 flex items-center gap-1 justify-self-end">
           <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => setLanguageOpen(true)} aria-label="Language" title="Language">
             <Globe />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="max-sm:hidden"
-            onClick={() => setTheme(isDark ? "light" : "dark")}
-            aria-label={isDark ? "Use light theme" : "Use dark theme"}
-            title={isDark ? "Use light theme" : "Use dark theme"}
-          >
-            {isDark ? <Sun /> : <Moon />}
-          </Button>
           {signedIn ? (
-            <Button asChild>
-              <Link href="/dashboard">Open dashboard</Link>
+            <Button asChild size="sm" className={PUBLIC_BUTTON}>
+              <Link href="/dashboard">Dashboard</Link>
             </Button>
           ) : (
-            <div className={cn("flex items-center gap-2", signedIn === null && "invisible")}>
-              <Button asChild variant="ghost" className="max-sm:hidden">
+            <div className={cn("flex items-center gap-1", signedIn === null && "invisible")}>
+              <Button asChild size="sm" variant="ghost" className={cn(PUBLIC_BUTTON, "text-muted-foreground max-sm:hidden")}>
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild>
-                <Link href="/login?mode=register">Create account</Link>
+              <Button asChild size="sm" className={PUBLIC_BUTTON}>
+                <Link href="/login?mode=register">Get started</Link>
               </Button>
             </div>
           )}
@@ -108,16 +97,15 @@ export default function PublicHeader() {
       </div>
 
       {open ? (
-        <div id="public-menu" className="absolute inset-x-0 top-full border-b bg-background px-5 pb-5 pt-2 md:hidden">
+        <div id="public-menu" className="absolute inset-x-0 top-full border-b border-grid-line bg-background px-3 pb-5 pt-2 md:hidden">
           <nav aria-label="Main" className="grid">{links}</nav>
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             {signedIn ? null : (
               <Button asChild variant="outline">
                 <Link href="/login">Sign in</Link>
               </Button>
             )}
             <Button variant="outline" onClick={() => setLanguageOpen(true)}>Language</Button>
-            <Button variant="outline" onClick={() => setTheme(isDark ? "light" : "dark")}>{isDark ? "Light" : "Dark"}</Button>
           </div>
         </div>
       ) : null}

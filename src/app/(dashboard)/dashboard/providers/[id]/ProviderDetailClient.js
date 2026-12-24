@@ -24,7 +24,7 @@ function DetailSkeleton() {
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading provider">
       <Skeleton className="h-10 w-full" />
       {[2, 5].map((rows) => (
-        <div key={rows} className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+        <div key={rows} className="flex flex-col gap-4 rounded-lg border bg-card p-5">
           <Skeleton className="h-6 w-32" />
           {Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-9 w-full" />)}
         </div>

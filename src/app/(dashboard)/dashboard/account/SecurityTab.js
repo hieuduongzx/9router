@@ -52,7 +52,7 @@ export default function SecurityTab({ isSso, username }) {
   };
 
   return (
-    <section aria-labelledby="password" className="rounded-xl border bg-card p-5 sm:p-6">
+    <section aria-labelledby="password" className="rounded-lg border bg-card p-5 sm:p-6">
       <h2 id="password" className="text-base font-semibold">Password</h2>
       {isSso ? (
         <p className="mt-2 max-w-[60ch] text-sm text-muted-foreground">

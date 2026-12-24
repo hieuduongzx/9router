@@ -13,6 +13,7 @@ import { cn } from "@/shared/utils/cn";
 import { summarizeProviderHealth } from "@/shared/utils/providerHealth";
 import { normalizeUsageChartPoints } from "@/shared/utils/usageChart";
 import AttentionList from "./components/AttentionList";
+import { BalancesSection, ConnectionsSection } from "./components/OverviewAside";
 import RecentFailures from "./components/RecentFailures";
 import TopLists from "./components/TopLists";
 import TrafficPanel from "./components/TrafficPanel";
@@ -28,23 +29,18 @@ async function fetchJson(path, signal) {
 
 const list = (result, field) => (result.status === "fulfilled" && Array.isArray(result.value?.[field]) ? result.value[field] : null);
 
+const COLUMNS = "grid min-w-0 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_18rem]";
+
 function OverviewSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-12" role="status" aria-label="Loading overview">
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-6 w-56" />
-        <Skeleton className="h-36 rounded-xl" />
-      </div>
-      <div className="flex flex-col gap-5">
-        <Skeleton className="h-6 w-44" />
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-16" />)}
+    <div className={COLUMNS} role="status" aria-label="Loading overview">
+      <div className="grid gap-10">
+        <Skeleton className="h-[26rem] rounded-lg" />
+        <div className="grid gap-3 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-72 rounded-lg" />)}
         </div>
-        <Skeleton className="h-[300px] rounded-xl" />
       </div>
-      <div className="grid gap-10 lg:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-64" />)}
-      </div>
+      <Skeleton className="h-96 rounded-lg" />
     </div>
   );
 }
@@ -108,29 +104,35 @@ export default function AdminDashboardClient() {
       </PageActions>
 
       {!data ? <OverviewSkeleton /> : (
-        <div className="flex min-w-0 flex-col gap-12">
-          <AttentionList
-            items={attention.items}
-            unchecked={attention.unchecked}
-            connectedCount={summarizeProviderHealth(data.connections).connected}
-            accountCount={(data.users || []).filter((user) => user.isActive).length}
-          />
-          {data.usageFailed ? (
-            <Alert variant="destructive">
-              <AlertTitle>Usage did not load</AlertTitle>
-              <AlertDescription>
-                <p>Traffic, spend and rankings are missing or incomplete.</p>
-                <Button variant="outline" size="sm" className="mt-1" onClick={() => load()}>Try again</Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {data.stats ? (
-            <>
-              <TrafficPanel stats={data.stats} points={data.points} periodLabel={periodLabel} />
-              <TopLists stats={data.stats} period={data.period} periodLabel={periodLabel} />
-            </>
-          ) : null}
-          <RecentFailures failures={data.failures} byStatus={data.stats?.byStatus} period={data.period} periodLabel={periodLabel} />
+        <div className={COLUMNS}>
+          <div className="flex min-w-0 flex-col gap-10">
+            {data.usageFailed ? (
+              <Alert variant="destructive">
+                <AlertTitle>Usage did not load</AlertTitle>
+                <AlertDescription>
+                  <p>Traffic, spend and rankings are missing or incomplete.</p>
+                  <Button variant="outline" size="sm" className="mt-1" onClick={() => load()}>Try again</Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {data.stats ? (
+              <>
+                <TrafficPanel stats={data.stats} points={data.points} periodLabel={periodLabel} />
+                <TopLists stats={data.stats} period={data.period} periodLabel={periodLabel} />
+              </>
+            ) : null}
+            <RecentFailures failures={data.failures} byStatus={data.stats?.byStatus} period={data.period} periodLabel={periodLabel} />
+          </div>
+          <aside aria-label="System status" className="flex min-w-0 flex-col gap-6 max-xl:order-first max-xl:grid max-xl:items-start max-xl:gap-x-10 max-xl:md:grid-cols-2 max-xl:[&>section:first-child]:md:col-span-2">
+            <AttentionList
+              items={attention.items}
+              unchecked={attention.unchecked}
+              connectedCount={summarizeProviderHealth(data.connections).connected}
+              accountCount={(data.users || []).filter((user) => user.isActive).length}
+            />
+            <ConnectionsSection connections={data.connections} />
+            <BalancesSection users={data.users} />
+          </aside>
         </div>
       )}
     </div>

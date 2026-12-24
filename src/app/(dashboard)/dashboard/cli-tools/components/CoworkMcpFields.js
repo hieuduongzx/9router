@@ -15,7 +15,7 @@ function ServerRow({ title, detail, onRemove }) {
     <li className="flex min-w-0 items-center gap-2 py-1.5 pl-3 pr-1.5">
       <div className="min-w-0 flex-1" data-i18n-skip="true">
         <p className="text-sm font-semibold">{title}</p>
-        {detail ? <p className="break-words text-[13px] text-muted-foreground">{detail}</p> : null}
+        {detail ? <p className="break-words text-sm text-muted-foreground">{detail}</p> : null}
       </div>
       <Button type="button" variant="ghost" size="icon-sm" onClick={onRemove} aria-label={`Remove ${title}`}>
         <X aria-hidden />
@@ -102,7 +102,7 @@ export default function CoworkMcpFields({
               href="https://mcp.so"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-8 items-center gap-1.5 px-1 text-[13px] font-semibold underline underline-offset-4"
+              className="inline-flex min-h-8 items-center gap-1.5 px-1 text-sm font-semibold underline underline-offset-4"
             >
               <span>Find more on mcp.so</span>
               <ExternalLink aria-hidden className="size-3.5" />

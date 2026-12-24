@@ -170,7 +170,7 @@ export default function RoutesPanel({ data, context, tests, onTest, onEdit, onCr
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>

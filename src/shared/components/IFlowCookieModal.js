@@ -104,7 +104,7 @@ export default function IFlowCookieModal({ isOpen, onSuccess, onClose }) {
                 disabled={loading}
                 autoComplete="off"
                 spellCheck={false}
-                className="max-h-40 break-all font-mono text-[13px]"
+                className="max-h-40 break-all font-mono text-sm"
               />
             </ConnectStep>
           </ConnectSteps>

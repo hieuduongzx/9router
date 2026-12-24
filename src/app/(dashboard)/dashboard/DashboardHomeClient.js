@@ -2,110 +2,93 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
-import { PageActions, PeriodDropdown } from "@/shared/components";
+import MonthSpendChart from "@/shared/components/MonthSpendChart";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { useShellPath } from "@/shared/hooks/useShellPath";
+import { useSpendAlerts } from "@/shared/hooks/useSpendAlerts";
+import { useStoredFlag } from "@/shared/hooks/useStoredFlag";
+import { buildMonthSpend } from "@/shared/utils/monthSpend";
 import { normalizeUsageChartPoints } from "@/shared/utils/usageChart";
 import { notify } from "@/store/notificationStore";
-import BalancePanel from "./components/BalancePanel";
-import FirstRun from "./components/FirstRun";
-import QuickStartPanel from "./components/QuickStartPanel";
-import { ActivityPanel, KeysPanel, RecentCallsPanel, TopModelsPanel } from "./components/HomeSections";
-import { fetchJson, formatUsd } from "./components/format";
+import ConnectGuide from "./components/ConnectGuide";
+import { RecentChanges, RequestStrip } from "./components/HomeAside";
+import { KeysSummary, RecentCallsPanel, SummaryCard, TopModelsPanel } from "./components/HomeSections";
+import SetupSteps from "./components/SetupSteps";
+import { fetchJson, formatCents, formatCount, formatUsd } from "./components/format";
 
-const DEFAULT_PERIOD = "7d";
-const PACE_PERIOD = "7d";
-const PACE_DAYS = 7;
 const FIRST_CALL_POLL_MS = 5000;
 const RECENT_SHOWN = 8;
 const MODELS_SHOWN = 5;
+const STRIP_DAYS = 30;
 
-const COLUMNS = "grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]";
+const COLUMNS = "grid min-w-0 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_17rem]";
 
 function HomeSkeleton() {
   return (
-    <div className="flex flex-col gap-6" role="status" aria-label="Loading your account">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)]">
-        <Skeleton className="h-64 rounded-xl lg:h-[26rem]" />
-        <Skeleton className="h-[26rem] rounded-xl" />
+    <div className={COLUMNS} role="status" aria-label="Loading your account">
+      <div className="grid gap-10">
+        <Skeleton className="h-16 rounded-lg" />
+        <Skeleton className="h-80 rounded-lg" />
+        <div className="grid gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-36 rounded-lg" />)}
+        </div>
       </div>
-      <div className={COLUMNS}>
-        <Skeleton className="h-96 rounded-xl" />
-        <Skeleton className="h-96 rounded-xl" />
-      </div>
+      <Skeleton className="h-96 rounded-lg" />
     </div>
   );
 }
 
-function hasTraffic(stats) {
-  return Number(stats?.totalRequests) > 0 || stats?.recentRequests?.length > 0;
+function hasTraffic(points) {
+  return points.some((point) => Number(point.requests) > 0);
 }
 
-/** Spend over the last week and how long the balance lasts at that pace. */
-function SpendPace({ balanceCents, weekCost }) {
-  const perDay = weekCost / PACE_DAYS;
-  const days = perDay > 0 && balanceCents > 0 ? Math.floor(balanceCents / 100 / perDay) : null;
-  const rows = [
-    ["Spent in the last 7 days", formatUsd(weekCost)],
-    ["Average per day", formatUsd(perDay)],
-    ["Lasts at this pace", days === null ? null : days > 365 ? <span>Over a year</span> : days < 1 ? <span>Less than a day</span> : <>{days} <span>days</span></>],
-  ].filter(([, value]) => value !== null);
-
-  return (
-    <dl className="divide-y border-t text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-3 py-2.5 last:pb-0">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-semibold">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** How long the balance lasts at the pace of the last full week. */
+function Runway({ balanceCents, perDay, isAdmin }) {
+  if (balanceCents <= 0) return <span>{isAdmin ? "Administrator keys keep working" : "Calls are refused until you top up"}</span>;
+  if (!perDay) return <span>Charged per call at published rates</span>;
+  const days = Math.floor(balanceCents / 100 / perDay);
+  if (days < 1) return <span>Less than a day at this pace</span>;
+  if (days > 365) return <span>Over a year at this pace</span>;
+  return <><span>About</span> {days} <span>days at this pace</span></>;
 }
 
 export default function DashboardHomeClient() {
   const shellPath = useShellPath();
   const { account } = useAuthStatus();
-  const [period, setPeriod] = useState(DEFAULT_PERIOD);
+  const { alerts } = useSpendAlerts();
   const [stats, setStats] = useState(null);
-  const [points, setPoints] = useState([]);
+  const [points, setPoints] = useState(null);
   const [keys, setKeys] = useState(null);
-  const [weekUsage, setWeekUsage] = useState(null);
-  const [weekCost, setWeekCost] = useState(0);
-  const [balanceCents, setBalanceCents] = useState(null);
+  const [wallet, setWallet] = useState(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [guideChoice, setGuideChoice] = useStoredFlag("router2k.home.guide");
+  const [setupDismissed, setSetupDismissed] = useStoredFlag("router2k.home.setupDismissed");
 
   // Always the signed-in account's own traffic, for administrators too: figures
   // for the whole system belong to /admin, which asks for that scope explicitly.
   const load = useCallback(async (signal) => {
-    const statsRequest = fetchJson(`/api/usage/stats?period=${period}`, { signal });
-    const [statsResult, chartResult, keysResult, weekResult, walletResult, weekStatsResult] = await Promise.allSettled([
-      statsRequest,
-      fetchJson(`/api/usage/chart?period=${period}`, { signal }),
+    const [statsResult, chartResult, keysResult, walletResult] = await Promise.allSettled([
+      fetchJson("/api/usage/stats?period=7d", { signal }),
+      fetchJson("/api/usage/chart?period=60d", { signal }),
       fetchJson("/api/keys", { signal }),
-      fetchJson(`/api/usage/keys?period=${PACE_PERIOD}`, { signal }),
-      fetchJson("/api/account/wallet?limit=1", { signal }),
-      // The balance forecast always looks at a week, whatever range is chosen.
-      period === PACE_PERIOD ? statsRequest : fetchJson(`/api/usage/stats?period=${PACE_PERIOD}`, { signal }),
+      fetchJson("/api/account/wallet?limit=5", { signal }),
     ]);
     if (signal?.aborted) return;
-
     if (statsResult.status === "fulfilled") setStats(statsResult.value);
     if (chartResult.status === "fulfilled") setPoints(normalizeUsageChartPoints(chartResult.value));
     if (keysResult.status === "fulfilled") setKeys(Array.isArray(keysResult.value.keys) ? keysResult.value.keys : []);
-    if (weekResult.status === "fulfilled") setWeekUsage(weekResult.value.keys || []);
-    if (weekStatsResult.status === "fulfilled") setWeekCost(Number(weekStatsResult.value.totalCost) || 0);
-    if (walletResult.status === "fulfilled") setBalanceCents(Number(walletResult.value.balanceCents) || 0);
-    setFailed([statsResult, chartResult, keysResult, walletResult, weekStatsResult].some((result) => result.status === "rejected"));
+    if (walletResult.status === "fulfilled") {
+      setWallet({ balanceCents: Number(walletResult.value.balanceCents) || 0, entries: walletResult.value.entries || [] });
+    }
+    setFailed([statsResult, chartResult, keysResult, walletResult].some((result) => result.status === "rejected"));
     setLoading(false);
-  }, [period]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,27 +96,18 @@ export default function DashboardHomeClient() {
     return () => controller.abort();
   }, [load]);
 
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  // Without the key list or the stats we can't tell a new account from a failed
-  // request, so the first-run path only shows when both arrived.
-  const firstRun = Boolean(keys && stats) && !hasTraffic(stats);
-  const waitingForCall = firstRun && keys.length > 0;
+  // Without the keys or the chart a new account can't be told from a failed request.
+  const isNew = Boolean(keys && points) && !hasTraffic(points);
+  const waitingForCall = isNew && keys.length > 0;
 
   const loadRef = useRef(load);
-  useEffect(() => {
-    loadRef.current = load;
-  }, [load]);
+  useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => {
     if (!waitingForCall) return undefined;
     const timer = setInterval(async () => {
       if (document.hidden) return;
       const next = await fetchJson("/api/usage/stats?period=24h").catch(() => null);
-      if (!hasTraffic(next)) return;
+      if (!(Number(next?.totalRequests) > 0)) return;
       clearInterval(timer);
       await loadRef.current();
       notify.success("Your first call went through");
@@ -141,10 +115,7 @@ export default function DashboardHomeClient() {
     return () => clearInterval(timer);
   }, [waitingForCall]);
 
-  const usageByKey = useMemo(
-    () => (weekUsage ? Object.fromEntries(weekUsage.map((row) => [row.keyId, row])) : null),
-    [weekUsage],
-  );
+  const month = useMemo(() => (points ? buildMonthSpend(points) : null), [points]);
 
   // `byModel` splits a model per provider; one row per model is what matters here.
   const topModels = useMemo(() => {
@@ -169,90 +140,89 @@ export default function DashboardHomeClient() {
 
   if (loading) return <HomeSkeleton />;
 
-  const walletHref = shellPath("/dashboard/account?tab=wallet");
-  const empty = balanceCents !== null && balanceCents <= 0;
-  let balanceNote = null;
-  if (balanceCents === null) balanceNote = "Your balance did not load. Refresh to try again.";
-  else if (empty && account?.role === "admin") balanceNote = "Administrator keys keep working without a balance.";
-  else if (empty) balanceNote = "Calls are refused until you add credit.";
-  else if (!weekCost) balanceNote = "Each call is charged at the model's published rate.";
+  const isAdmin = account?.role === "admin";
+  const billingHref = shellPath("/dashboard/billing");
+  const keysHref = shellPath("/dashboard/api-keys");
+  const usageHref = shellPath("/dashboard/usage");
+  const logsHref = "/dashboard/logs";
+  const guideOpen = guideChoice ?? isNew;
+  const showGuide = () => {
+    setGuideChoice(true);
+    requestAnimationFrame(() => document.getElementById("connect")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
-  const balance = (
-    <BalancePanel
-      balanceCents={balanceCents}
-      note={balanceNote}
-      actions={
-        <>
-          {/* One black button per view: during first run that is "Create key". */}
-          <Button asChild variant={firstRun && !keys.length ? "outline" : "default"}>
-            <Link href={walletHref}>
-              <Plus />
-              Add credit
-            </Link>
-          </Button>
-          {firstRun ? null : (
-            <Button asChild variant="ghost">
-              <Link href={walletHref}>Wallet history</Link>
-            </Button>
-          )}
-        </>
-      }
-      className={firstRun ? "self-start" : undefined}
-    >
-      {balanceCents !== null && weekCost > 0 ? <SpendPace balanceCents={balanceCents} weekCost={weekCost} /> : null}
-    </BalancePanel>
-  );
+  const steps = keys && points && wallet ? [
+    { id: "key", title: "Create a key", body: "Your app signs in with it.", done: keys.length > 0, action: "Create one here", onSelect: showGuide },
+    { id: "credit", title: "Add credit", body: "Each call is paid from your balance.", done: wallet.balanceCents > 0 || isAdmin, action: "Top up", href: billingHref },
+    { id: "call", title: "Make your first call", body: "Connect an app, or send a test message from the guide.", done: !isNew, action: "Show the guide", onSelect: showGuide },
+    { id: "limit", title: "Limit a key", body: "It stops at an amount you choose, and your other keys keep working.", done: keys.some((key) => key.limit || key.expiresAt), optional: true, action: "Open API keys", href: keysHref },
+    { id: "try", title: "Compare models", body: "Talk to any published model in the playground before you wire it in.", done: false, optional: true, action: "Open the playground", href: "/dashboard/playground" },
+  ] : [];
+  const setupOpen = steps.some((step) => !step.optional && !step.done);
+  const showSetup = steps.length > 0 && !setupDismissed && (setupOpen || !steps[3].done);
 
-  const failure = failed ? (
-    <Alert variant="warning">
-      <AlertTitle>Some figures did not load</AlertTitle>
-      <AlertDescription>
-        <p>What you see may be incomplete.</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={refresh} disabled={refreshing}>Try again</Button>
-      </AlertDescription>
-    </Alert>
-  ) : null;
-
-  if (firstRun) {
-    return (
-      <div className="flex min-w-0 flex-col gap-6">
-        {failure}
-        <div className={COLUMNS}>
-          <FirstRun keys={keys} onKeyCreated={load} />
-          {balance}
-        </div>
-      </div>
-    );
-  }
+  const monthCalls = month ? points.slice(-month.day).reduce((sum, point) => sum + (Number(point.requests) || 0), 0) : 0;
+  const budgetUsd = alerts?.monthlyBudgetCents ? alerts.monthlyBudgetCents / 100 : null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <PageActions>
-        <PeriodDropdown value={period} onChange={setPeriod} disabled={refreshing} />
-        <Button variant="outline" size="icon" onClick={refresh} disabled={refreshing} aria-label="Refresh" title="Refresh">
-          <RefreshCw className={refreshing ? "animate-spin" : undefined} />
-        </Button>
-      </PageActions>
+    <div className={COLUMNS}>
+      <div className="flex min-w-0 flex-col gap-10">
+        {failed ? (
+          <Alert variant="warning">
+            <AlertTitle>Some figures did not load</AlertTitle>
+            <AlertDescription>
+              <p>What you see may be incomplete.</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => load()}>Try again</Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {failure}
+        <ConnectGuide keys={keys || []} open={guideOpen} onOpenChange={setGuideChoice} onChanged={load} />
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)]">
-        {balance}
-        <section aria-labelledby="connect" className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
-          <h2 id="connect" className="mb-5 text-base font-semibold">Connect an app</h2>
-          <QuickStartPanel keys={keys || []} />
-        </section>
+        {month ? (
+          <section aria-labelledby="month" className="min-w-0">
+            <div className="mb-4 flex items-end justify-between gap-4">
+              <div>
+                <p className="font-display text-xl leading-7">{formatUsd(month.spent)}</p>
+                <h2 id="month" className="text-sm text-muted-foreground">Spent this month</h2>
+              </div>
+              <div className="flex items-end gap-6">
+                {month.day < month.days ? (
+                  <div className="text-right max-sm:hidden">
+                    <p className="text-sm font-semibold text-forecast-foreground">{formatUsd(month.forecast)}</p>
+                    <p className="text-sm text-muted-foreground">by the end of it</p>
+                  </div>
+                ) : null}
+                <Button asChild variant="outline" size="sm"><Link href={usageHref}>Usage details<ChevronRight /></Link></Button>
+              </div>
+            </div>
+            <MonthSpendChart data={month} budgetUsd={budgetUsd} />
+          </section>
+        ) : null}
+
+        <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+          <SummaryCard title="Usage" hint="Calls this month" value={formatCount(monthCalls)} href={usageHref}>
+            {month?.perDay ? <>{formatUsd(month.perDay)} <span>a day lately</span></> : <span>No spend in the last week</span>}
+          </SummaryCard>
+          <KeysSummary keys={keys || []} href={keysHref} />
+          <SummaryCard title="Billing" hint="Your balance" value={wallet ? formatCents(wallet.balanceCents) : "—"} href={billingHref}>
+            {wallet ? <Runway balanceCents={wallet.balanceCents} perDay={month?.perDay || 0} isAdmin={isAdmin} /> : <span>It did not load</span>}
+          </SummaryCard>
+        </div>
+
+        {isNew ? null : (
+          <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <RecentCallsPanel requests={recentCalls} href={logsHref} />
+            <TopModelsPanel models={topModels} href={usageHref} />
+          </div>
+        )}
       </div>
 
-      <div className={COLUMNS}>
-        <ActivityPanel stats={stats} points={points} />
-        <KeysPanel keys={keys || []} usage={usageByKey} href={shellPath("/dashboard/api-keys")} />
-      </div>
-
-      <div className={COLUMNS}>
-        <RecentCallsPanel requests={recentCalls} href={shellPath("/dashboard/usage?tab=details")} />
-        <TopModelsPanel models={topModels} href={shellPath("/dashboard/usage")} />
-      </div>
+      <aside aria-label="Account summary" className="flex min-w-0 flex-col gap-6 max-xl:grid max-xl:items-start max-xl:gap-x-10 max-xl:md:grid-cols-2 xl:[&>section:first-child]:border-t-0 xl:[&>section:first-child]:pt-0">
+        {showSetup ? <SetupSteps steps={steps} onDismiss={() => setSetupDismissed(true)} /> : null}
+        <RequestStrip points={(points || []).slice(-STRIP_DAYS)} href={logsHref} />
+        <RecentChanges entries={wallet?.entries || []} keys={keys || []} billingHref={billingHref} keysHref={keysHref} />
+      </aside>
     </div>
   );
 }

@@ -54,7 +54,7 @@ CopyButton.propTypes = { value: PropTypes.string, copiedId: PropTypes.string, on
 function Fact({ label, children }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 flex min-h-6 min-w-0 items-center gap-1 text-sm">{children}</dd>
     </div>
   );
@@ -183,7 +183,7 @@ export default function UserDetailsClient({ initialUser, currentUserId }) {
           </div>
           <p className="mt-1.5 break-all text-muted-foreground">{user.email}</p>
         </div>
-        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-sm text-muted-foreground">Balance</p>
@@ -213,7 +213,7 @@ export default function UserDetailsClient({ initialUser, currentUserId }) {
           {!data && !error ? (
             <div className="grid gap-4" role="status" aria-label="Loading account">
               <Skeleton className="h-16" />
-              <Skeleton className="h-64 rounded-xl" />
+              <Skeleton className="h-64 rounded-lg" />
             </div>
           ) : null}
 
@@ -222,9 +222,9 @@ export default function UserDetailsClient({ initialUser, currentUserId }) {
               <dl className="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-4">
                 {figures.map(([label, value, detail]) => (
                   <div key={label}>
-                    <dt className="text-[13px] text-muted-foreground">{label}</dt>
+                    <dt className="text-sm text-muted-foreground">{label}</dt>
                     <dd className="mt-0.5 text-xl font-semibold tracking-[-0.01em]">{value}</dd>
-                    {detail ? <dd className="text-[13px] text-muted-foreground">{detail}</dd> : null}
+                    {detail ? <dd className="text-sm text-muted-foreground">{detail}</dd> : null}
                   </div>
                 ))}
               </dl>
@@ -234,10 +234,10 @@ export default function UserDetailsClient({ initialUser, currentUserId }) {
                   <h3 className="text-base font-semibold">Account information</h3>
                   <Button variant="outline" size="sm" onClick={() => setDialog("identity")}>Edit</Button>
                 </div>
-                <dl className="grid gap-x-8 gap-y-5 rounded-xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+                <dl className="grid gap-x-8 gap-y-5 rounded-lg border border-border bg-card p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
                   <Fact label="Username"><span className="break-all">{user.username}</span></Fact>
                   <Fact label="Email"><span className="min-w-0 truncate" title={user.email}>{user.email}</span><CopyButton value={user.email} copiedId={copied} onCopy={copy} label="email" /></Fact>
-                  <Fact label="Account ID"><code className="min-w-0 truncate font-mono text-[13px]" title={user.id}>{user.id}</code><CopyButton value={user.id} copiedId={copied} onCopy={copy} label="account ID" /></Fact>
+                  <Fact label="Account ID"><code className="min-w-0 truncate font-mono text-sm" title={user.id}>{user.id}</code><CopyButton value={user.id} copiedId={copied} onCopy={copy} label="account ID" /></Fact>
                   <Fact label="Joined">{formatDateTime(user.createdAt)}</Fact>
                   <Fact label="Last changed">{formatDateTime(user.updatedAt)}</Fact>
                   <Fact label="Password">{user.mustChangePassword ? "Must be changed at next sign-in" : "Encrypted · cannot be viewed"}</Fact>

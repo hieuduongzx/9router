@@ -101,7 +101,7 @@ export function Field({ label, htmlFor, hint, children }) {
     <div className="flex min-w-0 flex-col gap-2">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {hint ? <p className="text-[13px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -208,7 +208,7 @@ export function RequestSection({ tryIt, onRun, disabled, buildCommand, children 
         <div className="mt-3 flex min-w-0 flex-col gap-4">
           <pre className={codeBlock}>{buildCommand(apiKey ? maskKey(apiKey) : "YOUR_KEY", true)}</pre>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[13px] text-muted-foreground">{apiKey ? "The copied command contains your full API key." : "Replace YOUR_KEY with an API key."}</p>
+            <p className="text-sm text-muted-foreground">{apiKey ? "The copied command contains your full API key." : "Replace YOUR_KEY with an API key."}</p>
             <CopyButton text={buildCommand(apiKey || "YOUR_KEY", false)} label="Copy command" />
           </div>
           <TextField label="Address" value={address} onChange={setAddress} code />
@@ -241,7 +241,7 @@ export function ResponseSection({ latency, text, copyText, sample, note, childre
         {text ? <CopyButton text={copyText || text} label="Copy response" /> : null}
       </div>
       {children}
-      {!done && note ? <p className="text-[13px] text-muted-foreground">{note}</p> : null}
+      {!done && note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
       {text || (!done && sample) ? <pre className={codeBlock}>{text || sample}</pre> : null}
     </section>
   );

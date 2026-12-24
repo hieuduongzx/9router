@@ -3,12 +3,12 @@
 import { cn } from "@/shared/utils/cn";
 
 /**
- * Loading placeholder. A card-sized one (`rounded-xl`) keeps the card's outline
+ * Loading placeholder. A card-sized one (`rounded-lg`) keeps the card's outline
  * and pulses faintly inside: a page of solid grey slabs is heavier than the
  * content it stands in for.
  */
 function Skeleton({ className, ...props }) {
-  const isCard = /(^|\s)rounded-xl(\s|$)/.test(className || "");
+  const isCard = /(^|\s)rounded-lg(\s|$)/.test(className || "");
   return (
     <div
       data-slot="skeleton"

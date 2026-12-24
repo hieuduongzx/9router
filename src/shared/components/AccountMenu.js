@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
 import {
-  ArrowLeftRight,
   ChevronsUpDown,
   Globe,
   Lock,
@@ -53,9 +52,8 @@ async function signOut() {
 }
 
 /**
- * Identity menu of either shell. It is the ONE visible
- * switch between them: a plain navigation, no cookie and no stored mode. Access
- * to /admin is enforced by dashboardGuard, never here.
+ * Identity menu of either panel. Administrators change panel from the product
+ * name in the rail (see AppShell); access to /admin is enforced by dashboardGuard.
  */
 export default function AccountMenu({ variant = "user", layout = "bar", onNavigate }) {
   const { status, account } = useAuthStatus();
@@ -65,7 +63,7 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
   const rail = layout === "rail";
 
   if (status === "loading") {
-    return <span aria-hidden className={cn("h-10 animate-pulse rounded-md bg-secondary", rail ? "w-full" : "w-10")} />;
+    return <span aria-hidden className={cn("animate-pulse rounded-full bg-secondary", rail ? "h-10 w-full" : "size-6")} />;
   }
 
   const name = account?.displayName || "Account";
@@ -83,10 +81,10 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
             className={cn(
               "flex items-center gap-2.5 rounded-md text-left text-foreground outline-none transition-colors duration-150",
               "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 data-[state=open]:bg-accent",
-              rail ? "h-12 w-full px-2" : "h-10 px-1",
+              rail ? "h-12 w-full px-2" : "h-8 rounded-full px-1",
             )}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
               {initial}
             </span>
             {rail ? (
@@ -108,7 +106,7 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild onSelect={onNavigate}>
-            <Link href={`${base}?tab=wallet`}><Wallet />Wallet</Link>
+            <Link href={inAdmin ? "/admin/billing" : "/dashboard/billing"}><Wallet />Billing</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild onSelect={onNavigate}>
             <Link href={base}><User />Profile</Link>
@@ -142,17 +140,6 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
               ))}
             </span>
           </div>
-          {account?.role === "admin" ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <a href={inAdmin ? "/dashboard" : "/admin"}>
-                  <ArrowLeftRight />
-                  {inAdmin ? "Go to my dashboard" : "Go to admin panel"}
-                </a>
-              </DropdownMenuItem>
-            </>
-          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={signOut}>
             <LogOut />

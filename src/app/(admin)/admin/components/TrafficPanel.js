@@ -6,9 +6,9 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 
 import ChartTooltip, { CHART_CURSOR_LINE } from "@/shared/components/ChartTooltip";
 import EmptyState from "@/shared/components/EmptyState";
-import SegmentedControl from "@/shared/components/SegmentedControl";
+import { cn } from "@/shared/utils/cn";
 import { CHART_GRID, CHART_LINE, CHART_TICK } from "@/shared/utils/chartTheme";
-import { METRICS, METRIC_BY_VALUE, formatCompact, formatCurrency, formatExact, formatLatency, formatPercent } from "./overviewFormat";
+import { METRIC_BY_VALUE, formatCompact, formatCurrency, formatExact, formatLatency, formatPercent } from "./overviewFormat";
 
 const HEIGHT = 260;
 const INPUT_COLOR = "var(--chart-1)";
@@ -16,7 +16,7 @@ const OUTPUT_COLOR = "var(--chart-3)";
 
 function Legend({ color, dashed, children }) {
   return (
-    <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
       <svg aria-hidden width="20" height="4"><line x1="0" y1="2" x2="20" y2="2" stroke={color} strokeWidth="2" strokeDasharray={dashed ? "5 3" : undefined} /></svg>
       <span>{children}</span>
     </span>
@@ -38,31 +38,37 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
   const hasData = points.some((point) => (Number(point[metric]) || 0) > 0);
 
   const figures = [
-    ["Spend", formatCurrency(stats?.totalCost), "Estimated from rates"],
-    ["Requests", formatExact(stats?.totalRequests), latency?.count > 0 ? `Half finish within ${formatLatency(latency.p50)}, 95% within ${formatLatency(latency.p95)}` : ""],
-    ["Tokens", formatCompact(input + output), `${formatCompact(input)} in, ${formatCompact(output)} out, ${formatPercent(input ? (cached / input) * 100 : 0)} of input cached`],
-    ["Succeeded", outcomes ? formatPercent(((Number(status.success) || 0) / outcomes) * 100) : "—", outcomes ? `${formatExact(status.error)} failed, ${formatExact(status.rate_limited)} rate limited` : "No requests"],
+    { id: "cost", label: "Spend", value: formatCurrency(stats?.totalCost), detail: "Estimated from rates" },
+    { id: "requests", label: "Requests", value: formatExact(stats?.totalRequests), detail: latency?.count > 0 ? `Half finish within ${formatLatency(latency.p50)}, 95% within ${formatLatency(latency.p95)}` : "" },
+    { id: "tokens", label: "Tokens", value: formatCompact(input + output), detail: `${formatCompact(input)} in, ${formatCompact(output)} out, ${formatPercent(input ? (cached / input) * 100 : 0)} of input cached` },
   ];
 
   return (
-    <section aria-labelledby="traffic" className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="traffic" className="text-lg font-semibold">Traffic and spend</h2>
-          <p className="text-sm text-muted-foreground">{periodLabel}</p>
-        </div>
-        <SegmentedControl ariaLabel="Chart" options={METRICS} value={metric} onChange={setMetric} size="lg" />
-      </div>
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-4">
-        {figures.map(([label, value, detail]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="font-display mt-1 text-2xl">{value}</dd>
-            {detail ? <dd className="mt-0.5 text-[13px] text-muted-foreground">{detail}</dd> : null}
-          </div>
+    <section aria-label="Traffic and spend" className="min-w-0 overflow-hidden rounded-lg border bg-card">
+      <div className="grid grid-cols-2 gap-px border-b bg-border lg:grid-cols-4">
+        {figures.map((figure) => (
+          <button
+            key={figure.id}
+            type="button"
+            aria-pressed={metric === figure.id}
+            onClick={() => setMetric(figure.id)}
+            className={cn(
+              "flex min-w-0 flex-col px-4 py-3.5 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
+              metric === figure.id ? "bg-card shadow-[inset_0_2px_0_var(--live)]" : "bg-muted hover:bg-secondary",
+            )}
+          >
+            <span className="text-sm text-muted-foreground">{figure.label}</span>
+            <span className="font-display mt-1 text-xl leading-7">{figure.value}</span>
+            <span className="mt-0.5 text-xs text-muted-foreground">{figure.detail}</span>
+          </button>
         ))}
-      </dl>
-      <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <div className="flex min-w-0 flex-col bg-muted px-4 py-3.5">
+          <span className="text-sm text-muted-foreground">Succeeded</span>
+          <span className="font-display mt-1 text-xl leading-7">{outcomes ? formatPercent(((Number(status.success) || 0) / outcomes) * 100) : "—"}</span>
+          <span className="mt-0.5 text-xs text-muted-foreground">{outcomes ? `${formatExact(status.error)} failed, ${formatExact(status.rate_limited)} rate limited` : "No requests"}</span>
+        </div>
+      </div>
+      <div className="min-w-0 p-4 sm:px-5">
         {metric === "tokens" && hasData ? (
           <div className="mb-3 flex flex-wrap gap-4">
             <Legend color={INPUT_COLOR}>Input tokens</Legend>
@@ -73,6 +79,12 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
           <div role="img" aria-label={`${active.label} over time, ${periodLabel.toLowerCase()}`} style={{ height: HEIGHT }} className="w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={CHART_LINE} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={CHART_LINE} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} {...CHART_GRID} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK} tickMargin={10} minTickGap={24} />
                 <YAxis tickLine={false} axisLine={false} tick={CHART_TICK} tickFormatter={metric === "cost" ? formatCurrency : formatCompact} allowDecimals={metric === "cost"} width={52} />
@@ -83,7 +95,7 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
                     <Line key="output" type="monotone" dataKey="completionTokens" name="Output" stroke={OUTPUT_COLOR} strokeWidth={2} strokeDasharray="5 3" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />,
                   ]
                 ) : (
-                  <Area type="monotone" dataKey={metric} name={active.label} stroke={CHART_LINE} fill={CHART_LINE} fillOpacity={0.06} strokeWidth={2} dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                  <Area type="monotone" dataKey={metric} name={active.label} stroke={CHART_LINE} fill="url(#traffic-fill)" strokeWidth={2} dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>

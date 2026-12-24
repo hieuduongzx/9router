@@ -45,7 +45,7 @@ function Legend({ items }) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-2 px-5 pt-4 sm:px-6" aria-label="Chart legend">
       {items.map((item) => (
-        <li key={item.dataKey} className="flex min-w-0 items-center gap-2 text-[13px] text-foreground">
+        <li key={item.dataKey} className="flex min-w-0 items-center gap-2 text-sm text-foreground">
           <span aria-hidden className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
           <span className="max-w-48 truncate" title={item.name}>{item.name}</span>
         </li>

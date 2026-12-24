@@ -14,10 +14,13 @@ import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 
 /** Static routes, keyed by the prefix-stripped path. */
 const STATIC_ROUTES = {
-  "": { title: "Home", description: "Your balance, your keys and what they called" },
+  "": { title: "Home", quiet: true },
   "/activity": { title: "Activity", description: "What is failing, how fast requests are, and where they go" },
   "/api-keys": { title: "API keys", description: "One key per app, with its own limit and models" },
-  "/account": { title: "Account", description: "Profile, wallet, and sign-in security" },
+  "/account": { title: "Settings", description: "Your profile and how you sign in" },
+  "/billing": { title: "Billing", description: "Your balance, top-ups and every change to it" },
+  "/playground": { title: "Playground" },
+  "/logs": { title: "Logs", description: "Every request on your keys, with its tokens, cost and latency" },
   "/basic-chat": { title: "Chat", description: "Send a request through the gateway and inspect it" },
   "/cli-tools": { title: "CLI tools", description: "Point a coding CLI at this gateway" },
   "/combos": { title: "Model routes", description: "Names that clients call, and the models behind each one" },
@@ -200,6 +203,8 @@ export function getPageMeta(pathname) {
   if (!meta) return EMPTY;
   return {
     title: meta.title || "",
+    // The page opens with its own content; the heading is kept for screen readers.
+    quiet: Boolean(meta.quiet),
     description: meta.description || "",
     breadcrumbs: withPrefix(meta.breadcrumbs, prefix),
   };

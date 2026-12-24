@@ -7,6 +7,7 @@ import { PanelLeft, SquarePen } from "lucide-react";
 import { ConfirmModal, EmptyState, Select } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/components/ui/sheet";
+import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import ChatComposer from "./ChatComposer";
 import ChatHistory from "./ChatHistory";
@@ -34,10 +35,11 @@ function useApiKeys() {
 }
 
 /** Why a message can't be sent yet, and the page that fixes it. */
-function blocker({ models, keys, shellPath }) {
+function blocker({ models, keys, shellPath, isAdmin }) {
   if (models.loading || keys.loading) return null;
   if (models.error || keys.error) return { title: "The chat did not load", description: models.error || keys.error };
   if (models.index.size === 0) {
+    if (!isAdmin) return { title: "No model to talk to yet", description: "Models appear here as soon as the administrator publishes one." };
     return { title: "No model to talk to yet", description: "Publish a model route and it can be used here.", label: "Open model routes", href: shellPath("/dashboard/combos") };
   }
   if (keys.keys.length === 0) {
@@ -48,6 +50,7 @@ function blocker({ models, keys, shellPath }) {
 
 export default function BasicChatPageClient() {
   const shellPath = useShellPath();
+  const { account } = useAuthStatus();
   const models = useChatModels();
   const keys = useApiKeys();
   const [keyId, setKeyId] = useState("");
@@ -61,7 +64,7 @@ export default function BasicChatPageClient() {
   const chat = useChat({ groups: models.groups, index: models.index, apiKey: apiKey?.key });
   const { session, stream } = chat;
   const messages = session?.messages || [];
-  const block = blocker({ models, keys, shellPath });
+  const block = blocker({ models, keys, shellPath, isAdmin: account?.role === "admin" });
   const missingModel = Boolean(session) && !models.loading && !chat.model;
 
   // Follow the reply unless the reader scrolled up.

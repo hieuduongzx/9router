@@ -122,7 +122,7 @@ export default function GroupedUsageCard({ stats }) {
                     ))}
                   </TableRow>
                   {expanded ? group.items.map((item) => (
-                    <TableRow key={item.key} className="bg-muted/60 text-[13px] text-muted-foreground">
+                    <TableRow key={item.key} className="bg-muted/60 text-sm text-muted-foreground">
                       <TableCell className="w-full max-w-0 truncate py-2 !pl-11 sm:!pl-12" title={detail(item)}>{detail(item)}</TableCell>
                       {COLUMNS.map((column) => (
                         <TableCell key={column.field} numeric className={cn("py-2", column.className, "font-normal")}>{column.format(item[column.field])}</TableCell>

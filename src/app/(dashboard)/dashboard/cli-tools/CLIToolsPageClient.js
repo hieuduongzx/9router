@@ -37,7 +37,7 @@ function ToolRow({ tool, href, state }) {
         <ToolIcon tool={tool} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold" data-i18n-skip="true">{tool.name}</p>
-          <p className="text-[13px] text-muted-foreground max-sm:line-clamp-1">{tool.description}</p>
+          <p className="text-sm text-muted-foreground max-sm:line-clamp-1">{tool.description}</p>
         </div>
         {state ? <ToolStateBadge state={state} /> : null}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -98,7 +98,7 @@ export default function CLIToolsPageClient() {
         ) : null}
 
         {statuses === null ? (
-          <div className="divide-y rounded-xl border bg-card" role="status" aria-label="Loading">
+          <div className="divide-y rounded-lg border bg-card" role="status" aria-label="Loading">
             {Array.from({ length: 8 }, (_, row) => (
               <div key={row} className="flex h-16 items-center gap-4 px-5 sm:px-6">
                 <Skeleton className="size-8" />
@@ -107,15 +107,15 @@ export default function CLIToolsPageClient() {
             ))}
           </div>
         ) : tools.length ? (
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          <ul className="divide-y overflow-hidden rounded-lg border bg-card">
             {tools.map(({ id, tool, state }) => (
               <ToolRow key={id} tool={tool} state={state} href={shellPath(`/dashboard/cli-tools/${id}`)} />
             ))}
           </ul>
         ) : (
-          <p className="rounded-xl border px-6 py-12 text-center text-sm text-muted-foreground">No tool matches. Clear the search or choose another status.</p>
+          <p className="rounded-lg border px-6 py-12 text-center text-sm text-muted-foreground">No tool matches. Clear the search or choose another status.</p>
         )}
-        <p className="text-[13px] text-muted-foreground">Status is read from the machine Router2k runs on.</p>
+        <p className="text-sm text-muted-foreground">Status is read from the machine Router2k runs on.</p>
       </section>
 
       <section aria-labelledby="mitm-tools-title">
@@ -123,7 +123,7 @@ export default function CLIToolsPageClient() {
         <p className="mb-4 mt-1 max-w-[70ch] text-sm text-muted-foreground">
           These apps always call their own servers. Router2k can intercept that traffic, which means installing a certificate and changing DNS on this machine.
         </p>
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {Object.entries(MITM_TOOLS).map(([id, tool]) => (
             <ToolRow key={id} tool={tool} href={shellPath("/dashboard/mitm")} />
           ))}

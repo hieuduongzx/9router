@@ -112,7 +112,7 @@ export default function ApiKeySelect({ value, onChange, apiKeys = [], id }) {
             placeholder="sk-…"
             aria-label="API key"
             autoComplete="off"
-            className="font-mono text-[13px] md:text-[13px]"
+            className="font-mono text-sm md:text-sm"
           />
           <Button type="button" variant="outline" onClick={() => upsertKeyPreset((value || "").trim())} disabled={!canSave}>
             Save key

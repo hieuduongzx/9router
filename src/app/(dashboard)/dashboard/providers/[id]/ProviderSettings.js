@@ -14,7 +14,7 @@ function Section({ title, description, children }) {
     <section className="grid gap-4 border-t py-6 first:border-t-0 first:pt-0 last:pb-0 lg:grid-cols-[16rem_1fr] lg:gap-10">
       <div>
         <h2 className="text-base font-semibold">{title}</h2>
-        {description ? <p className="mt-1 text-[13px] text-muted-foreground">{description}</p> : null}
+        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -92,7 +92,7 @@ export default function ProviderSettings({ provider, traits, thinkingLevels, hea
   const levels = [...new Set(["auto", ...thinkingLevels, settings.thinkingMode])];
 
   return (
-    <div className="rounded-xl border bg-card p-4 sm:p-6">
+    <div className="rounded-lg border bg-card p-4 sm:p-6">
       {traits.isNoAuth ? null : (
         <Section title="Connections" description="Which connection takes the next request.">
           <RoutingSettings provider={provider} />

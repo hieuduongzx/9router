@@ -69,11 +69,11 @@ export default function ModelsSection({ provider, traits, models }) {
   const testsBusy = models.testingAll || models.testingIds.size > 0;
 
   return (
-    <section aria-labelledby={`models-${providerId}`} className="rounded-xl border bg-card">
+    <section aria-labelledby={`models-${providerId}`} className="rounded-lg border bg-card">
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
         <div>
           <h2 id={`models-${providerId}`} className="text-base font-semibold">Models</h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             <span>{rows.length === 0 && models.syncing ? "Loading…" : rows.length === 1 ? "1 model" : `${rows.length} models`}</span>
             {hasCatalog && models.syncedAt ? <span>{` · synced ${getRelativeTime(models.syncedAt)}`}</span> : null}
           </p>
@@ -173,7 +173,7 @@ export default function ModelsSection({ provider, traits, models }) {
             <ul className="divide-y border-t">
               {disabledModels.map((model) => (
                 <li key={model.id} className="flex min-w-0 items-center gap-3 px-4 py-2 sm:px-5">
-                  <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground" title={model.id}>{`${traits.displayAlias}/${model.id}`}</code>
+                  <code className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground" title={model.id}>{`${traits.displayAlias}/${model.id}`}</code>
                   <Button type="button" size="sm" variant="outline" onClick={() => models.enable(model.id)}>Enable</Button>
                 </li>
               ))}
@@ -186,14 +186,14 @@ export default function ModelsSection({ provider, traits, models }) {
         <div className="border-t">
           <div className="px-4 py-3 sm:px-5">
             <h3 className="text-sm font-semibold">Free models you can add</h3>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">From the provider&apos;s public list, with at least 200k context.</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">From the provider&apos;s public list, with at least 200k context.</p>
           </div>
           <ul className="max-h-80 divide-y overflow-y-auto border-t">
             {suggestions.map((model) => (
               <li key={model.id} className="flex min-w-0 items-center gap-3 px-4 py-2 sm:px-5">
                 <span className="min-w-0 flex-1">
-                  <code className="block truncate font-mono text-[13px]">{model.id}</code>
-                  <span className="text-[13px] text-muted-foreground">{`${Math.round((model.contextLength || 0) / 1000)}k context`}</span>
+                  <code className="block truncate font-mono text-sm">{model.id}</code>
+                  <span className="text-sm text-muted-foreground">{`${Math.round((model.contextLength || 0) / 1000)}k context`}</span>
                 </span>
                 <Button type="button" size="sm" variant="outline" onClick={() => models.addCustom(model.id)} aria-label={`Add ${model.id}`}>Add</Button>
               </li>

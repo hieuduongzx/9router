@@ -21,7 +21,7 @@ function SkillRow({ skill, copied, onCopy }) {
       <div className="min-w-0 flex-1">
         <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-sm font-semibold">{skill.name}</span>
-          {skill.endpoint ? <code className="font-mono text-[13px] font-normal text-muted-foreground" data-i18n-skip="true">{skill.endpoint}</code> : null}
+          {skill.endpoint ? <code className="font-mono text-sm font-normal text-muted-foreground" data-i18n-skip="true">{skill.endpoint}</code> : null}
         </h3>
         <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">{skill.description}</p>
       </div>
@@ -66,7 +66,7 @@ export default function SkillsPage() {
       <section aria-labelledby="skills-list-title">
         <h2 id="skills-list-title" className="text-lg font-semibold">One capability at a time</h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">Give the agent only the link it needs.</p>
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {CAPABILITIES.map((skill) => (
             <SkillRow key={skill.id} skill={skill} copied={copied === skill.id} onCopy={copy} />
           ))}

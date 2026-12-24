@@ -32,7 +32,7 @@ export function Delta({ value, tone = "auto", className }) {
   return (
     <span
       className={cn(
-        "shrink-0 text-[13px] font-semibold",
+        "shrink-0 text-sm font-semibold",
         color,
         className,
       )}
@@ -74,7 +74,7 @@ export default function StatTile({
   const body = (
     <>
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-medium text-muted-foreground">{label}</span>
+        <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
         <div className="flex shrink-0 items-center gap-1.5">
           {meta ? <span className="text-xs text-muted-foreground">{meta}</span> : null}
           {action}
@@ -87,7 +87,7 @@ export default function StatTile({
         </div>
       </div>
       <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-display truncate text-[1.75rem] leading-9 text-foreground">{value}</span>
+        <span className="font-display truncate text-2xl leading-8 text-foreground">{value}</span>
         {unit ? <span className="text-sm text-muted-foreground">{unit}</span> : null}
         {trend ?? <Delta value={delta} tone={deltaTone} />}
       </div>
@@ -99,12 +99,12 @@ export default function StatTile({
           />
         </div>
       ) : null}
-      {sub ? <div className="mt-1 truncate text-[13px] text-muted-foreground">{sub}</div> : null}
+      {sub ? <div className="mt-1 truncate text-sm text-muted-foreground">{sub}</div> : null}
       {chart ? <div className="mt-3 h-10 w-full">{chart}</div> : null}
     </>
   );
 
-  const base = cn("relative flex min-w-0 flex-col p-5 sm:px-6", className);
+  const base = cn("relative flex min-w-0 flex-col p-4 sm:px-5", className);
 
   if (interactive) {
     return (

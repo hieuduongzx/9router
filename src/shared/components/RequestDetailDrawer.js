@@ -121,7 +121,7 @@ Row.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node }
 function Figure({ label, value }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 truncate text-lg font-semibold text-foreground">{value}</dd>
     </div>
   );
@@ -320,7 +320,7 @@ function DetailBody({ detail, providerName, showProviderDetails, copied, copy })
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <StatusPill status={detail.status} />
-          <span className="text-[13px] text-muted-foreground">{formatDateTime(detail.timestamp, { seconds: true })}</span>
+          <span className="text-sm text-muted-foreground">{formatDateTime(detail.timestamp, { seconds: true })}</span>
         </div>
         <p className="mt-3 break-words text-xl font-semibold tracking-[-0.01em] text-foreground">{detail.model || "Unknown model"}</p>
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
@@ -352,7 +352,7 @@ function DetailBody({ detail, providerName, showProviderDetails, copied, copy })
           <Row label="Thinking requested">{formatRequestReasoning(detail.reasoning?.request, "Not set")}</Row>
           <Row label="Thinking sent to provider">{formatRequestReasoning(detail.reasoning?.upstream, "Not set")}</Row>
         </dl>
-        <p className="mt-2 text-[13px] text-muted-foreground">
+        <p className="mt-2 text-sm text-muted-foreground">
           When a route falls back to another provider, each attempt is logged as its own request.
         </p>
       </Section>

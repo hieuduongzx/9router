@@ -13,11 +13,11 @@ export default function ResponseTimesCard({ rows = [] }) {
       <h2 className="text-base font-semibold">Response time by model</h2>
       {rows.length ? (
         <>
-          <p className="mt-1 text-[13px] text-muted-foreground">The dot is the median. The bar ends where the slowest 5% begin.</p>
+          <p className="mt-1 text-sm text-muted-foreground">The dot is the median. The bar ends where the slowest 5% begin.</p>
           <ul className="mt-5 flex flex-col gap-4">
             {rows.map((row) => (
               <li key={row.model}>
-                <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="truncate font-medium" title={row.model}>{row.model}</span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
                     <span className="text-foreground">{formatDuration(row.p50)}</span>

@@ -44,7 +44,7 @@ export default function Pagination({
   const gap = (key) => <span key={key} aria-hidden className="px-1 text-muted-foreground max-sm:hidden">…</span>;
 
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3 text-[13px] text-muted-foreground", className)}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-muted-foreground", className)}>
       <div className="flex items-center gap-4">
         {totalItems > 0 ? (
           <span>

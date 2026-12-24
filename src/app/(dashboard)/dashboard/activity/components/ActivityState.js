@@ -22,9 +22,9 @@ export default function ActivityState({ activity, children }) {
   if (!data) {
     return (
       <div className="flex flex-col gap-6" role="status" aria-label="Loading activity">
-        <Skeleton className="h-28 rounded-xl" />
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="h-80 rounded-xl" />
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="h-80 rounded-lg" />
+        <Skeleton className="h-80 rounded-lg" />
       </div>
     );
   }

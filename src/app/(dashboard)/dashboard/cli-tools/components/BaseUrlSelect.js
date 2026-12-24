@@ -182,7 +182,7 @@ export default function BaseUrlSelect({
             placeholder={withV1 ? "https://example.com/v1" : "https://example.com"}
             aria-label="Endpoint address"
             spellCheck={false}
-            className="font-mono text-[13px] md:text-[13px]"
+            className="font-mono text-sm md:text-sm"
           />
           <Button type="button" variant="outline" onClick={handleSave} disabled={!canSave}>Save address</Button>
         </div>

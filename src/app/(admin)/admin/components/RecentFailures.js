@@ -4,6 +4,7 @@ import Link from "next/link";
 import PropTypes from "prop-types";
 
 import EmptyState from "@/shared/components/EmptyState";
+import Panel from "@/shared/components/Panel";
 import StatusPill from "@/shared/components/StatusPill";
 import { Button } from "@/shared/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
@@ -30,15 +31,8 @@ export default function RecentFailures({ failures, byStatus, period, periodLabel
   }
 
   return (
-    <section aria-labelledby="failures" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="failures" className="text-lg font-semibold">Recent failures</h2>
-          <p className="text-sm text-muted-foreground">{`${formatExact(failed)} failed and ${formatExact(limited)} rate limited, ${periodLabel.toLowerCase()}`}</p>
-        </div>
-        <Button asChild variant="outline"><Link href={`/admin/activity?tab=requests&status=error&period=${period}`}>Open in activity</Link></Button>
-      </div>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <Panel title="Recent failures" href={`/admin/activity?tab=requests&status=error&period=${period}`} linkLabel="Open in activity">
+      <p className="px-4 pb-3 text-sm text-muted-foreground"><span>{`${formatExact(failed)} failed and ${formatExact(limited)} rate limited`}</span>. <span>{periodLabel}</span></p>
         {rows.length === 0 ? (
           <EmptyState compact {...empty} />
         ) : (
@@ -56,12 +50,12 @@ export default function RecentFailures({ failures, byStatus, period, periodLabel
                 <TableRow key={log.detailId || `${log.timestamp}-${index}`}>
                   <TableCell className="max-w-[9rem] sm:max-w-[22rem]">
                     <span className="block truncate font-semibold" title={log.model}>{log.model}</span>
-                    <span className="block truncate text-[13px] text-muted-foreground">{log.providerName || log.provider}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{log.providerName || log.provider}</span>
                   </TableCell>
                   <TableCell><StatusPill status={log.status} /></TableCell>
                   <TableCell className="max-w-[14rem] max-sm:hidden">
                     <span className="block truncate">{log.username}</span>
-                    {log.apiKeyName ? <span className="block truncate text-[13px] text-muted-foreground">{log.apiKeyName}</span> : null}
+                    {log.apiKeyName ? <span className="block truncate text-sm text-muted-foreground">{log.apiKeyName}</span> : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right" title={new Date(log.timestamp).toLocaleString("en")}>{getRelativeTime(log.timestamp)}</TableCell>
                 </TableRow>
@@ -69,8 +63,7 @@ export default function RecentFailures({ failures, byStatus, period, periodLabel
             </TableBody>
           </Table>
         )}
-      </div>
-    </section>
+    </Panel>
   );
 }
 

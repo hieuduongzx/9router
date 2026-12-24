@@ -35,14 +35,14 @@ export default function PxpipeHistory({ events }) {
   if (!events.length) {
     return (
       <EmptyState
-        className="rounded-xl border"
+        className="rounded-lg border"
         title="No requests yet"
         description="Turn PXPIPE on, then send a long request in the Claude format. It shows up here with what it saved."
       />
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
       <Table>
         <TableHeader>
           <TableRow>

@@ -7,8 +7,8 @@ import { cn } from "@/shared/utils/cn";
 
 const buttonVariants = cva(
   cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold outline-none",
-    "transition-[background-color,color,border-color,transform] duration-150 ease-snappy active:translate-y-px",
+    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium outline-none",
+    "transition-[background-color,color,border-color,box-shadow,transform] duration-150 ease-snappy active:translate-y-px",
     "disabled:pointer-events-none disabled:opacity-50",
     "focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
     "aria-invalid:border-destructive aria-invalid:ring-destructive/30",
@@ -20,24 +20,24 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_84%,var(--background))]",
+          "bg-primary text-primary-foreground shadow-lift hover:bg-[color-mix(in_oklab,var(--primary)_84%,var(--background))]",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklab,var(--destructive)_88%,black)] focus-visible:ring-destructive/40",
         outline:
-          "border border-input bg-card text-foreground hover:border-foreground/40 hover:bg-accent",
+          "border border-input bg-control text-foreground shadow-lift hover:border-foreground/30 hover:bg-muted",
         secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         success: "bg-success text-success-foreground hover:bg-[color-mix(in_oklab,var(--success)_88%,black)]",
       },
       size: {
-        default: "h-9 px-4 has-[>svg]:px-3.5",
-        xs: "h-7 gap-1.5 rounded-sm px-2.5 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-8 gap-1.5 px-3 text-[13px] has-[>svg]:px-2.5",
-        lg: "h-11 px-6 text-[15px] has-[>svg]:px-5",
-        icon: "size-9",
-        "icon-sm": "size-8",
-        "icon-xs": "size-7 rounded-sm",
+        default: "h-8 px-3 max-md:h-9 has-[>svg]:px-2.5",
+        xs: "h-6 gap-1.5 rounded-sm px-2 text-xs max-md:h-7 has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-7 gap-1.5 px-2.5 text-sm max-md:h-8 has-[>svg]:px-2.5",
+        lg: "h-10 px-5 text-sm has-[>svg]:px-4",
+        icon: "size-8 max-md:size-9",
+        "icon-sm": "size-7 max-md:size-8",
+        "icon-xs": "size-6 rounded-sm max-md:size-7",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

@@ -14,9 +14,9 @@ function Setting({ label, value, note, tone, children }) {
   return (
     <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <p className="text-[13px] text-muted-foreground">{label}</p>
+        <p className="text-sm text-muted-foreground">{label}</p>
         <p className="break-words text-sm font-medium text-foreground">{value}</p>
-        {note ? <p className={tone === "error" ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>{note}</p> : null}
+        {note ? <p className={tone === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{note}</p> : null}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>
     </div>

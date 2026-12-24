@@ -39,7 +39,7 @@ function TrafficCard({ live, recent, nodeNames }) {
               <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{item.model}</span>
-                <span className="block truncate text-[13px] text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {item.account}</span>
+                <span className="block truncate text-sm text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {item.account}</span>
               </span>
               <span className="font-medium tabular-nums">{item.count}</span>
             </li>
@@ -48,14 +48,14 @@ function TrafficCard({ live, recent, nodeNames }) {
       ) : (
         <p className="px-5 pb-4 text-sm text-muted-foreground sm:px-6">No request is running right now.</p>
       )}
-      <h3 className="border-t border-border px-5 pb-1 pt-4 text-[13px] font-medium text-muted-foreground sm:px-6">Just finished</h3>
+      <h3 className="border-t border-border px-5 pb-1 pt-4 text-sm font-medium text-muted-foreground sm:px-6">Just finished</h3>
       {recent.length ? (
         <ul className="divide-y divide-border">
           {recent.slice(0, RECENT_ROWS).map((item, index) => (
             <li key={`${item.timestamp}-${index}`} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{item.model}</span>
-                <span className="block truncate text-[13px] text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {formatAgo(item.timestamp)}</span>
+                <span className="block truncate text-sm text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {formatAgo(item.timestamp)}</span>
               </span>
               <StatusPill status={item.status} />
             </li>
@@ -96,11 +96,11 @@ function ProvidersCard({ rows }) {
                   <Link href={shellPath(`/dashboard/providers/${row.id}`)} className="flex min-w-0 items-center gap-3 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
                     {providerIcon(row.id, row.name)}
                     <span className="truncate font-medium">{row.name}</span>
-                    {row.failing ? <span className="shrink-0 text-[13px] text-destructive max-sm:hidden"><span>{row.failing}</span>{" "}<span>failing</span></span> : null}
+                    {row.failing ? <span className="shrink-0 text-sm text-destructive max-sm:hidden"><span>{row.failing}</span>{" "}<span>failing</span></span> : null}
                   </Link>
                 </TableCell>
                 <TableCell className="max-md:hidden">
-                  <span className="flex items-center gap-3 text-[13px] text-muted-foreground">
+                  <span className="flex items-center gap-3 text-sm text-muted-foreground">
                     <span aria-hidden className="h-1.5 w-28 overflow-hidden rounded-full bg-secondary">
                       <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.max(2, (row.requests / max) * 100)}%` }} />
                     </span>
@@ -152,7 +152,7 @@ function ProviderAccountsCard({ rows }) {
                   {providerIcon(row.providerId, row.providerName)}
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{row.name}</span>
-                    <span className="block truncate text-[13px] text-muted-foreground" title={row.lastError || undefined}>
+                    <span className="block truncate text-sm text-muted-foreground" title={row.lastError || undefined}>
                       {row.state === "failing" && row.lastError ? row.lastError : row.providerName}
                     </span>
                   </span>
@@ -168,7 +168,7 @@ function ProviderAccountsCard({ rows }) {
                     )}
                   </TableCell>
                   <TableCell className="max-sm:pr-5">
-                    <span className={cn("inline-flex items-center gap-2 text-[13px] font-medium", state.text)}>
+                    <span className={cn("inline-flex items-center gap-2 text-sm font-medium", state.text)}>
                       <span aria-hidden className={cn("size-2 rounded-full", state.dot)} />
                       {row.removed ? "Removed" : state.label}
                     </span>
@@ -224,7 +224,7 @@ function Providers({ data, live }) {
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
           <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-5 sm:px-6">
             <h2 className="text-base font-semibold">Live routing</h2>
-            <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <span aria-hidden className={cn("size-2 rounded-full", live.connected ? "bg-success" : "bg-input")} />
               {live.connected ? "Live" : "Connecting"}
             </span>

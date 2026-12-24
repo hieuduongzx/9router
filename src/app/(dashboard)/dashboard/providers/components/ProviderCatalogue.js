@@ -37,7 +37,7 @@ function EntryText({ entry, detail }) {
       <ProviderMark providerId={entry.id} info={entry.info} />
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium">{entry.info.name}</span>
-        <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>
+        <span className="block truncate text-sm text-muted-foreground">{detail}</span>
       </span>
     </>
   );
@@ -86,7 +86,7 @@ export default function ProviderCatalogue({ connectedIds, searchRef, onOpen, onA
       </div>
 
       {matching.length === 0 ? (
-        <div className="rounded-xl border bg-card">
+        <div className="rounded-lg border bg-card">
           <EmptyState
             compact
             title="No provider matches"

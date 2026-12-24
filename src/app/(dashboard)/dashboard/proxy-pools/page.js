@@ -55,7 +55,7 @@ function Health({ pool, testing }) {
         <span>{state.label}</span>
         {tested && !testing ? <span className="font-normal text-muted-foreground">{tested}</span> : null}
       </p>
-      {reason ? <p className="mt-0.5 line-clamp-2 whitespace-normal text-[13px] text-muted-foreground [overflow-wrap:anywhere]" title={reason}>{reason}</p> : null}
+      {reason ? <p className="mt-0.5 line-clamp-2 whitespace-normal text-sm text-muted-foreground [overflow-wrap:anywhere]" title={reason}>{reason}</p> : null}
     </div>
   );
 }
@@ -76,15 +76,15 @@ function PoolRow({ pool, selected, locked, testing, onSelect, onToggle, onTest, 
       </TableCell>
       <TableCell className="w-full max-w-0 align-top">
         <p className="truncate font-semibold" title={pool.name} data-i18n-skip>{pool.name}</p>
-        <p className="truncate font-mono text-[13px] text-muted-foreground" title={address}>{address}</p>
+        <p className="truncate font-mono text-sm text-muted-foreground" title={address}>{address}</p>
         {pool.noProxy ? (
-          <p className="truncate text-[13px] text-muted-foreground" title={pool.noProxy}>
+          <p className="truncate text-sm text-muted-foreground" title={pool.noProxy}>
             <span>Skips</span> <span className="font-mono">{pool.noProxy}</span>
           </p>
         ) : null}
-        {pool.strictProxy ? <p className="text-[13px] text-muted-foreground">Never connects directly</p> : null}
-        <p className="text-[13px] text-muted-foreground md:hidden"><span>Accounts:</span> <span>{bound}</span></p>
-        <div className="mt-2 text-[13px] lg:hidden"><Health pool={pool} testing={testing} /></div>
+        {pool.strictProxy ? <p className="text-sm text-muted-foreground">Never connects directly</p> : null}
+        <p className="text-sm text-muted-foreground md:hidden"><span>Accounts:</span> <span>{bound}</span></p>
+        <div className="mt-2 text-sm lg:hidden"><Health pool={pool} testing={testing} /></div>
       </TableCell>
       <TableCell className="align-top max-md:hidden">{poolKind(pool.type)}</TableCell>
       <TableCell className="min-w-56 max-w-72 align-top max-lg:hidden"><Health pool={pool} testing={testing} /></TableCell>
@@ -189,12 +189,12 @@ export default function ProxyPoolsPage() {
       ) : null}
 
       {store.loading ? (
-        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6" role="status" aria-label="Loading pools">
+        <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-6" role="status" aria-label="Loading pools">
           {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-10" />)}
         </div>
       ) : pools.length === 0 ? (
         store.loadError ? null : (
-          <div className="rounded-xl border border-border bg-card">
+          <div className="rounded-lg border border-border bg-card">
             <EmptyState
               icon="lan"
               title="Every account connects from this server"
@@ -209,7 +209,7 @@ export default function ProxyPoolsPage() {
           </div>
         )
       ) : (
-        <section aria-label="Pools" className="overflow-hidden rounded-xl border border-border bg-card">
+        <section aria-label="Pools" className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex min-h-[4.25rem] flex-wrap items-center gap-3 border-b border-border px-5 py-4 sm:px-6">
             {selectedIds.length > 0 ? (
               <>

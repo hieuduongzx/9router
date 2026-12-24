@@ -92,7 +92,7 @@ export default function PxpipeClient() {
         </Alert>
       ) : null}
 
-      {!status ? (loading ? <Skeleton className="h-72 rounded-xl" /> : null) : (
+      {!status ? (loading ? <Skeleton className="h-72 rounded-lg" /> : null) : (
         <div className="grid gap-4">
           <p className="text-sm">
             <span className="font-semibold">{stateLabel(status, health)}</span>
@@ -117,7 +117,7 @@ export default function PxpipeClient() {
             <StatTile label="Compressed" value={figures.compressed.toLocaleString()} sub={`of ${figures.requests.toLocaleString()} requests`} />
             <StatTile label="Average time" value={figures.avgCompressionMs} unit="ms" sub={`${figures.errors} errors`} />
           </div>
-          <p className="mt-3 max-w-[75ch] text-[13px] text-muted-foreground">
+          <p className="mt-3 max-w-[75ch] text-sm text-muted-foreground">
             Estimated from the size of the request before and after. The Usage page has what the provider billed.
           </p>
         </section>

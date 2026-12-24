@@ -100,8 +100,8 @@ function TableHead({ className, numeric = false, scope = "col", ...props }) {
       data-slot="table-head"
       scope={scope}
       className={cn(
-        "whitespace-nowrap px-3 text-left first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 align-middle text-xs text-muted-foreground",
-        dense ? "h-8" : "h-10",
+        "whitespace-nowrap px-3 text-left first:pl-4 last:pr-4 align-middle text-xs text-muted-foreground",
+        dense ? "h-7" : "h-9",
         numeric && "text-right",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
@@ -117,8 +117,8 @@ function TableCell({ className, numeric = false, ...props }) {
     <td
       data-slot="table-cell"
       className={cn(
-        "whitespace-nowrap px-3 align-middle first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6",
-        dense ? "py-2" : "py-3",
+        "whitespace-nowrap px-3 align-middle first:pl-4 last:pr-4",
+        dense ? "py-1.5" : "py-2.5",
         numeric && "text-right tabular-nums",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,

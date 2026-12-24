@@ -57,7 +57,7 @@ export default function SettingsClient() {
         onChange={(event) => open(event.target.value)}
         options={SECTIONS.map((section) => ({ value: section.id, label: section.label }))}
       />
-      <nav aria-label="Settings sections" className="sticky top-8 hidden self-start lg:block">
+      <nav aria-label="Settings sections" className="sticky top-20 hidden self-start lg:block">
         <ul className="flex flex-col gap-0.5">
           {SECTIONS.map((section) => (
             <li key={section.id}>
@@ -106,7 +106,7 @@ export default function SettingsClient() {
         ) : store.error ? null : (
           <div className="flex flex-col gap-3" role="status" aria-label="Loading settings">
             <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-52 rounded-xl" />
+            <Skeleton className="h-52 rounded-lg" />
           </div>
         )}
       </div>

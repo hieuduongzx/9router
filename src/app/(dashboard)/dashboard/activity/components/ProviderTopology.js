@@ -233,7 +233,7 @@ export default function ProviderTopology({ providers = [], activeProviders = [],
           <li key={item.id} className="flex items-center gap-3 px-5 py-3 text-sm">
             <ProviderIcon providerId={item.providerId} alt="" size={24} className="size-6 shrink-0 rounded-sm object-contain" fallbackText={item.label.slice(0, 2).toUpperCase()} />
             <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
-            <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
               <span aria-hidden className={cn("size-2 rounded-full", STATES[item.state].dot)} />
               {STATES[item.state].label}
             </span>
@@ -268,7 +268,7 @@ export default function ProviderTopology({ providers = [], activeProviders = [],
           <MeasurementGuard />
         </ReactFlow>
       </div>
-      <div aria-hidden className="flex flex-wrap gap-5 px-5 pb-4 text-[13px] text-muted-foreground max-sm:hidden sm:px-6">
+      <div aria-hidden className="flex flex-wrap gap-5 px-5 pb-4 text-sm text-muted-foreground max-sm:hidden sm:px-6">
         {Object.values(STATES).map((state) => (
           <span key={state.label} className="inline-flex items-center gap-2">
             <span className={cn("size-2 rounded-full", state.dot)} />

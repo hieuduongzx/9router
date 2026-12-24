@@ -169,7 +169,7 @@ export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold" data-i18n-skip="true">{server.title}</p>
-                      {server.description ? <p className="line-clamp-2 text-[13px] text-muted-foreground">{server.description}</p> : null}
+                      {server.description ? <p className="line-clamp-2 text-sm text-muted-foreground">{server.description}</p> : null}
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         <span>{server.oauth ? "Sign-in required" : "No sign-in"}</span>
                         {server.toolCount > 0 ? <span> · {server.toolCount} tools</span> : null}
@@ -190,26 +190,26 @@ export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames
                   {expanded ? (
                     <div className="mt-3 grid gap-3 rounded-lg bg-muted p-4 sm:ml-11">
                       {probing ? (
-                        <p className="flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
                           <Loader2 aria-hidden className="size-4 animate-spin" />
                           <span>Asking the server for its tools</span>
                         </p>
                       ) : null}
                       {!probing && cache?.requiresAuth ? (
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           This server needs a sign-in. Add it, apply the settings, then sign in from Cowork. Its tools show up after the first connection.
                         </p>
                       ) : null}
                       {!probing && cache?.error && !cache?.requiresAuth ? (
-                        <p className="text-[13px] text-destructive">The server did not answer: {cache.error}</p>
+                        <p className="text-sm text-destructive">The server did not answer: {cache.error}</p>
                       ) : null}
                       {!probing && toolKeys.length === 0 && cache && !cache.requiresAuth && !cache.error ? (
-                        <p className="text-[13px] text-muted-foreground">This server lists no tools.</p>
+                        <p className="text-sm text-muted-foreground">This server lists no tools.</p>
                       ) : null}
                       {!probing && toolKeys.length > 0 ? (
                         <>
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-[13px] text-muted-foreground">
+                            <p className="text-sm text-muted-foreground">
                               {toolKeys.filter((key) => selection[key]).length} of {toolKeys.length} tools on
                             </p>
                             <div className="flex gap-1">
@@ -219,7 +219,7 @@ export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames
                           </div>
                           <div className="grid max-h-56 gap-x-4 overflow-y-auto sm:grid-cols-2">
                             {toolKeys.map((tool) => (
-                              <label key={tool} className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 text-[13px]">
+                              <label key={tool} className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 text-sm">
                                 <Checkbox checked={!!selection[tool]} onCheckedChange={() => toggleTool(server.url, tool)} />
                                 <span className="min-w-0 break-all" data-i18n-skip="true">{tool}</span>
                               </label>
@@ -237,7 +237,7 @@ export default function McpMarketplaceModal({ isOpen, onClose, onAdd, addedNames
         ) : null}
 
         {!loading && servers.length > 0 ? (
-          <p className="text-[13px] text-muted-foreground">{filtered.length} of {servers.length} servers</p>
+          <p className="text-sm text-muted-foreground">{filtered.length} of {servers.length} servers</p>
         ) : null}
       </div>
     </Modal>

@@ -122,7 +122,7 @@ export default function DataSection({ settings, change, load }) {
           title="Database"
           description={
             <>
-              <code className="break-all font-mono text-[13px]">~/.9router/db/data.sqlite</code>
+              <code className="break-all font-mono text-sm">~/.9router/db/data.sqlite</code>
               <span className="mt-1 block">Or inside DATA_DIR, if that is set. Moving it needs a restart.</span>
             </>
           }

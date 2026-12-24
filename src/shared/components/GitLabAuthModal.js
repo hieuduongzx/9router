@@ -161,7 +161,7 @@ export default function GitLabAuthModal({ isOpen, providerInfo, onSuccess, onClo
         <ConnectSteps>
           <ConnectStep title="Choose the GitLab server">{baseUrlField}</ConnectStep>
           <ConnectStep title="Register an application there" hint="Use this redirect address:">
-            <code className="block break-all rounded-md bg-muted px-3 py-2 font-mono text-[13px]">{getRedirectUri()}</code>
+            <code className="block break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{getRedirectUri()}</code>
             <Button variant="outline" icon="open_in_new" className="self-start" onClick={() => openGitLab("/-/profile/applications")}>
               <span>Open GitLab applications</span>
             </Button>
@@ -191,7 +191,7 @@ export default function GitLabAuthModal({ isOpen, providerInfo, onSuccess, onClo
           <ConnectStep title="Create a token with these scopes">
             <p className="flex flex-wrap gap-1.5">
               {["api", "read_user", "ai_features"].map((scope) => (
-                <code key={scope} className="rounded-sm bg-muted px-2 py-1 font-mono text-[13px]">{scope}</code>
+                <code key={scope} className="rounded-sm bg-muted px-2 py-1 font-mono text-sm">{scope}</code>
               ))}
             </p>
             <Button variant="outline" icon="open_in_new" className="self-start" onClick={() => openGitLab("/-/user_settings/personal_access_tokens")}>

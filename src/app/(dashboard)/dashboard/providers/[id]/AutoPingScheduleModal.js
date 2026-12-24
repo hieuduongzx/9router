@@ -134,7 +134,7 @@ export default function AutoPingScheduleModal({ isOpen, onClose, onSave, connect
             {previewSlots.length > 0 ? (
               <div className="rounded-lg bg-muted px-4 py-3 text-sm">
                 <p className="font-medium tabular-nums">{previewSlots.join(", ")}</p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {`${form.timezone}. Covers ${previewSlots[0]} to ${coverageEnd}, then waits until ${previewSlots[0]} the next day.`}
                 </p>
               </div>

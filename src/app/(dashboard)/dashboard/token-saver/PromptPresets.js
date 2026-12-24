@@ -112,7 +112,7 @@ export default function PromptPresets({ enabled, config, loading, save }) {
           {selected ? (
             <>
               <div className="w-full sm:w-72">
-                <label htmlFor="active-preset" className="mb-1.5 block text-[13px] font-semibold">Active preset</label>
+                <label htmlFor="active-preset" className="mb-1.5 block text-sm font-semibold">Active preset</label>
                 <Select
                   id="active-preset"
                   data-i18n-skip="true"
@@ -125,7 +125,7 @@ export default function PromptPresets({ enabled, config, loading, save }) {
               <Button type="button" variant="outline" onClick={() => open(selected, active)} disabled={saving}>Edit preset</Button>
             </>
           ) : (
-            <p className="w-full text-[13px] text-muted-foreground">No presets yet. Nothing is added until you create one.</p>
+            <p className="w-full text-sm text-muted-foreground">No presets yet. Nothing is added until you create one.</p>
           )}
           <Button type="button" variant="outline" onClick={() => open(EMPTY_PRESET, "")} disabled={saving}>
             <Plus aria-hidden />
@@ -147,7 +147,7 @@ export default function PromptPresets({ enabled, config, loading, save }) {
           closeOnOverlay={false}
           footer={(
             <div className="flex w-full flex-wrap items-center justify-end gap-2">
-              {error ? <p role="alert" className="w-full text-[13px] text-destructive">{error}</p> : null}
+              {error ? <p role="alert" className="w-full text-sm text-destructive">{error}</p> : null}
               {draft.originalName ? (
                 <div className="mr-auto flex gap-1">
                   <Button type="button" variant="ghost" disabled={saving}
@@ -183,14 +183,14 @@ export default function PromptPresets({ enabled, config, loading, save }) {
               </div>
               <div>
                 <p className="text-sm font-semibold">Example exchanges (optional)</p>
-                <p className="mt-1 text-[13px] text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   The model reads these as earlier turns, so it copies their tone and format.
                 </p>
                 <ol className="mt-3 divide-y border-y empty:hidden">
                   {draft.pairs.map((pair, index) => (
                     <li key={index} className="py-4">
                       <div className="mb-2 flex items-center justify-between">
-                        <p className="text-[13px] font-semibold"><span>Exchange</span> {index + 1}</p>
+                        <p className="text-sm font-semibold"><span>Exchange</span> {index + 1}</p>
                         <div className="flex">
                           <Button type="button" variant="ghost" size="icon" aria-label="Move up" title="Move up"
                             disabled={index === 0} onClick={() => movePair(index, -1)}><ArrowUp aria-hidden /></Button>
@@ -202,7 +202,7 @@ export default function PromptPresets({ enabled, config, loading, save }) {
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {[["user", "You say"], ["assistant", "It replies"]].map(([field, label]) => (
-                          <label key={field} className="block text-[13px]">
+                          <label key={field} className="block text-sm">
                             <span className="mb-1 block text-muted-foreground">{label}</span>
                             <Textarea rows={3} value={pair[field]} required
                               onChange={(event) => editPair(index, { [field]: event.target.value })} />

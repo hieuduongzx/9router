@@ -56,7 +56,7 @@ function ProviderRow({ card, testing, testsBusy, onToggle, onTest }) {
             <Link href={href} className="block truncate rounded-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring/60">
               {info.name}
             </Link>
-            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] sm:hidden">
+            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm sm:hidden">
               <Badge variant={summary.variant} dot>{summary.label}</Badge>
               <LastError connection={stats.latestError} />
             </span>
@@ -137,7 +137,7 @@ export default function ConnectedProviders({ cards, testingId, testsBusy, onTogg
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card">
         {cards.length === 0 ? (
           <EmptyState
             compact

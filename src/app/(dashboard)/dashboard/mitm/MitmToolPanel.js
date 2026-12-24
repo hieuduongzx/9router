@@ -161,9 +161,9 @@ export default function MitmToolPanel({
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               <h4 className="text-base font-semibold">Models</h4>
-              <span role="status" className="text-[13px] text-muted-foreground">{saveState}</span>
+              <span role="status" className="text-sm text-muted-foreground">{saveState}</span>
             </div>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {dnsActive
                 ? "Choose which of your models answers for each model the app asks for. Leave a row empty to send it to the vendor. Changes save by themselves."
                 : "Turn DNS on to choose which of your models answer."}

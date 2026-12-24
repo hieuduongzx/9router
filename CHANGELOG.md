@@ -39,10 +39,22 @@
   administrator's user id)
 
 ## Features
-- **New interface**: every page is rebuilt in a black and white design, with
-  light and dark themes and phone layouts: the home page, sign-in, ranking,
-  model catalog, the account dashboard and the whole admin area. Color marks
-  status only
+- **New interface**: every page is rebuilt as a modern black and white console
+  with light and dark themes and phone layouts. One shell with a sidebar serves
+  the account dashboard and the admin area; public pages are always dark
+- **Home page**: a live reel of published models, a price list with search,
+  feature filters and side-by-side comparison, a monthly cost estimate, setup
+  for Claude Code, Codex, Python, Node.js and cURL, and this week's most used
+  models. `/models` and `/ranking` share the same look
+- **Account home**: connect guide with key, model, snippet and a test message;
+  month-to-date spend with a forecast and last month; how long the balance
+  lasts; setup steps; recent calls and top models
+- **Spend alerts**: each account can set a low-balance warning and a monthly
+  budget (`GET`/`PUT /api/account/alerts`). They change the dashboard only; a
+  hard stop is a limit on a key
+- **New pages** for accounts: Playground, Logs and Billing
+- **Admin overview**: totals that switch the chart, connection health and
+  customer balances next to what needs attention
 - **Model routes**: a full-height editor with members, behaviour and price;
   reorder by drag, buttons or menu; search, filters and bulk actions on the list
 - **Model picker**: one searchable picker for routes, CLI tools and media, with

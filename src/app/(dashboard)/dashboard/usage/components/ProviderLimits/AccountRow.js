@@ -72,17 +72,17 @@ export default function AccountRow({
     return (
       <div className="flex min-w-0 flex-col gap-3">
         {error ? (
-          <div className="text-[13px]">
+          <div className="text-sm">
             <p className="font-medium text-destructive">The quota could not be read</p>
             <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">{error}</p>
           </div>
         ) : null}
         {shown.length > 0 ? <LimitList quotas={shown} /> : null}
         {!error && entry?.message ? (
-          <p className="break-words text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{entry.message}</p>
+          <p className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{entry.message}</p>
         ) : null}
         {credential && !loading && all.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 text-[13px]">
+          <div className="flex flex-col items-start gap-2 text-sm">
             <p className="max-w-[70ch] text-muted-foreground">{credential.prompt}</p>
             <Button size="sm" variant="outline" onClick={onAddCredential}>
               <span><span>Add</span> <span>{credential.title}</span></span>
@@ -90,15 +90,15 @@ export default function AccountRow({
           </div>
         ) : null}
         {!error && !entry?.message && all.length === 0 && !credential ? (
-          <p className="text-[13px] text-muted-foreground">The provider reported no limits for this account.</p>
+          <p className="text-sm text-muted-foreground">The provider reported no limits for this account.</p>
         ) : null}
         {hidden.length > 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             <span>{hidden.length}</span> <span>hidden. Choose them again under Limits shown.</span>
           </p>
         ) : null}
         {credits?.count > 0 ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <span>
               <span className="font-semibold">{credits.count}</span> <span className="text-muted-foreground">limit resets available</span>
             </span>
@@ -125,14 +125,14 @@ export default function AccountRow({
         />
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold" title={accountName} data-i18n-skip>{accountName}</h2>
-          <p className="truncate text-[13px] text-muted-foreground" data-i18n-skip>{details.join(" · ")}</p>
+          <p className="truncate text-sm text-muted-foreground" data-i18n-skip>{details.join(" · ")}</p>
           {identity.secondary ? (
-            <p className="truncate text-[13px] text-muted-foreground" title={identity.secondary} data-i18n-skip>{identity.secondary}</p>
+            <p className="truncate text-sm text-muted-foreground" title={identity.secondary} data-i18n-skip>{identity.secondary}</p>
           ) : null}
-          {!enabled ? <p className="text-[13px] font-medium">Turned off</p> : null}
-          {enabled && lastTestFailed(connection) ? <p className="text-[13px] font-medium text-destructive">Last check failed</p> : null}
+          {!enabled ? <p className="text-sm font-medium">Turned off</p> : null}
+          {enabled && lastTestFailed(connection) ? <p className="text-sm font-medium text-destructive">Last check failed</p> : null}
           {autoPing?.reactive || autoPing?.schedule ? (
-            <p className="mt-1 flex items-center gap-1 text-[13px] text-muted-foreground">
+            <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
               <Zap aria-hidden className="size-3.5 shrink-0" />
               <span>Auto-ping</span>
               <span className="truncate">{[autoPing.reactive ? "on reset" : "", autoPing.schedule].filter(Boolean).join(", ")}</span>

@@ -36,7 +36,7 @@ function OutcomeBar({ byStatus }) {
           <span key={outcome.key} className={outcome.bar} style={{ flexGrow: byStatus[outcome.key], flexBasis: 0, minWidth: 6 }} />
         ))}
       </div>
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {present.map((outcome) => (
           <div key={outcome.key} className="flex items-center gap-2">
             <dt className="flex items-center gap-2 text-muted-foreground">
@@ -66,9 +66,9 @@ function Row({ href, icon, title, detail, detailTitle, aside }) {
         {icon}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium" title={title}>{title}</span>
-          {detail ? <span className="block truncate text-[13px] text-muted-foreground" title={detailTitle || detail}>{detail}</span> : null}
+          {detail ? <span className="block truncate text-sm text-muted-foreground" title={detailTitle || detail}>{detail}</span> : null}
         </span>
-        <span className="shrink-0 text-right text-[13px]">{aside}</span>
+        <span className="shrink-0 text-right text-sm">{aside}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </Link>
     </li>
@@ -103,7 +103,7 @@ export default function FailuresCard({ data, accounts }) {
 
       {down.length ? (
         <section className="border-t border-border" aria-labelledby="failing-accounts">
-          <h3 id="failing-accounts" className="px-5 pb-1 pt-4 text-[13px] font-medium text-muted-foreground sm:px-6">Provider accounts</h3>
+          <h3 id="failing-accounts" className="px-5 pb-1 pt-4 text-sm font-medium text-muted-foreground sm:px-6">Provider accounts</h3>
           <ul className="divide-y divide-border">
             {down.map((account) => (
               <Row
@@ -122,7 +122,7 @@ export default function FailuresCard({ data, accounts }) {
       {clusters.length ? (
         <section className="border-t border-border" aria-labelledby="failing-requests">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-4 sm:px-6">
-            <h3 id="failing-requests" className="text-[13px] font-medium text-muted-foreground">Requests</h3>
+            <h3 id="failing-requests" className="text-sm font-medium text-muted-foreground">Requests</h3>
             <SegmentedControl size="sm" ariaLabel="Group failures" options={GROUPS} value={groupBy} onChange={setGroupBy} />
           </div>
           <ul className="divide-y divide-border">
@@ -149,7 +149,7 @@ export default function FailuresCard({ data, accounts }) {
             })}
           </ul>
           {data.failureTotal > data.failures.length ? (
-            <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground sm:px-6">Ranked from the latest failures, up to 100 of each kind.</p>
+            <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground sm:px-6">Ranked from the latest failures, up to 100 of each kind.</p>
           ) : null}
         </section>
       ) : null}

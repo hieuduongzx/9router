@@ -261,7 +261,7 @@ export default function RouteEditor({
                         />
                       </div>
                     )}
-                    {errors.members ? <p role="alert" className="mt-2 text-[13px] text-destructive">{errors.members}</p> : null}
+                    {errors.members ? <p role="alert" className="mt-2 text-sm text-destructive">{errors.members}</p> : null}
                     <div className="mt-3">
                       <ManualMemberField onAdd={addMembers} disabled={saving} />
                     </div>
@@ -296,7 +296,7 @@ export default function RouteEditor({
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold">Test</h3>
-                          <p className="mt-0.5 text-[13px] text-muted-foreground">Sends a short request through the order above, saved or not.</p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">Sends a short request through the order above, saved or not.</p>
                         </div>
                         <Button type="button" variant="outline" size="sm" disabled={saving || test?.testing || list.routed.length === 0} onClick={runTest}>
                           <Play /> Test route
@@ -346,7 +346,7 @@ export default function RouteEditor({
                   <Switch checked={publish && publishable} disabled={saving || !publishable} onCheckedChange={setPublish} aria-label="Published" />
                   <span>
                     <span className="block font-medium">Published</span>
-                    {publishable ? null : <span className="block text-[13px] text-muted-foreground">Needs a brand and a member</span>}
+                    {publishable ? null : <span className="block text-sm text-muted-foreground">Needs a brand and a member</span>}
                   </span>
                 </label>
                 <div className="flex items-center gap-2">

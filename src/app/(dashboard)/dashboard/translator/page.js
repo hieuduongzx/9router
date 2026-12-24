@@ -170,14 +170,14 @@ export default function TranslatorPage() {
             ["Model", meta.model],
           ].map(([label, value]) => (
             <div key={label} className="min-w-0">
-              <dt className="text-[13px] text-muted-foreground">{label}</dt>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="mt-0.5 break-words text-sm font-semibold" data-i18n-skip="true">{value || "–"}</dd>
             </div>
           ))}
         </dl>
       ) : null}
 
-      <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+      <ol className="divide-y overflow-hidden rounded-lg border bg-card">
         {STEPS.map((step) => {
           const open = openStep === step.id;
           const content = contents[step.id] || "";
@@ -196,9 +196,9 @@ export default function TranslatorPage() {
                   <span className="w-4 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">{step.id}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{step.label}</span>
-                    <span className="block text-[13px] text-muted-foreground">{step.desc}</span>
+                    <span className="block text-sm text-muted-foreground">{step.desc}</span>
                   </span>
-                  {content ? <span className="text-[13px] text-muted-foreground max-sm:hidden">{content.length.toLocaleString()} characters</span> : null}
+                  {content ? <span className="text-sm text-muted-foreground max-sm:hidden">{content.length.toLocaleString()} characters</span> : null}
                   <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
                 </button>
               </h2>

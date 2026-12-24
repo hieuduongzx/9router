@@ -45,7 +45,7 @@ function ConnectedRow({ item, href, onToggle, toggling }) {
         >
           {provider.name}
         </Link>
-        <div className="flex min-w-0 flex-wrap gap-x-2 text-[13px] text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap gap-x-2 text-sm text-muted-foreground">
           {provider.isCustom ? <span>Custom</span> : null}
           {accounts > 0 ? <span>{accounts === 1 ? "1 account" : `${accounts} accounts`}</span> : null}
           {on ? <span className={cn("min-w-0 break-words", TONES[health?.tone])}>{health?.label}</span> : <span>Off</span>}
@@ -79,7 +79,7 @@ export default function ProviderList({ providers, connections, hrefFor, onToggle
     <div className="flex min-w-0 flex-col gap-10">
       <section>
         <h2 className="mb-3 text-base font-semibold">Connected</h2>
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
           {connected.length > 0 ? (
             <ul className="divide-y divide-border">
               {connected.map((item) => (

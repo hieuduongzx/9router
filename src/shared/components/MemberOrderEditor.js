@@ -115,7 +115,7 @@ function MemberRow({
           <p className={cn("break-words text-sm font-medium leading-5", enabled ? "text-foreground" : "text-muted-foreground")}>
             {info?.title || member}
           </p>
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             {info?.providerName ? <span>{info.providerName}</span> : null}
             {result ? (
               <span className={cn("inline-flex min-w-0 items-center gap-1 break-words", TONES[result.tone])}>

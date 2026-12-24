@@ -54,7 +54,7 @@ export default function TtsLanguagePicker({ load, selected, onSelect, onClose })
                 className="flex min-h-10 w-full items-center gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60"
               >
                 <span className="min-w-0 flex-1 truncate">{language.name}</span>
-                <span className="shrink-0 text-[13px] text-muted-foreground">{language.voices.length === 1 ? "1 voice" : `${language.voices.length} voices`}</span>
+                <span className="shrink-0 text-sm text-muted-foreground">{language.voices.length === 1 ? "1 voice" : `${language.voices.length} voices`}</span>
                 <Check aria-hidden className={selected === language.code ? "size-4 shrink-0" : "invisible size-4 shrink-0"} />
               </button>
             </li>

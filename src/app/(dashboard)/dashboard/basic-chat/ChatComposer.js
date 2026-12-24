@@ -58,16 +58,16 @@ export default function ChatComposer({ draft, onDraftChange, onSend, onStop, sen
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6">
-      {error ? <p role="alert" className="mb-2 text-[13px] text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="mb-2 text-sm text-destructive">{error}</p> : null}
       <div
-        className="rounded-xl border border-input bg-card transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/35"
+        className="rounded-lg border border-input bg-card transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/35"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}
       >
         {attachments.length ? (
           <ul className="flex flex-wrap gap-2 px-3 pt-3">
             {attachments.map((attachment) => (
-              <li key={attachment.id} className="flex items-center gap-2 rounded-md bg-secondary py-1 pl-1 pr-1 text-[13px]">
+              <li key={attachment.id} className="flex items-center gap-2 rounded-md bg-secondary py-1 pl-1 pr-1 text-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={attachment.dataUrl} alt="" className="size-9 rounded-sm object-cover" />
                 <span className="max-w-40 truncate" data-i18n-skip="true">{attachment.name}</span>

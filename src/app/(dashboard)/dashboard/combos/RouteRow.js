@@ -34,7 +34,7 @@ const cellButton =
 
 /** Members in the order they are tried, and what is wrong with the first broken one. */
 function OrderSummary({ members, problem, skipped }) {
-  if (members.length === 0) return <span className="text-[13px] text-muted-foreground">No members yet</span>;
+  if (members.length === 0) return <span className="text-sm text-muted-foreground">No members yet</span>;
   const shown = members.slice(0, MAX_ICONS);
   return (
     <span className="block min-w-0">
@@ -44,12 +44,12 @@ function OrderSummary({ members, problem, skipped }) {
             <MemberIcon key={member} info={info} tone={health?.tone} size={20} />
           ))}
         </span>
-        {members.length > MAX_ICONS ? <span className="text-[13px] text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
-        <span className="min-w-0 truncate text-[13px] text-foreground">{members[0].info.title}</span>
-        {skipped > 0 ? <span className="shrink-0 text-[13px] text-muted-foreground">{`${skipped} off`}</span> : null}
+        {members.length > MAX_ICONS ? <span className="text-sm text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
+        <span className="min-w-0 truncate text-sm text-foreground">{members[0].info.title}</span>
+        {skipped > 0 ? <span className="shrink-0 text-sm text-muted-foreground">{`${skipped} off`}</span> : null}
       </span>
       {problem ? (
-        <span className={cn("mt-1 block text-[13px] max-md:whitespace-normal max-md:break-words md:truncate", problem.health.tone === "error" ? "text-destructive" : "text-warning")}>
+        <span className={cn("mt-1 block text-sm max-md:whitespace-normal max-md:break-words md:truncate", problem.health.tone === "error" ? "text-destructive" : "text-warning")}>
           {`${problem.info.providerName || problem.info.title}: ${problem.health.label}`}
         </span>
       ) : null}
@@ -81,9 +81,9 @@ function RoutingMenu({ route, routedModels, strategy, saved, connections, onStra
       <DropdownMenu>
         <DropdownMenuTrigger className={cn(cellButton, "flex items-center gap-2")} aria-label={`Routing for ${route.name}`}>
           <span className="min-w-0">
-            <span className="block text-[13px] text-foreground">{strategyMeta(strategy).label}</span>
-            {router && !router.ready ? <span className="block text-[13px] text-destructive">Router not connected</span> : null}
-            {thinking.value !== "auto" ? <span className="block text-[13px] text-muted-foreground">{`Thinking: ${thinking.label}`}</span> : null}
+            <span className="block text-sm text-foreground">{strategyMeta(strategy).label}</span>
+            {router && !router.ready ? <span className="block text-sm text-destructive">Router not connected</span> : null}
+            {thinking.value !== "auto" ? <span className="block text-sm text-muted-foreground">{`Thinking: ${thinking.label}`}</span> : null}
           </span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
@@ -203,13 +203,13 @@ export default function RouteRow({
           <LobeProviderIcon iconKey={brand?.iconKey} name={route.modelProvider || route.name} />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words md:truncate">{route.name}</span>
-            <span className={cn("block truncate text-[13px]", route.modelProvider ? "text-muted-foreground" : "text-destructive")}>
+            <span className={cn("block truncate text-sm", route.modelProvider ? "text-muted-foreground" : "text-destructive")}>
               {route.modelProvider || "No brand"}
             </span>
           </span>
         </button>
         <div className="mt-1.5 min-w-0 md:hidden">{order}</div>
-        <p className="mt-1.5 text-[13px] text-muted-foreground md:hidden">
+        <p className="mt-1.5 text-sm text-muted-foreground md:hidden">
           <span>{strategyMeta(strategy).label}</span>
           <span aria-hidden>, </span>
           <RateValue route={route} />
@@ -232,7 +232,7 @@ export default function RouteRow({
         />
       </TableCell>
       <TableCell className="max-xl:hidden">
-        <button type="button" onClick={() => onEdit("behaviour")} title={capabilities.join(", ")} aria-label={`Edit capabilities of ${route.name}`} className={cn(cellButton, "text-[13px] text-muted-foreground")}>
+        <button type="button" onClick={() => onEdit("behaviour")} title={capabilities.join(", ")} aria-label={`Edit capabilities of ${route.name}`} className={cn(cellButton, "text-sm text-muted-foreground")}>
           {capabilities.length > 0 ? (
             <>
               <span>{capabilities.slice(0, 2).join(", ")}</span>
@@ -243,7 +243,7 @@ export default function RouteRow({
           )}
         </button>
       </TableCell>
-      <TableCell numeric className="text-[13px] max-md:hidden">
+      <TableCell numeric className="text-sm max-md:hidden">
         {canPrice ? (
           <button type="button" onClick={onEditRate} title={route.pricingSource === "custom" ? "Set by you" : "Default rate"} aria-label={`Edit rate of ${route.name}`} className={cn(cellButton, "text-right")}>
             <RateValue route={route} />

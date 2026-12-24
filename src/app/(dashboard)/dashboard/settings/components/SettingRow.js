@@ -18,7 +18,7 @@ export function SettingGroup({ title, description, children }) {
           {description ? <p className="mt-0.5 max-w-[70ch] text-sm text-muted-foreground">{description}</p> : null}
         </div>
       ) : null}
-      <div className="divide-y divide-border rounded-xl border border-border bg-card">{children}</div>
+      <div className="divide-y divide-border rounded-lg border border-border bg-card">{children}</div>
     </section>
   );
 }
@@ -28,7 +28,7 @@ SettingGroup.propTypes = { title: PropTypes.node, description: PropTypes.node, c
 /** The plain statement of what a risky setting exposes. */
 export function RiskNote({ tone = "warning", children }) {
   return (
-    <p className="mt-2 flex items-start gap-2 text-[13px] text-foreground">
+    <p className="mt-2 flex items-start gap-2 text-sm text-foreground">
       <TriangleAlert
         aria-hidden
         className={cn("mt-0.5 size-4 shrink-0", tone === "destructive" ? "text-destructive" : "text-warning")}
@@ -159,7 +159,7 @@ export function NumberSetting({ title, description, note, value, min = 0, max, s
           />
           {unit ? <span>{unit}</span> : null}
         </span>
-        {error ? <span id={`${id}-error`} role="alert" className="text-[13px] text-destructive">{error}</span> : null}
+        {error ? <span id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</span> : null}
       </div>
     </SettingRow>
   );

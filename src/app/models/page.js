@@ -9,7 +9,7 @@ export const metadata = {
 export default function PublicModelsPage() {
   return (
     <PublicPage
-      title="Published rates"
+      title="Models and prices"
       description="What each model costs per million tokens. This is the same list the gateway charges from."
     >
       <ModelsCatalog />

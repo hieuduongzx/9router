@@ -202,7 +202,7 @@ export default function WebLoginButton({ providerId, onConnected, size = "sm" })
                 </Label>
               ))}
             </div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               A profile keeps its sign-ins, so one Google sign-in covers every provider that accepts it.
             </p>
             {newProfile === null ? (

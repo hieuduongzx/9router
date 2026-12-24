@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+import ModelReel from "@/app/landing/components/ModelReel";
 import BrandMark from "@/shared/components/BrandMark";
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
@@ -12,6 +13,7 @@ import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { APP_CONFIG } from "@/shared/constants/config";
+import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
 
 const REMEMBER_KEY = "router2k.login.remember";
 const REMEMBERED_USER_KEY = "router2k.login.username";
@@ -56,6 +58,7 @@ function FormError({ children }) {
 }
 
 export default function LoginPage() {
+  const { models, loading: loadingModels } = usePublishedModels();
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
@@ -253,8 +256,12 @@ export default function LoginPage() {
   const passwordRules = { minLength: 8, maxLength: 128, autoComplete: "new-password", required: true };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex h-16 items-center px-5 sm:px-8">
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-grid-line px-4 sm:px-5">
+        <Link href="/" className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
+          <BrandMark className="size-5" />
+          <span className="font-mono text-sm font-semibold">{APP_CONFIG.name}</span>
+        </Link>
         <Link
           href="/"
           className="flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
@@ -263,12 +270,10 @@ export default function LoginPage() {
           Back to home
         </Link>
       </header>
-      <main className="flex flex-1 justify-center px-5 pb-16 pt-6 sm:pt-[9vh]">
-        <div className="w-full max-w-[23rem]">
-          <div className="mb-9 flex items-center gap-2.5">
-            <BrandMark className="size-8" />
-            <span className="font-display text-lg">{APP_CONFIG.name}</span>
-          </div>
+      <main className="flex flex-1 px-3 sm:px-6">
+        <div className="mx-auto grid w-full max-w-[1080px] border-x border-grid-line lg:grid-cols-2">
+          <div className="flex justify-center px-5 pb-16 pt-12 sm:pt-[12vh]">
+        <div className="w-full max-w-[21rem]">
           {!ready ? (
             <div role="status" aria-label="Loading sign-in" className="grid gap-5">
               <Skeleton className="h-9 w-40" />
@@ -278,8 +283,8 @@ export default function LoginPage() {
             </div>
           ) : (
             <>
-              <h1 className="font-display text-3xl leading-tight">{title}</h1>
-              <p className="mt-1.5 text-[15px] text-muted-foreground">{intro}</p>
+              <h1 className="font-headline text-[1.75rem] leading-9">{title}</h1>
+              <p className="mt-1.5 text-base text-muted-foreground">{intro}</p>
 
               {mustChange ? (
                 <form onSubmit={handleSetNewPassword} className="mt-8 grid gap-5">
@@ -368,6 +373,13 @@ export default function LoginPage() {
               )}
             </>
           )}
+        </div>
+          </div>
+          <div className="relative hidden flex-col justify-center overflow-hidden border-l border-grid-line px-12 lg:flex">
+            <div aria-hidden className="dot-field pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-30" />
+            <ModelReel models={models} loading={loadingModels} />
+            <p className="relative mx-auto mt-10 max-w-[36ch] text-pretty text-center text-sm text-muted-foreground">One balance and one key for every published model.</p>
+          </div>
         </div>
       </main>
     </div>

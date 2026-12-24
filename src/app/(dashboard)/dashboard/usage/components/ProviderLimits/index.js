@@ -148,7 +148,7 @@ export default function ProviderLimits() {
 
   if (!quota.listLoading && !quota.listError && quota.totals.eligibleConnections === 0) {
     return (
-      <div className="rounded-xl border border-border bg-card">
+      <div className="rounded-lg border border-border bg-card">
         <EmptyState
           icon="gauge"
           title="No account reports a quota yet"
@@ -195,7 +195,7 @@ export default function ProviderLimits() {
         </Alert>
       ) : null}
 
-      <section aria-label="Accounts" className="overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-label="Accounts" className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 sm:px-6">
           <label className="relative block w-full sm:w-64">
             <span className="sr-only">Search accounts</span>
@@ -302,7 +302,7 @@ export default function ProviderLimits() {
         )}
 
         {quota.pagination.totalPages > 1 && sort !== "provider" ? (
-          <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground sm:px-6">
+          <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground sm:px-6">
             Search and order apply to the accounts on this page. Show more per page to compare them all.
           </p>
         ) : null}

@@ -289,16 +289,16 @@ export default function UsersPageClient() {
             ...(unassignedKeyCount ? [["Keys without an account", NUMBER_FORMAT.format(unassignedKeyCount), "Their requests are refused"]] : []),
           ].map(([label, value, detail]) => (
             <div key={label}>
-              <dt className="text-[13px] text-muted-foreground">{label}</dt>
+              <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="mt-0.5 text-xl font-semibold tracking-[-0.01em]">{value}</dd>
-              {detail ? <dd className="text-[13px] text-muted-foreground">{detail}</dd> : null}
+              {detail ? <dd className="text-sm text-muted-foreground">{detail}</dd> : null}
             </div>
           ))}
         </dl>
       ) : null}
 
       {users || !error ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-6">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
               <label className="relative block xl:w-72">
@@ -323,9 +323,9 @@ export default function UsersPageClient() {
               </div>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
-              <span className="text-[13px] text-muted-foreground sm:pt-1.5">Usage from</span>
+              <span className="text-sm text-muted-foreground sm:pt-1.5">Usage from</span>
               <UsageFilterBar value={usageFilters} onChange={changeUsageFilters} facets={facets} fields={["period", "model", "provider"]} className="min-w-0 flex-1" />
-              <p className="text-[13px] text-muted-foreground sm:pt-1.5" aria-live="polite">
+              <p className="text-sm text-muted-foreground sm:pt-1.5" aria-live="polite">
                 {users ? `${visible.length} of ${users.length} accounts` : ""}
               </p>
             </div>
@@ -337,7 +337,7 @@ export default function UsersPageClient() {
               <Button size="sm" variant="outline" disabled={bulkBusy || !suspendable.length} onClick={() => setBulkSuspendOpen(true)}>Suspend</Button>
               <Button size="sm" variant="outline" disabled={bulkBusy || !reactivatable.length} onClick={() => setSelectedActive(true)}>Reactivate</Button>
               <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>Clear selection</Button>
-              {selected.some((user) => user.id === currentUserId) ? <span className="text-[13px] text-muted-foreground">Your own account is skipped.</span> : null}
+              {selected.some((user) => user.id === currentUserId) ? <span className="text-sm text-muted-foreground">Your own account is skipped.</span> : null}
             </div>
           ) : null}
 

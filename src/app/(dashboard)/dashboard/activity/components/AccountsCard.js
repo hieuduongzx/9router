@@ -41,7 +41,7 @@ export default function AccountsCard({ users, period }) {
                   <Link href={requestsHref(base, period, { userId: user.id })} className="block truncate rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
                     {user.username}
                   </Link>
-                  <span className="block truncate text-[13px] text-muted-foreground" title={user.apiKeys.join(", ")}>{user.apiKeys.join(", ")}</span>
+                  <span className="block truncate text-sm text-muted-foreground" title={user.apiKeys.join(", ")}>{user.apiKeys.join(", ")}</span>
                 </TableCell>
                 <TableCell numeric className="max-sm:hidden">
                   {user.activeRequests > 0 ? (

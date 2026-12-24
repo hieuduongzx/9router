@@ -11,7 +11,7 @@ export default function TerminalBlock({ command, label, className, prompt = "$" 
 
   return (
     <div className={cn(className)}>
-      {label ? <div className="mb-1.5 text-[13px] font-semibold text-foreground">{label}</div> : null}
+      {label ? <div className="mb-1.5 text-sm font-semibold text-foreground">{label}</div> : null}
       <div className="terminal-block flex items-start justify-between gap-3 py-2 pl-4 pr-2">
         <code className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere py-1.5" data-i18n-skip="true">
           {prompt ? <span className="terminal-prompt mr-2">{prompt}</span> : null}

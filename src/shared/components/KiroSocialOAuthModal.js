@@ -147,7 +147,7 @@ export default function KiroSocialOAuthModal({ isOpen, provider, onSuccess, onCl
               value={callbackUrl}
               onChange={(event) => setCallbackUrl(event.target.value)}
               placeholder="kiro://kiro.kiroAgent/authenticate-success?code=..."
-              inputClassName="font-mono text-[13px]"
+              inputClassName="font-mono text-sm"
               autoComplete="off"
               spellCheck={false}
             />

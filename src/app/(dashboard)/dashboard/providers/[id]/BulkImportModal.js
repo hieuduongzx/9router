@@ -138,7 +138,7 @@ export default function BulkImportModal({ providerId, onClose, onImported }) {
           </div>
           <Textarea
             id="bulk-import-json"
-            className={cn("max-h-[45vh] min-h-60 resize-y font-mono text-[13px]", dragging && "border-ring ring-[3px] ring-ring/35")}
+            className={cn("max-h-[45vh] min-h-60 resize-y font-mono text-sm", dragging && "border-ring ring-[3px] ring-ring/35")}
             placeholder={placeholder}
             spellCheck={false}
             value={text}
@@ -154,7 +154,7 @@ export default function BulkImportModal({ providerId, onClose, onImported }) {
               setDragging(false);
             }}
           />
-          <p className="text-[13px] text-muted-foreground" role="status">{loaded || "You can also drop files on the box."}</p>
+          <p className="text-sm text-muted-foreground" role="status">{loaded || "You can also drop files on the box."}</p>
         </div>
 
         {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
@@ -163,7 +163,7 @@ export default function BulkImportModal({ providerId, onClose, onImported }) {
             <AlertDescription>
               <p>{result.failed > 0 ? `${result.success} added, ${result.failed} failed.` : `${result.success} added.`}</p>
               {failures.length > 0 ? (
-                <ul className="max-h-40 w-full overflow-y-auto text-[13px]">
+                <ul className="max-h-40 w-full overflow-y-auto text-sm">
                   {failures.map((entry) => <li key={entry.index} className="break-words">{`Account ${entry.index + 1}: ${entry.error}`}</li>)}
                 </ul>
               ) : null}

@@ -88,7 +88,7 @@ export default function ComboFormModal({ isOpen, combo, onClose, onSave, activeP
                 placeholder="my-combo"
               />
             </div>
-            <p id={`${nameId}-note`} className={nameError ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>
+            <p id={`${nameId}-note`} className={nameError ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
               {nameError || "The model name clients send."}
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function ComboFormModal({ isOpen, combo, onClose, onSave, activeP
             <div className="flex items-end justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold">Members</h3>
-                <p className="text-[13px] text-muted-foreground">Tried from top to bottom until one answers.</p>
+                <p className="text-sm text-muted-foreground">Tried from top to bottom until one answers.</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
                 <Plus /> Add models

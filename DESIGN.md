@@ -1,64 +1,74 @@
 ---
 name: Router2k
-description: Black and white, clean. Zero-chroma neutrals, a black primary button, hairline borders, one typeface. Colour only for small status marks.
+description: Modern black and white console. Four neutral steps for depth, one blue accent for what is on, mono headlines on dark public pages.
 ---
 
 # Design System: Router2k
 
 ## Overview
 
-Black ink on a white page. Hierarchy comes from size, weight and space, not from colour or decoration. This is the owner's explicit direction: don't introduce a brand hue, coloured panels or a decorative concept.
+Black, white and the greys between, in the spirit of current developer consoles. The owner rejected a coloured theme first, and then a plain black and white one as "too bare": so depth, density and real features carry the design, not a brand hue and not emptiness.
 
 Two modes:
 
-- **Public pages** (`/`, `/models`, `/ranking`, `/login`, 404): large type, a lot of white space, the real rate table as the main visual.
-- **App pages** (`/dashboard/*`, `/admin/*`): quiet and dense enough to work in. Controls behave the way people already know.
+- **Public pages** (everything outside `/dashboard` and `/admin`, sign-in included): **always dark**. A 1080px column drawn with thin rules (`Section`), light mono headlines, dot texture, real data (published models, prices, ranking).
+- **Console** (`/dashboard/*`, `/admin/*`): light and dark, the person's choice. A rail on the canvas and an inset panel with a slim top bar.
 
 ## Colour rules
 
-1. **Neutrals have zero chroma.** Emphasis is `bg-primary` (black, inverted in dark), used for the one main action.
-2. **Status colours are the only hues.** `success`, `warning`, `destructive`, `info` appear small (pill, dot, icon, short text, Alert) and always with a word. They never fill a panel, header or row.
-3. Provider logos keep their own colours on a white chip.
+1. **Neutrals have zero chroma.** Four steps make depth: `canvas`, `background`, `card`, `popover`. The main action is `bg-primary` (black, white in dark).
+2. **One accent, `live` (blue).** Only for what is on, selected in a comparison, or the next step: switches, the setup card, the one line that tracks a figure over time. Never a page, a heading, a plain button or bars.
+3. **`forecast` (amber)** marks figures that have not happened yet, and the price in the model reel.
+4. **Status colours** (`success`, `warning`, `destructive`, `info`) stay small and next to a word or a legend.
+5. Provider logos keep their own colours on a white chip.
 
 ## Tokens (`src/app/globals.css`)
 
 | Role | Utility |
 | --- | --- |
-| Page canvas | `bg-background` |
+| App frame behind the panel | `bg-canvas` |
+| Page panel | `bg-background` |
 | Card, sheet | `bg-card` |
 | Panel inside a card, code chip | `bg-muted` |
+| Pressable control | `bg-control shadow-lift` |
 | Track, neutral chip, segmented control | `bg-secondary` |
 | Hover and selection | `bg-accent` |
 | Body text / supporting text | `text-foreground` / `text-muted-foreground` |
 | Code surface, near-black in both themes | `bg-code`, `text-code-foreground`, `text-code-muted` |
 | Rules / control outlines | `border-border` / `border-input` |
+| On, next step | `bg-live`, `text-live-foreground` |
+| Not yet happened | `text-forecast-foreground`, `bg-forecast` |
+| Rules of the public grid | `border-grid-line` |
 | Data series, a grey ramp | `chart-1` … `chart-5` in that order, or `CHART_COLORS` for tokens, requests, cost |
 
 Light and dark both ship. Text pairs are at least 4.5:1 in both; never fade text with an opacity suffix. The names `surface`, `surface-2`, `text-main`, `text-muted`, `border-subtle`, `bg-bg`, `danger`, `brand-*` are legacy aliases: don't write them.
 
 ## Type
 
-One family, Archivo, plus Reddit Mono for code.
+Inter for the interface, JetBrains Mono for code and for the public pages. The font variables sit on `<html>`; they must, because `--font-*` is resolved at `:root`.
 
-- `font-display`: tight semibold. Page titles (printed by the shell), figures in stat tiles, headings on public pages.
-- Everything else is the text cut: 14px body in the app, 15–18px in prose, 13px for supporting text, 12px floor (11px only in the phone tab bar).
-- `font-mono` is for things a person copies or types into code: keys, URLs, commands, header names, JSON. Not for model names, numbers, labels, dates or buttons. Figures are tabular everywhere already.
-- Sentence case. No all-caps labels, no letterspaced captions, no small label above a heading.
+- Scale: `text-xs` 12, `text-sm` 13, `text-base` 14, `text-lg` 16. Weights: medium 480, semibold 560, bold 620.
+- `font-display`: figures and page titles in the console.
+- `font-headline`: light mono for public headlines and ranking totals.
+- `font-label uppercase`: public navigation and public buttons (`PUBLIC_BUTTON`) only. The console uses sentence case everywhere.
+- `font-mono`: things a person copies (keys, URLs, commands). Figures are tabular already.
+- No small label above a heading.
 
 ## Shape and depth
 
-- Cards `rounded-xl` (14px), panels and code `rounded-lg` (10px), controls `rounded-md` (8px), small chips `rounded-sm` (6px), status pills full.
-- A card is `bg-card border` with **no shadow**. Prefer a rule or white space to a box. Don't put a card in a card; use `bg-muted rounded-lg`.
-- Floating layers (dialog, sheet, menu, tooltip) use a hairline border and `shadow-float`. No blur, no gradients, no glow.
+- Cards and panels `rounded-lg` (8px), controls `rounded-md` (6px), chips `rounded-sm` (4px), public buttons `rounded-sm`.
+- Controls are 32px high, 36px on phones. Text fields are 16px on phones so iOS does not zoom.
+- A card is `bg-card border` without a shadow. A pressable control has `shadow-lift`; floating layers have `shadow-float`.
+- Don't put a card in a card.
 - No coloured stripe on the side of a rounded box. No icon in a tinted square above a heading.
 
 ## Shell
 
-- **User** (`shell/UserShell`): a white top bar with five destinations, the balance, and the account menu. Phones get the same five as a bottom tab bar. Wallet, Profile, Security, language and theme are in the account menu.
-- **Admin** (`shell/AdminShell`): a white left rail with groups Operate, Supply, Tools, System. Phones get a drawer.
-- Both read `src/shared/constants/dashboardNav.js`, which also feeds the Ctrl+K palette. The account menu is the only visible switch between shells; access is enforced by `dashboardGuard`.
-- The shell prints the page title and description from `src/shared/constants/pageMeta.js`. **Pages never render their own `h1`.** Page-level controls go in `<PageActions>`, which mounts them on the title row, primary action last.
-- `basic-chat` and `console-log` are full-bleed: they own their height and print no title.
+- One shell, `shell/AppShell`, serves both panels: a rail with groups, search (Ctrl+K), an inset panel and a top bar with crumbs, status pills and the account menu. Administrators switch panel from the rail header. Phones get a drawer, and the user panel a five-item tab bar.
+- Destinations come from `src/shared/constants/dashboardNav.js`, which also feeds the palette. `tab: true` puts one in the phone bar. Access is enforced by `dashboardGuard`, never by the menu.
+- The shell prints title and description from `src/shared/constants/pageMeta.js`. **Pages never render their own `h1`.** Page-level controls go in `<PageActions>`, primary action last.
+- Playground, chat and console log are full-bleed: they own their height and print no title.
+- A page with a side column uses `AsideSection` for its blocks and `Panel` for titled cards.
 
 ## Components
 
@@ -66,7 +76,7 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
 
 - **Button**: one `default` per view. `outline` for secondary, `ghost` for tertiary and icon buttons, `destructive` only for the confirming button.
 - **PunchMeter**: a slim bar for anything that runs out: key limits, balances, provider quota. Black, then warning at 80% and destructive at 95%; `tone="brand"` keeps it black.
-- **Charts** (`src/shared/utils/chartTheme.js`): one series is black. Several series use the grey ramp with direct labels or a legend, plus a dash pattern or a gap, so they never rely on the shade alone.
+- **Charts** (`src/shared/utils/chartTheme.js`): bars are ink; one line over time is `--chart-line` with a soft fill. Several series use the grey ramp with direct labels or a legend, plus a dash pattern or a gap, so they never rely on the shade alone.
 - **StatTile** in `.tile-grid`: a strip of figures in one card. Three to five figures that lead to a decision; not a wall.
 - **Table** (`ui/table`): `numeric` for figures, `TableSortButton` for sorting. Row actions sit in a final column, visible without hover (an overflow menu past two). On phones hide secondary columns or stack; never clip.
 - **Tabs**: underlined, for sections of a page. **SegmentedControl**: 2–5 exclusive choices such as a time range.

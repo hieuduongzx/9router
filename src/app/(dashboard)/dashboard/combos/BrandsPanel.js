@@ -113,9 +113,9 @@ export default function BrandsPanel({ brands, routes, onEdit, onAdd, onChanged }
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="max-w-[70ch] text-sm text-muted-foreground">
-        The owner shown next to a model on the Models page and in <code className="font-mono text-[13px]">/v1/models</code>. A brand can be deleted once no route uses it.
+        The owner shown next to a model on the Models page and in <code className="font-mono text-sm">/v1/models</code>. A brand can be deleted once no route uses it.
       </p>
-      <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
         {brands.map((brand) => {
           const used = routes.filter((route) => String(route.modelProvider || "").toLowerCase() === brand.name.toLowerCase()).length;
           return (
@@ -123,7 +123,7 @@ export default function BrandsPanel({ brands, routes, onEdit, onAdd, onChanged }
               <LobeProviderIcon iconKey={brand.iconKey} name={brand.name} className="size-8" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{brand.name}</p>
-                <p className="text-[13px] text-muted-foreground">{used === 0 ? "Not used" : used === 1 ? "1 route" : `${used} routes`}</p>
+                <p className="text-sm text-muted-foreground">{used === 0 ? "Not used" : used === 1 ? "1 route" : `${used} routes`}</p>
               </div>
               <Button variant="ghost" size="icon" aria-label={`Edit ${brand.name}`} onClick={() => onEdit(brand)}><Pencil /></Button>
               <Button

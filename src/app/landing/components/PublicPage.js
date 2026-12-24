@@ -2,18 +2,20 @@ import PropTypes from "prop-types";
 
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
+import Section from "./Section";
 
-/** Shell for the inner public pages: heading, then content. */
+/** Shell for the inner public pages: heading, then content, in the same grid. */
 export default function PublicPage({ title, description, children }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-background">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-3 pb-24 pt-12 sm:px-8 sm:pt-20">
-        <div className="px-2 pb-10 sm:px-0">
-          <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] tracking-[-0.035em]">{title}</h1>
-          <p className="mt-4 max-w-[58ch] text-pretty text-base text-muted-foreground">{description}</p>
-        </div>
-        {children}
+      <main className="flex-1">
+        <Section className="overflow-hidden py-12 sm:py-16">
+          <div aria-hidden className="dot-field pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-25" />
+          <h1 className="font-headline relative text-[1.875rem] leading-[1.15] sm:text-[2.25rem]">{title}</h1>
+          <p className="relative mt-3 max-w-[62ch] text-pretty text-base text-muted-foreground">{description}</p>
+        </Section>
+        <Section className="py-12 sm:py-14">{children}</Section>
       </main>
       <PublicFooter />
     </div>

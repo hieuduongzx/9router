@@ -102,7 +102,7 @@ export default function ModelsCard({ providerId, kindFilter, providerAliasOverri
   };
 
   return (
-    <section aria-labelledby={`media-models-${providerId}`} className="rounded-xl border bg-card">
+    <section aria-labelledby={`media-models-${providerId}`} className="rounded-lg border bg-card">
       <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-5">
         <h2 id={`media-models-${providerId}`} className="text-base font-semibold">Models</h2>
         <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)}><Plus />Add model</Button>

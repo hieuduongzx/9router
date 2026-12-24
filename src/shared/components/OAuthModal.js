@@ -89,7 +89,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         onChange={(event) => flow.setCallbackUrl(event.target.value)}
         placeholder={pastePlaceholder(provider, authData, flow.placeholderUrl)}
         hint={paste.hint}
-        inputClassName="font-mono text-[13px]"
+        inputClassName="font-mono text-sm"
         autoComplete="off"
         spellCheck={false}
       />

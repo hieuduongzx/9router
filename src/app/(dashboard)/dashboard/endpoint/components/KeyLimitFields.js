@@ -114,7 +114,7 @@ export default function KeyLimitFields({ value, onChange, idPrefix }) {
                 onChange={(event) => set({ reset: event.target.value })}
               />
             </div>
-            <p className="text-[13px] text-muted-foreground">At the limit, calls with this key are refused until the count starts over.</p>
+            <p className="text-sm text-muted-foreground">At the limit, calls with this key are refused until the count starts over.</p>
           </>
         ) : null}
       </div>
@@ -140,7 +140,7 @@ export default function KeyLimitFields({ value, onChange, idPrefix }) {
           ) : null}
         </div>
         {expires ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             <span>Stops working on</span> <span>{fmtDate(expires)}</span>
           </p>
         ) : null}

@@ -49,7 +49,7 @@ export function KeyLimitMeter({ status, className }) {
 
   return (
     <div className={cn("min-w-0", className)}>
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-semibold">
           {formatLimitAmount(limit.type, status.used, { unit: false })}
           <span className="font-normal text-muted-foreground">

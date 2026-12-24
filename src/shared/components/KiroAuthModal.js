@@ -320,9 +320,9 @@ export default function KiroAuthModal({ isOpen, onMethodSelect, onClose }) {
             placeholder={'{"auth_method":"external_idp","access_token":"...","refresh_token":"...","client_id":"...","token_endpoint":"https://login.microsoftonline.com/.../oauth2/v2.0/token","profile_arn":"...","scopes":"..."}'}
             autoComplete="off"
             spellCheck={false}
-            className="max-h-60 min-h-40 break-all font-mono text-[13px]"
+            className="max-h-60 min-h-40 break-all font-mono text-sm"
           />
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             <span>The file must contain</span> <code className="font-mono">auth_method=external_idp</code>
           </p>
         </div>

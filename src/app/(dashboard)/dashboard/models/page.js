@@ -181,7 +181,7 @@ export default function ModelsPage() {
         </PageActions>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-2 sm:px-6 lg:flex lg:items-center">
           <label className="relative block sm:max-lg:col-span-2 lg:w-72">
             <span className="sr-only">Search models</span>
@@ -257,7 +257,7 @@ export default function ModelsPage() {
                         <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold" title={model.id}>{model.id}</span>
-                          <span className="block truncate text-[13px] text-muted-foreground">{model.provider}</span>
+                          <span className="block truncate text-sm text-muted-foreground">{model.provider}</span>
                         </span>
                         <CopyId id={model.id} copied={copied} onCopy={copy} />
                       </span>
@@ -280,7 +280,7 @@ export default function ModelsPage() {
                     <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
                     <div className="min-w-0 flex-1">
                       <p className="break-words font-semibold leading-snug">{model.id}</p>
-                      <p className="text-[13px] text-muted-foreground">{model.provider}</p>
+                      <p className="text-sm text-muted-foreground">{model.provider}</p>
                     </div>
                     <CopyId id={model.id} copied={copied} onCopy={copy} />
                   </div>
@@ -304,7 +304,7 @@ export default function ModelsPage() {
         )}
       </div>
       {models.length ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">
+        <p className="mt-3 text-sm text-muted-foreground">
           Rates are US dollars per million tokens. Cache read and cache write apply only when a call uses prompt caching.
         </p>
       ) : null}

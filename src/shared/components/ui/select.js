@@ -23,8 +23,8 @@ function SelectTrigger({ className, size = "default", children, ...props }) {
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-card px-3 py-2 text-sm outline-none transition-[border-color,box-shadow]",
-        "data-[size=default]:h-9 data-[size=sm]:h-8",
+        "flex w-fit items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-control shadow-lift px-3 py-2 text-sm outline-none transition-[border-color,box-shadow]",
+        "data-[size=default]:h-8 data-[size=sm]:h-7",
         "data-[placeholder]:text-muted-foreground hover:border-foreground/35",
         "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35",
         "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",

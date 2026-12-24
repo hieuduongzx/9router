@@ -23,7 +23,7 @@ function Identity({ user, href, isCurrent }) {
         {isCurrent ? <Badge size="sm" variant="outline">You</Badge> : null}
         {user.mustChangePassword ? <Badge size="sm" variant="warning">Temporary password</Badge> : null}
       </span>
-      <span className="block truncate text-[13px] text-muted-foreground" title={user.email}>{user.email}</span>
+      <span className="block truncate text-sm text-muted-foreground" title={user.email}>{user.email}</span>
     </span>
   );
 }
@@ -138,7 +138,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
                 <Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} />
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Status user={user} />
-                  <span className="text-[13px] text-muted-foreground">{roleLabel(user)}</span>
+                  <span className="text-sm text-muted-foreground">{roleLabel(user)}</span>
                 </div>
               </div>
               <ActionMenu items={menuFor(user)} label={`Actions for ${user.username}`} />

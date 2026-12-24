@@ -27,11 +27,11 @@ export default function ModelRow({ callName, name, caps, isFree, testStatus, tes
     <li className="flex min-w-0 items-center gap-3 px-4 py-2 sm:px-5">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <code className="min-w-0 truncate font-mono text-[13px]" title={callName}>{callName}</code>
+          <code className="min-w-0 truncate font-mono text-sm" title={callName}>{callName}</code>
           <TestMark status={testStatus} />
           {isFree ? <Badge>Free</Badge> : null}
         </div>
-        {name ? <p className="truncate text-[13px] text-muted-foreground">{name}</p> : null}
+        {name ? <p className="truncate text-sm text-muted-foreground">{name}</p> : null}
       </div>
 
       {/* The catalogue's search flag comes from documentation, not from a working test. */}

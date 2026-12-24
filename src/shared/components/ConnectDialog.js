@@ -77,7 +77,7 @@ export function ConnectStep({ title, hint, children }) {
       <div className="flex min-w-0 flex-col gap-2.5 pt-0.5">
         <div>
           <p className="text-sm font-semibold">{title}</p>
-          {hint ? <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p> : null}
+          {hint ? <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p> : null}
         </div>
         {children}
       </div>
@@ -92,7 +92,7 @@ export function ConnectWaiting({ children, hint }) {
       <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin" />
       <div className="min-w-0">
         <p className="font-medium">{children}</p>
-        {hint ? <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p> : null}
       </div>
     </div>
   );
@@ -206,13 +206,13 @@ export function SecretField({ label, value, onChange, placeholder, hint, require
           autoComplete="off"
           spellCheck={false}
           className="min-w-0 flex-1"
-          inputClassName="font-mono text-[13px]"
+          inputClassName="font-mono text-sm"
         />
         <Button type="button" variant="outline" onClick={() => setShown((current) => !current)} disabled={!value} aria-pressed={shown}>
           {shown ? "Hide" : "Show"}
         </Button>
       </div>
-      {hint ? <p className="text-[13px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -234,7 +234,7 @@ export function MethodList({ methods, onSelect }) {
           >
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{method.title}</span>
-              {method.description ? <span className="mt-0.5 block text-[13px] text-muted-foreground">{method.description}</span> : null}
+              {method.description ? <span className="mt-0.5 block text-sm text-muted-foreground">{method.description}</span> : null}
             </span>
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </button>

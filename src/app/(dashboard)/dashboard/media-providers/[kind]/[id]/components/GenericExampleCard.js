@@ -215,7 +215,7 @@ export function GenericExampleCard({ providerId, kind }) {
       />
 
       {streams && tryIt.running ? (
-        <p className="text-[13px] text-muted-foreground" role="status">
+        <p className="text-sm text-muted-foreground" role="status">
           <span>{progress?.stage || "Starting"}</span>
           {progress?.bytesReceived ? <span>{` ${(progress.bytesReceived / 1024).toFixed(1)} KB`}</span> : null}
         </p>

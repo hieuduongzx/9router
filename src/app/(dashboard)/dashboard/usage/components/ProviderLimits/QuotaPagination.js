@@ -16,7 +16,7 @@ export default function QuotaPagination({ pagination, pageSize, disabled, onPage
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border px-5 py-3 sm:px-6">
-      <p className="mr-auto text-[13px] text-muted-foreground">
+      <p className="mr-auto text-sm text-muted-foreground">
         <span>{start}-{end}</span> <span>of</span> <span>{pagination.total}</span>
       </p>
       <Select
@@ -29,7 +29,7 @@ export default function QuotaPagination({ pagination, pageSize, disabled, onPage
       <div className="flex items-center gap-1">
         <Button size="icon" variant="ghost" onClick={() => onPage(1)} disabled={atStart} aria-label="First page"><ChevronsLeft aria-hidden /></Button>
         <Button size="icon" variant="ghost" onClick={() => onPage(pagination.page - 1)} disabled={atStart} aria-label="Previous page"><ChevronLeft aria-hidden /></Button>
-        <span className="px-2 text-[13px]">{pagination.page} / {pagination.totalPages}</span>
+        <span className="px-2 text-sm">{pagination.page} / {pagination.totalPages}</span>
         <Button size="icon" variant="ghost" onClick={() => onPage(pagination.page + 1)} disabled={atEnd} aria-label="Next page"><ChevronRight aria-hidden /></Button>
         <Button size="icon" variant="ghost" onClick={() => onPage(pagination.totalPages)} disabled={atEnd} aria-label="Last page"><ChevronsRight aria-hidden /></Button>
       </div>

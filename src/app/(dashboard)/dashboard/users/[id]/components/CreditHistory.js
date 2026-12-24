@@ -16,7 +16,7 @@ const typeLabel = (entry) => TYPE_LABELS[entry.type] || "Adjustment";
 export default function CreditHistory({ ledger, onAdjust }) {
   const entries = ledger?.entries || [];
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
+    <section className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <h3 className="text-base font-semibold">Credit history</h3>
@@ -55,17 +55,17 @@ export default function CreditHistory({ ledger, onAdjust }) {
               <li key={entry.id} className="flex items-start justify-between gap-4 px-5 py-3.5">
                 <div className="min-w-0">
                   <p className="font-semibold">{ledgerLabel(entry)}</p>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground">{formatDateTime(entry.createdAt)}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{formatDateTime(entry.createdAt)}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-semibold">{formatSignedCredit(entry.amountCents)}</p>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground">{formatCredit(entry.balanceAfterCents)}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{formatCredit(entry.balanceAfterCents)}</p>
                 </div>
               </li>
             ))}
           </ul>
           {ledger.total > entries.length ? (
-            <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground sm:px-6">{`Showing the ${entries.length} most recent of ${ledger.total} entries.`}</p>
+            <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground sm:px-6">{`Showing the ${entries.length} most recent of ${ledger.total} entries.`}</p>
           ) : null}
         </>
       )}

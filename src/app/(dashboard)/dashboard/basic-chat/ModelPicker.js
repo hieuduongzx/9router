@@ -17,7 +17,7 @@ export default function ModelPicker({ groups, model, missingName, onChoose, inCo
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" className="min-w-0 max-w-full justify-start px-2 text-[15px]" disabled={!groups.length} aria-label={`Model: ${label}`}>
+        <Button type="button" variant="ghost" className="min-w-0 max-w-full justify-start px-2 text-base" disabled={!groups.length} aria-label={`Model: ${label}`}>
           <span className={cn("truncate font-semibold", !model && "text-muted-foreground")} data-i18n-skip={model ? "true" : undefined}>{label}</span>
           <ChevronDown aria-hidden className="text-muted-foreground" />
         </Button>
@@ -31,7 +31,7 @@ export default function ModelPicker({ groups, model, missingName, onChoose, inCo
               <CommandGroup
                 key={group.id}
                 heading={group.name}
-                className="px-1.5 pb-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:text-muted-foreground"
+                className="px-1.5 pb-1.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 {group.models.map((item) => (
                   <CommandItem

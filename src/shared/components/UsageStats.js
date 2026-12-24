@@ -20,7 +20,7 @@ import { formatCompact, formatCount, formatMoney, formatPercent } from "./usageF
 // Recharts stays out of the first bundle.
 const UsageTrendCard = dynamic(() => import("@/app/(dashboard)/dashboard/usage/components/UsageTrendCard"), {
   ssr: false,
-  loading: () => <Skeleton className="h-[360px] rounded-xl" />,
+  loading: () => <Skeleton className="h-[360px] rounded-lg" />,
 });
 
 const SORT_FIELDS = new Set(["name", "requests", "totalTokens", "cost", "lastUsed"]);
@@ -115,7 +115,7 @@ export default function UsageStats({
 
   if (!loading && !error && !everUsed && !system) {
     return (
-      <div className="rounded-xl border border-border bg-card">
+      <div className="rounded-lg border border-border bg-card">
         <EmptyState
           title="No usage yet"
           description={hasKeys
@@ -132,7 +132,7 @@ export default function UsageStats({
       <div className="flex flex-col gap-3">
         <UsageFilterBar value={filters} onChange={setFilters} facets={modelFacets} apiKeys={keyOptions} fields={fields} />
         {filters.status || filters.provider ? (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Outcome and provider narrow the request list only. Totals and breakdowns count every request.
           </p>
         ) : null}
@@ -154,7 +154,7 @@ export default function UsageStats({
       {error && !report ? null : (
         <>
           {loading ? (
-            <Skeleton className="h-[132px] rounded-xl max-lg:h-[260px]" />
+            <Skeleton className="h-[132px] rounded-lg max-lg:h-[260px]" />
           ) : report.totals ? (
             <Totals totals={report.totals} />
           ) : (

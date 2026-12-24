@@ -4,7 +4,7 @@ import ProviderLimits from "../usage/components/ProviderLimits";
 
 export default function QuotaPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="h-64 rounded-lg" />}>
       <ProviderLimits />
     </Suspense>
   );

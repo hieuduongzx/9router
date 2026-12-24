@@ -50,7 +50,7 @@ export default function MediaCombos({ kind, combos, connections, baseName, baseP
         <Button variant="outline" size="sm" disabled={creating} onClick={create}><Plus /> Create combo</Button>
       </div>
       {own.length > 0 ? (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {own.map((combo) => {
             const members = comboRoutedModels(combo);
             return (
@@ -61,7 +61,7 @@ export default function MediaCombos({ kind, combos, connections, baseName, baseP
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{combo.name}</span>
-                    <span className="block text-[13px] text-muted-foreground">
+                    <span className="block text-sm text-muted-foreground">
                       {members.length === 0 ? "No providers yet" : members.length === 1 ? "1 provider" : `${members.length} providers`}
                     </span>
                   </span>
@@ -69,7 +69,7 @@ export default function MediaCombos({ kind, combos, connections, baseName, baseP
                     {members.slice(0, MAX_ICONS).map((member) => (
                       <MemberIcon key={member} info={describeMember(member, { connections })} tone={memberHealth(member, { connections })?.tone} />
                     ))}
-                    {members.length > MAX_ICONS ? <span className="text-[13px] text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
+                    {members.length > MAX_ICONS ? <span className="text-sm text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
                   </span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </Link>

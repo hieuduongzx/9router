@@ -69,7 +69,7 @@ export default function HeadroomSettings({ url, onSaveUrl, status, refresh, isAd
           <Input
             id="headroom-url"
             data-i18n-skip="true"
-            className="max-w-md font-mono text-[13px]"
+            className="max-w-md font-mono text-sm"
             value={draftUrl}
             placeholder={DEFAULT_HEADROOM_URL}
             onChange={(event) => setDraftUrl(event.target.value)}
@@ -104,7 +104,7 @@ export default function HeadroomSettings({ url, onSaveUrl, status, refresh, isAd
             </Button>
           ) : null}
         </div>
-        {hint ? <p className="max-w-[65ch] py-2 text-[13px] text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="max-w-[65ch] py-2 text-sm text-muted-foreground">{hint}</p> : null}
         {needsInstall ? (
           <div className="mt-1 grid max-w-xl gap-2">
             <TerminalBlock command={'pip install "headroom-ai[proxy]"'} />

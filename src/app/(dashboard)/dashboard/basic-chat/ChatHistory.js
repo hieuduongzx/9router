@@ -47,7 +47,7 @@ export default function ChatHistory({ sessions, activeId, onOpen, onNew, onDelet
           })}
         </ul>
       ) : (
-        <p className="px-5 py-3 text-[13px] text-muted-foreground">Your chats are kept in this browser only.</p>
+        <p className="px-5 py-3 text-sm text-muted-foreground">Your chats are kept in this browser only.</p>
       )}
     </div>
   );

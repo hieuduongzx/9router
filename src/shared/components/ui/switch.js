@@ -25,8 +25,8 @@ function Switch({ className, size = "md", ...props }) {
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer inline-flex shrink-0 cursor-pointer items-center rounded-full border-0 p-0.5 outline-none transition-colors",
-        "data-[state=checked]:bg-primary data-[state=unchecked]:bg-[color-mix(in_oklab,var(--muted-foreground)_55%,var(--card))]",
+        "peer inline-flex shrink-0 cursor-pointer items-center rounded-[5px] border-0 p-0.5 outline-none transition-colors",
+        "data-[state=checked]:bg-live data-[state=unchecked]:bg-[color-mix(in_oklab,var(--muted-foreground)_45%,var(--card))]",
         "focus-visible:ring-[3px] focus-visible:ring-ring/60",
         "disabled:cursor-not-allowed disabled:opacity-50",
         dimensions.root,
@@ -37,9 +37,9 @@ function Switch({ className, size = "md", ...props }) {
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block rounded-full bg-white ring-0 transition-transform duration-200",
+          "pointer-events-none block rounded-[3px] bg-white shadow-lift ring-0 transition-transform duration-200 ease-snappy",
           "data-[state=unchecked]:translate-x-0",
-          "dark:data-[state=checked]:bg-primary-foreground",
+          "dark:data-[state=checked]:bg-live-foreground",
           dimensions.thumb,
         )}
       />

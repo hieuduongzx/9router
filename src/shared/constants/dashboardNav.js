@@ -15,7 +15,6 @@ import {
   Images,
   KeyRound,
   Languages,
-  Lock,
   MessagesSquare,
   Mic,
   Network,
@@ -25,7 +24,6 @@ import {
   Settings,
   Terminal,
   Trophy,
-  User,
   Users,
   Wallet,
 } from "lucide-react";
@@ -33,17 +31,16 @@ import {
 import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
 
 /**
- * Single source of truth for both shells. The user bar, the admin rail and the
+ * Single source of truth for both shells. Both rails and the
  * Ctrl+K palette all read these groups, so a route can't be reachable from one
  * and missing from another.
  *
  * Item fields:
  *   `exact`              match only this route, not its children
- *   `match`              the `?tab=` value this row corresponds to
  *   `requiresTranslator` hide unless the translator setting is on
  *   `children`           renders as a collapsible submenu (admin rail)
  *   `badge`              live status badge ("providerHealth": connections in error)
- *   `short`              label for the phone tab bar
+ *   `tab` / `short`      shown in the phone tab bar / its label there
  */
 
 const MEDIA_ICONS = {
@@ -76,26 +73,27 @@ function mediaChildren(base) {
   ];
 }
 
-/** `main` is the user bar; the rest is reached from the account menu and Ctrl+K. */
+/** The account holder's rail. `tab: true` rows also sit in the phone tab bar. */
 export const DASHBOARD_NAV_GROUPS = [
   {
     id: "main",
     label: "Dashboard",
     items: [
-      { href: "/dashboard", label: "Home", icon: House, exact: true },
-      { href: "/dashboard/api-keys", label: "API keys", short: "Keys", icon: KeyRound },
-      { href: "/dashboard/usage", label: "Usage", icon: ChartColumn },
+      { href: "/dashboard", label: "Home", icon: House, exact: true, tab: true },
+      { href: "/dashboard/playground", label: "Playground", short: "Try", icon: MessagesSquare, tab: true },
+      { href: "/dashboard/usage", label: "Usage", icon: ChartColumn, tab: true },
+      { href: "/dashboard/logs", label: "Logs", icon: ScrollText },
+      { href: "/dashboard/api-keys", label: "API keys", short: "Keys", icon: KeyRound, tab: true },
       { href: "/dashboard/models", label: "Models", icon: Boxes },
-      { href: "/dashboard/token-saver", label: "Token saver", short: "Saver", icon: Coins },
+      { href: "/dashboard/token-saver", label: "Token saver", icon: Coins },
     ],
   },
   {
     id: "account",
     label: "Account",
     items: [
-      { href: "/dashboard/account?tab=wallet", label: "Wallet", icon: Wallet, match: "wallet" },
-      { href: "/dashboard/account", label: "Profile", icon: User, exact: true, match: "profile" },
-      { href: "/dashboard/account?tab=security", label: "Security", icon: Lock, match: "security" },
+      { href: "/dashboard/billing", label: "Billing", icon: Wallet, tab: true },
+      { href: "/dashboard/account", label: "Settings", icon: Settings },
     ],
   },
   {

@@ -7,7 +7,7 @@ import { cn } from "@/shared/utils/cn";
 
 const badgeVariants = cva(
   cn(
-    "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold",
+    "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs font-medium",
     "transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50",
     "[&>svg]:pointer-events-none [&>svg]:size-3",
   ),
@@ -30,8 +30,8 @@ const badgeVariants = cva(
       },
       size: {
         sm: "px-1.5 py-0 text-[11px]",
-        default: "px-2 py-0.5 text-xs",
-        lg: "px-3 py-1 text-[13px]",
+        default: "px-1.5 py-0 text-xs",
+        lg: "px-3 py-1 text-sm",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

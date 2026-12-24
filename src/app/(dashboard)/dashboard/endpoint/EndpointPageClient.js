@@ -21,9 +21,9 @@ export default function EndpointPageClient() {
     return () => controller.abort();
   }, []);
 
-  if (!keys) return <Skeleton role="status" aria-label="Loading keys" className="h-96 max-w-3xl rounded-xl" />;
+  if (!keys) return <Skeleton role="status" aria-label="Loading keys" className="h-96 max-w-3xl rounded-lg" />;
   return (
-    <div className="max-w-3xl rounded-xl border bg-card p-5 sm:p-6">
+    <div className="max-w-3xl rounded-lg border bg-card p-5 sm:p-6">
       <QuickStartPanel keys={keys} />
     </div>
   );

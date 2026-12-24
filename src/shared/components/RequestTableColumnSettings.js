@@ -148,7 +148,7 @@ export default function RequestTableColumnSettings({ table, className }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-3">
-        <p className="mb-1 px-1 text-[13px] font-semibold text-foreground">Columns to show</p>
+        <p className="mb-1 px-1 text-sm font-semibold text-foreground">Columns to show</p>
         <ul className="flex flex-col">
           {columns.map((column) => {
             const checked = visibility[column.id] !== false;

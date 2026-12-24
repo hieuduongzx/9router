@@ -32,6 +32,9 @@ const useThemeStore = create(
   )
 );
 
+/** Mirrored by the inline script in app/layout.js, which runs before first paint. */
+export const isConsolePath = (pathname) => /^\/(dashboard|admin)(\/|$)/.test(pathname);
+
 // Apply theme to document
 function applyTheme(theme) {
   if (typeof window === "undefined") return;
@@ -41,7 +44,9 @@ function applyTheme(theme) {
     ? "dark"
     : "light";
 
-  const effectiveTheme = theme === "system" ? systemTheme : theme;
+  // The public pages are designed dark; the choice applies inside the console.
+  const chosen = theme === "system" ? systemTheme : theme;
+  const effectiveTheme = isConsolePath(window.location.pathname) ? chosen : "dark";
 
   if (effectiveTheme === "dark") {
     root.classList.add("dark");

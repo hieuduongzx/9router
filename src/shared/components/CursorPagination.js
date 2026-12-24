@@ -40,7 +40,7 @@ export default function CursorPagination({
 
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6", className)}>
-      <div className="flex items-center gap-4 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-4 text-sm text-muted-foreground">
         <span>
           {count} {count === 1 ? "row" : "rows"}
         </span>
@@ -51,7 +51,7 @@ export default function CursorPagination({
               <select
                 value={pageSize}
                 onChange={(event) => onPageSizeChange(Number(event.target.value))}
-                className="h-8 appearance-none rounded-md border border-input bg-card pl-2.5 pr-7 text-[13px] text-foreground outline-none hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35"
+                className="h-8 appearance-none rounded-md border border-input bg-card pl-2.5 pr-7 text-sm text-foreground outline-none hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/35"
               >
                 {pageSizeOptions.map((size) => (
                   <option key={size} value={size}>{size}</option>
@@ -72,7 +72,7 @@ export default function CursorPagination({
           <span className="flex items-center gap-1 max-sm:hidden">
             {pages.map((item, index) =>
               item === "…" ? (
-                <span key={`gap-${index}`} aria-hidden className="px-1 text-[13px] text-muted-foreground">…</span>
+                <span key={`gap-${index}`} aria-hidden className="px-1 text-sm text-muted-foreground">…</span>
               ) : (
                 <Button
                   key={item}

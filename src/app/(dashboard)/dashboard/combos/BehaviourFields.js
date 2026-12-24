@@ -45,7 +45,7 @@ export default function BehaviourFields({ routedModels, thinkingMode, onThinking
           disabled={disabled}
           className="sm:max-w-sm"
         />
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <span>{thinkingModeMeta(thinkingMode).description}</span> <span>A level set by the client always wins.</span>
         </p>
         {thinkingMode === "none" && profile.cannotDisable > 0 ? (
@@ -63,7 +63,7 @@ export default function BehaviourFields({ routedModels, thinkingMode, onThinking
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold">Capabilities</h3>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               Shown on the Models page and in <code className="font-mono">/v1/models</code>. They come from the members unless you change them.
             </p>
           </div>
@@ -82,7 +82,7 @@ export default function BehaviourFields({ routedModels, thinkingMode, onThinking
                 <Icon name={icon} aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 <label htmlFor={`capability-${key}`} className="min-w-0 flex-1 cursor-pointer text-sm">
                   <span className="block font-medium">{label}</span>
-                  {overridden ? <span className="block text-[13px] text-muted-foreground">Changed by you</span> : null}
+                  {overridden ? <span className="block text-sm text-muted-foreground">Changed by you</span> : null}
                 </label>
                 <Switch id={`capability-${key}`} checked={enabled} disabled={disabled} onCheckedChange={(next) => setCapability(key, next)} />
               </li>

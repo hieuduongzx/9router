@@ -87,9 +87,9 @@ export function SmartPolicyFields({ policy, threshold, onChange, disabled = fals
               <span className="min-w-0">
                 <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-foreground">
                   {item.title}
-                  {item.note ? <span className="text-[13px] font-normal text-muted-foreground">{item.note}</span> : null}
+                  {item.note ? <span className="text-sm font-normal text-muted-foreground">{item.note}</span> : null}
                 </span>
-                <span className="mt-0.5 block text-[13px] text-muted-foreground">{item.description}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{item.description}</span>
               </span>
             </label>
             {item.id === "custom" && selected ? (

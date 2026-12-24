@@ -22,7 +22,7 @@ export default function GlobalError({ error, reset }) {
           <button
             type="button"
             onClick={() => (typeof reset === "function" ? reset() : globalThis.location.reload())}
-            className="h-11 rounded-md bg-primary px-6 text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            className="h-11 rounded-md bg-primary px-6 text-base font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
           >
             Try again
           </button>

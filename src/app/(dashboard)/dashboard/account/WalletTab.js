@@ -68,7 +68,7 @@ function TopupRow({ topup, state, onPay }) {
         <p className="font-semibold">
           {formatCents(topup.creditCents)} <span className="font-normal text-muted-foreground">({formatVnd(topup.amountVnd)})</span>
         </p>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <code className="font-mono" data-i18n-skip="true">{topup.invoiceNumber}</code>, {formatDateTime(topup.createdAt)}
         </p>
       </div>
@@ -143,9 +143,9 @@ export default function WalletTab({ isAdmin }) {
   if (!wallet) {
     return failure || (
       <div role="status" aria-label="Loading wallet" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)]">
-        <Skeleton className="h-44 rounded-xl" />
-        <Skeleton className="h-80 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl lg:col-span-2" />
+        <Skeleton className="h-44 rounded-lg" />
+        <Skeleton className="h-80 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg lg:col-span-2" />
       </div>
     );
   }
@@ -157,7 +157,7 @@ export default function WalletTab({ isAdmin }) {
   const waiting = open.filter((row) => row.state === "waiting");
   const closed = open.filter((row) => row.state !== "waiting");
 
-  let note = "Each call is charged at the model's published rate.";
+  let note = "Each call is charged at the model's published rate, rounded up to a cent.";
   if (wallet.balanceCents <= 0) {
     note = isAdmin ? "Administrator keys keep working without a balance." : "Calls are refused until you add credit.";
   }
@@ -172,7 +172,7 @@ export default function WalletTab({ isAdmin }) {
       </div>
 
       {open.length ? (
-        <section aria-labelledby="open-topups" className="rounded-xl border bg-card px-5 py-4 sm:px-6">
+        <section aria-labelledby="open-topups" className="rounded-lg border bg-card px-5 py-4 sm:px-6">
           <h2 id="open-topups" className="text-base font-semibold">Unfinished top-ups</h2>
           {waiting.length ? (
             <ul className="divide-y">
@@ -194,7 +194,7 @@ export default function WalletTab({ isAdmin }) {
                 <span>Older attempts</span>&nbsp;({closed.length})
                 <ChevronDown aria-hidden className="ml-1 size-4 transition-transform duration-150 group-open:rotate-180" />
               </summary>
-              <p className="text-[13px] text-muted-foreground">No credit was added for these. A late transfer is still credited if its message matches.</p>
+              <p className="text-sm text-muted-foreground">No credit was added for these. A late transfer is still credited if its message matches.</p>
               <ul className="divide-y">
                 {closed.map(({ topup, state }) => <TopupRow key={topup.id} topup={topup} state={state} />)}
               </ul>
@@ -203,7 +203,7 @@ export default function WalletTab({ isAdmin }) {
         </section>
       ) : null}
 
-      <section aria-labelledby="wallet-history" className="overflow-hidden rounded-xl border bg-card">
+      <section aria-labelledby="wallet-history" className="overflow-hidden rounded-lg border bg-card">
         <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-4 sm:px-6">
           <div>
             <h2 id="wallet-history" className="text-base font-semibold">History</h2>
@@ -233,8 +233,8 @@ export default function WalletTab({ isAdmin }) {
                     <TableRow key={entry.id}>
                       <TableCell className="max-w-80 whitespace-normal">
                         <span className="block font-semibold">{label}</span>
-                        {detail ? <span className="block text-[13px] text-muted-foreground">{detail}</span> : null}
-                        <span className="block text-[13px] text-muted-foreground sm:hidden">{formatDateTime(entry.createdAt)}</span>
+                        {detail ? <span className="block text-sm text-muted-foreground">{detail}</span> : null}
+                        <span className="block text-sm text-muted-foreground sm:hidden">{formatDateTime(entry.createdAt)}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-sm:hidden">{formatDateTime(entry.createdAt)}</TableCell>
                       <TableCell numeric className="font-semibold">

@@ -249,14 +249,14 @@ export default function AddApiKeyModal({
             <Label htmlFor="bulk-keys">One per line</Label>
             <Textarea
               id="bulk-keys"
-              className="max-h-80 min-h-36 resize-y font-mono text-[13px]"
+              className="max-h-80 min-h-36 resize-y font-mono text-sm"
               placeholder={bulk.example}
               spellCheck={false}
               value={bulkText}
               disabled={saving}
               onChange={(event) => setBulkText(event.target.value)}
             />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               <span>Write each line as</span> <code className="font-mono">{bulk.format}</code>
               <span>. Without a name, one is made up for you.</span>
             </p>
@@ -274,7 +274,7 @@ export default function AddApiKeyModal({
 
             {provider === "commandcode" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">
-                <p className="min-w-0 text-[13px] text-muted-foreground">Signed in to the Command Code CLI on this server? Use that key.</p>
+                <p className="min-w-0 text-sm text-muted-foreground">Signed in to the Command Code CLI on this server? Use that key.</p>
                 <Button size="sm" variant="outline" onClick={importFromCli} loading={detecting} disabled={saving}>Import from CLI</Button>
               </div>
             ) : null}
@@ -311,12 +311,12 @@ export default function AddApiKeyModal({
                   </Button>
                 </div>
                 {isCookie && (authHint || website) ? (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {authHint ? <span>{authHint}</span> : null}{" "}
                     {website ? <a href={website} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">Open the site</a> : null}
                   </p>
                 ) : null}
-                {provider === "xai" ? <p className="text-[13px] text-muted-foreground">A key from console.x.ai. Grok Build uses its own sign-in.</p> : null}
+                {provider === "xai" ? <p className="text-sm text-muted-foreground">A key from console.x.ai. Grok Build uses its own sign-in.</p> : null}
                 <div className="flex items-center gap-3">
                   <Button size="sm" variant="outline" onClick={check} loading={checking && !saving} disabled={!credentialReady() || saving}>Check</Button>
                   {checkBadge}
