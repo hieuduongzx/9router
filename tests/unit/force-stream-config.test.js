@@ -89,6 +89,7 @@ vi.mock("../../open-sse/translator/concerns/prefetch.js", () => ({
 }));
 
 vi.mock("../../open-sse/handlers/chatCore/requestDetail.js", () => ({
+  createDetailId: vi.fn(() => "detail-id"),
   buildRequestDetail: vi.fn((detail) => detail),
   extractRequestConfig: vi.fn((body, stream) => ({ body, stream })),
 }));

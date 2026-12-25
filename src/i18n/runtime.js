@@ -3,9 +3,12 @@
 import { DEFAULT_LOCALE } from "./config";
 import { getPreferredLocale } from "./preference";
 import { createPatternTranslator } from "./patterns";
+import { translateDate } from "./dates";
 
 let translationMap = {};
 let translatePattern = () => null;
+let translateAttributePattern = () => null;
+const toLocalDate = (text) => (currentLocale === "en" ? null : translateDate(text, currentLocale));
 let currentLocale = DEFAULT_LOCALE;
 let reloadCallbacks = [];
 const translationCache = new Map();
@@ -15,7 +18,8 @@ let observer = null;
 // Load translation map once per locale
 async function loadTranslations(locale) {
   await loadTranslationMap(locale);
-  translatePattern = createPatternTranslator(translationMap);
+  translatePattern = createPatternTranslator(translationMap, { date: toLocalDate });
+  translateAttributePattern = createPatternTranslator(translationMap, { date: toLocalDate, forAttributes: true });
 }
 
 async function loadTranslationMap(locale) {
@@ -62,12 +66,15 @@ export const TRANSLATABLE_ATTRIBUTES = ["placeholder", "title", "aria-label", "a
 const ATTRIBUTE_STATE = Symbol("i18nAttributeOriginals");
 
 // Translate text - exported for use in components
-export function translate(text) {
+export function translate(text, { attribute = false } = {}) {
   if (!text || typeof text !== "string") return text;
   const core = text.trim();
   if (!core) return text;
   if (currentLocale === "en") return text;
-  const hit = translationMap[core] || translatePattern(core);
+  const hit = translationMap[core]
+    || translatePattern(core)
+    || (attribute && translateAttributePattern(core))
+    || toLocalDate(core);
   if (!hit) return text;
   const start = text.indexOf(core);
   return text.slice(0, start) + hit + text.slice(start + core.length);
@@ -88,12 +95,12 @@ function processAttribute(element, name) {
   const state = element[ATTRIBUTE_STATE] || (element[ATTRIBUTE_STATE] = {});
 
   const original = state[name];
-  const isOurTranslation = original != null && current === translate(original);
+  const isOurTranslation = original != null && current === translate(original, { attribute: true });
   if (original == null || (current !== original && !isOurTranslation)) {
     state[name] = current;
   }
 
-  const translated = translate(state[name]);
+  const translated = translate(state[name], { attribute: true });
   if (translated !== current) element.setAttribute(name, translated);
 }
 

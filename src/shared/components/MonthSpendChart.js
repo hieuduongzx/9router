@@ -4,6 +4,7 @@ import PropTypes from "prop-types";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { CHART_GRID, CHART_TICK } from "@/shared/utils/chartTheme";
+import { cn } from "@/shared/utils/cn";
 import ChartTooltip from "./ChartTooltip";
 
 const AXIS = 44;
@@ -19,10 +20,21 @@ function axisTicks(top) {
   return Array.from({ length: Math.ceil(top / step) + 1 }, (_, index) => Number((index * step).toPrecision(6)));
 }
 
-/** Evenly spread dates, dropping any that would touch "Today" or the last day. */
+/**
+ * Evenly spread dates, dropping any that would touch "Today" or the last day.
+ * A phone fits fewer, so there the gap has to be wider.
+ */
+const DATE_GAP = 3;
+const PHONE_GAP = 8;
 function dateMarks(day, days) {
-  const gap = 3;
-  return [1, 7, 13, 19, 25].filter((mark) => Math.abs(mark - day) >= gap && days - mark >= gap);
+  let shownOnPhone = -PHONE_GAP;
+  return [1, 7, 13, 19, 25]
+    .filter((mark) => Math.abs(mark - day) >= DATE_GAP && days - mark >= DATE_GAP)
+    .map((mark) => {
+      const phone = Math.abs(mark - day) >= PHONE_GAP - 1 && days - mark >= PHONE_GAP && mark - shownOnPhone >= PHONE_GAP;
+      if (phone) shownOnPhone = mark;
+      return { mark, phone };
+    });
 }
 
 function Swatch({ className, dashed, children }) {
@@ -82,11 +94,11 @@ export default function MonthSpendChart({ data, budgetUsd = null, height = 210 }
       </div>
 
       <div aria-hidden className="relative h-6 rounded-sm border bg-card text-[11px] font-medium leading-[22px] text-muted-foreground">
-        {dateMarks(day, days).map((mark) => (
-          <span key={mark} className="absolute -translate-x-1/2 whitespace-nowrap max-sm:hidden" style={{ left: at(mark) }}>{month} {mark}</span>
+        {dateMarks(day, days).map(({ mark, phone }) => (
+          <span key={mark} className={cn("absolute -translate-x-1/2 whitespace-nowrap", !phone && "max-sm:hidden")} style={{ left: at(mark) }}>{`${month} ${mark}`}</span>
         ))}
         <span className="absolute -translate-x-1/2 text-foreground" style={{ left: at(Math.min(Math.max(day, 2), days - 1)) }}>Today</span>
-        {days - day >= 3 ? <span className="absolute right-1.5 whitespace-nowrap">{month} {days}</span> : null}
+        {days - day >= DATE_GAP ? <span className={cn("absolute right-1.5 whitespace-nowrap", days - day < PHONE_GAP && "max-sm:hidden")}>{`${month} ${days}`}</span> : null}
       </div>
 
       <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs text-muted-foreground">

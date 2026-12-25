@@ -41,18 +41,18 @@ export function buildDetailReport(detail, providerName) {
     "=== Router2k request detail ===",
     `id           : ${detail.id || "—"}`,
     `time         : ${detail.timestamp || "—"}`,
-    `provider     : ${providerName || detail.providerName || detail.provider || "—"}${
-      detail.provider && (providerName || detail.providerName) && detail.provider !== (providerName || detail.providerName)
+    ...(detail.provider ? [`provider     : ${providerName || detail.providerName || detail.provider}${
+      (providerName || detail.providerName) && detail.provider !== (providerName || detail.providerName)
         ? ` (${detail.provider})`
         : ""
-    }`,
+    }`] : []),
     `model        : ${detail.model || "—"}`,
     `thinking     : request ${formatRequestReasoning(detail.reasoning?.request)} / upstream ${formatRequestReasoning(detail.reasoning?.upstream)}`,
     `mode         : ${request.stream === true ? "stream" : request.stream === false ? "sync" : "—"}`,
     `status       : ${detail.status || "—"}`,
     `latency      : ttft ${formatDuration(detail.latency?.ttft)} / total ${formatDuration(detail.latency?.total)}`,
     `tokens       : in ${getInputTokens(tokens)} (cached ${getCachedTokens(tokens)}, cacheCreate ${getCacheCreationTokens(tokens)}) / out ${tokens.completion_tokens || tokens.output_tokens || 0}`,
-    `cost         : total ${formatExactMoney(detail.cost)} (in ${formatExactMoney(detail.costInput)} / out ${formatExactMoney(detail.costOutput)})`,
+    `cost         : total ${formatExactMoney(detail.listedCost ?? detail.cost)}${detail.charge != null ? `, charged ${formatExactMoney(detail.charge)}` : ""} (in ${formatExactMoney(detail.costInput)} / out ${formatExactMoney(detail.costOutput)})`,
   ];
 
   if (detail.account?.username || detail.account?.apiKeyName || detail.apiKeyName) {
@@ -170,6 +170,7 @@ function TokenTable({ detail }) {
   const input = getInputTokens(tokens);
   const output = getOutputTokens(tokens);
   const cached = getCachedTokens(tokens);
+  const charged = detail.charge != null;
   const rows = [
     { label: "Input", tokens: input, cost: detail.costInput },
     // Always listed, even at zero: "read nothing from cache" is the fact people check for.
@@ -198,10 +199,16 @@ function TokenTable({ detail }) {
       </tbody>
       <tfoot>
         <tr className="border-t border-border font-semibold">
-          <th scope="row" className="py-2 text-left">Total</th>
+          <th scope="row" className="py-2 text-left">{charged ? "Total at listed rates" : "Total"}</th>
           <td className="py-2 text-right">{formatCount(input + output)}</td>
-          <td className="py-2 text-right">{formatExactMoney(detail.cost)}</td>
+          <td className="py-2 text-right">{formatExactMoney(detail.listedCost ?? detail.cost)}</td>
         </tr>
+        {charged ? (
+          <tr className="font-semibold">
+            <th scope="row" colSpan={2} className="pb-2 text-left">Charged, rounded up to the cent</th>
+            <td className="pb-2 text-right">{formatExactMoney(detail.charge)}</td>
+          </tr>
+        ) : null}
       </tfoot>
     </table>
   );
@@ -304,6 +311,14 @@ export default function RequestDetailDrawer({
   );
 }
 
+/** Shown when the provider's own message is not available to the reader. */
+function failureAdvice(status) {
+  if (status === 429) return "The model was busy. Nothing was charged. Wait a moment, or try another model.";
+  if (status === 499) return "Your app closed the connection before the model answered. Nothing was charged.";
+  if (status >= 400 && status < 500) return "The model refused the request as it was sent. Nothing was charged. Check its size and parameters.";
+  return "The model did not answer. Nothing was charged. Try again, or use another model.";
+}
+
 function DetailBody({ detail, providerName, showProviderDetails, copied, copy }) {
   const failed = ["failed", "rateLimited"].includes(getStatusTone(detail.status).key);
   const streamed = detail.request?.stream;
@@ -314,6 +329,8 @@ function DetailBody({ detail, providerName, showProviderDetails, copied, copy })
   // Account history returns payloads as `{ redacted: true }`; only the admin detail route carries them.
   const redacted = Boolean(detail.request?.redacted);
   const pxpipe = detail.pxpipe;
+  // The account list outlives the per-request record that timing comes from.
+  const trimmed = detail.reasoning === null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -324,16 +341,18 @@ function DetailBody({ detail, providerName, showProviderDetails, copied, copy })
         </div>
         <p className="mt-3 break-words text-xl font-semibold tracking-[-0.01em] text-foreground">{detail.model || "Unknown model"}</p>
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <Figure label="Cost" value={formatExactMoney(detail.cost)} />
+          {detail.charge != null
+            ? <Figure label="Charged" value={formatExactMoney(detail.charge)} />
+            : <Figure label="Cost" value={formatExactMoney(detail.cost)} />}
           <Figure label="Duration" value={formatDuration(detail.latency?.total)} />
           <Figure label="First token" value={detail.latency?.ttft > 0 ? formatDuration(detail.latency.ttft) : "—"} />
           <Figure label="Tokens" value={formatCount(getInputTokens(detail.tokens) + getOutputTokens(detail.tokens))} />
         </dl>
-        {failed && error ? (
+        {failed ? (
           <Alert variant="destructive" className="mt-5">
             <CircleX aria-hidden />
             <AlertTitle>{errorCode ? `The provider answered ${errorCode}` : "The request failed"}</AlertTitle>
-            <AlertDescription><p className="break-words">{toText(error)}</p></AlertDescription>
+            <AlertDescription><p className="break-words">{error ? toText(error) : failureAdvice(errorCode)}</p></AlertDescription>
           </Alert>
         ) : null}
       </div>
@@ -341,17 +360,22 @@ function DetailBody({ detail, providerName, showProviderDetails, copied, copy })
       <Section title="Route">
         <dl className="divide-y divide-border border-y border-border">
           {detail.publicModel && detail.publicModel !== detail.model ? <Row label="Model requested">{detail.publicModel}</Row> : null}
-          <Row label="Model used">{detail.model || "—"}</Row>
+          <Row label={detail.publicModel && detail.publicModel !== detail.model ? "Model used" : "Model"}>{detail.model || "—"}</Row>
           {showProviderDetails ? <Row label="Provider">{providerName}</Row> : null}
           {showProviderDetails && detail.connectionId ? (
             <Row label="Provider account"><code className="font-mono text-xs">{detail.connectionId}</code></Row>
           ) : null}
           {keyName ? <Row label="API key">{keyName}</Row> : null}
           {detail.account?.username ? <Row label="Account">{detail.account.username}</Row> : null}
-          <Row label="Mode">{mode}</Row>
-          <Row label="Thinking requested">{formatRequestReasoning(detail.reasoning?.request, "Not set")}</Row>
-          <Row label="Thinking sent to provider">{formatRequestReasoning(detail.reasoning?.upstream, "Not set")}</Row>
+          {trimmed ? null : (
+            <>
+              <Row label="Mode">{mode}</Row>
+              <Row label="Thinking requested">{formatRequestReasoning(detail.reasoning?.request, "Not set")}</Row>
+              <Row label="Thinking sent to provider">{formatRequestReasoning(detail.reasoning?.upstream, "Not set")}</Row>
+            </>
+          )}
         </dl>
+        {trimmed ? <p className="mt-2 text-sm text-muted-foreground">Timing and thinking are kept for the most recent requests only.</p> : null}
         <p className="mt-2 text-sm text-muted-foreground">
           When a route falls back to another provider, each attempt is logged as its own request.
         </p>

@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { getRequestDetails } from "@/lib/usageDb";
+import { getAccountRequests } from "@/lib/usageDb";
 import { getApiKeys, getUserById } from "@/lib/localDb";
 import { getDashboardAccount } from "@/lib/auth/dashboardSession";
 
 /**
  * GET /api/usage/request-details
+ * Every call on the account's keys, without prompts or replies. The account itself
+ * sees the route it called and what it was charged; an administrator who passes
+ * userId also sees the provider behind each call.
+ *
  * Query parameters: page, pageSize (1-100), provider, model, connectionId, status,
  * startDate, endDate, userId (admin only), apiKeyId
  */
@@ -76,26 +80,9 @@ export async function GET(request) {
     }
     filter.apiKeys = scopedKeys.map((key) => key.key);
     
-    const result = await getRequestDetails(filter);
+    filter.accountView = !userId;
 
-    // Redact conversation payloads: the stored details include full request
-    // bodies (user prompts, tool calls) and provider responses. Returning them
-    // wholesale lets any dashboard-authenticated user (or, if requireLogin is
-    // disabled, anyone) read every user's conversation history. Keep the
-    // metadata (model, tokens, latency, status) but drop message content.
-    const redactedDetails = (result.details || []).map((d) => {
-      const redacted = { ...d };
-      for (const key of ["request", "providerRequest", "providerResponse", "response"]) {
-        if (redacted[key] !== undefined) {
-          redacted[key] = key === "request" && typeof d.request?.stream === "boolean"
-            ? { redacted: true, stream: d.request.stream }
-            : { redacted: true };
-        }
-      }
-      return redacted;
-    });
-
-    return NextResponse.json({ ...result, details: redactedDetails });
+    return NextResponse.json(await getAccountRequests(filter));
   } catch (error) {
     console.error("[API] Failed to get request details:", error);
     return NextResponse.json(

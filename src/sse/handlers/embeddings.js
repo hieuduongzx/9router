@@ -145,6 +145,7 @@ export async function handleEmbeddings(request) {
           apiKey,
           endpoint: url.pathname,
           tokens: usage,
+          requestedModel: modelStr,
           status: "success",
         }).catch(() => {});
       }

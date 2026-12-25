@@ -12,6 +12,8 @@ export async function GET(request) {
   try {
     const owner = await getDashboardAccount(request);
     if (!owner) return NextResponse.json({ error: "Account login required" }, { status: 403 });
+    // Which providers serve a route is not something its callers get to see.
+    if (owner.role !== "admin") return NextResponse.json({ providers: [] });
     const keys = await getApiKeys(owner.id);
 
     // Query DISTINCT provider column directly — avoids parsing every row's
@@ -21,10 +23,7 @@ export async function GET(request) {
     });
 
     const nodeMap = {};
-    if (owner.role === "admin") {
-      const providerNodes = await getProviderNodes();
-      for (const node of providerNodes) nodeMap[node.id] = node.name;
-    }
+    for (const node of await getProviderNodes()) nodeMap[node.id] = node.name;
 
     const providers = providerIds.map(providerId => {
       let name = providerId;

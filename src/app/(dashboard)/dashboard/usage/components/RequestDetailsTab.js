@@ -33,6 +33,8 @@ function toRow(detail) {
     output: getOutputTokens(detail.tokens),
     durationMs: detail.latency?.total,
     cost: detail.cost,
+    // An administrator looking at an account gets listed-rate costs, with the provider.
+    charged: !detail.provider,
     mode: stream === true ? "stream" : stream === false ? "sync" : "",
     source: detail,
   };
@@ -49,18 +51,21 @@ function csvCell(value) {
 }
 
 function downloadCsv(details) {
-  const header = ["time", "model", "provider", "api_key", "status", "input_tokens", "cached_tokens", "output_tokens", "latency_ms", "cost_usd", "request_id"];
+  // Only an administrator looking at an account is sent the provider.
+  const withProvider = details.some((detail) => detail.provider);
+  const header = ["time", "model", ...(withProvider ? ["provider"] : []), "api_key", "status", "input_tokens", "cached_tokens", "output_tokens", "latency_ms", "listed_cost_usd", "charged_usd", "request_id"];
   const rows = details.map((detail) => [
     new Date(detail.timestamp).toISOString(),
     detail.model || "",
-    detail.providerName || detail.provider || "",
+    ...(withProvider ? [detail.providerName || detail.provider || ""] : []),
     detail.apiKeyName || "",
     detail.status || "",
     getInputTokens(detail.tokens),
     getCachedTokens(detail.tokens),
     getOutputTokens(detail.tokens),
     Number.isFinite(Number(detail.latency?.total)) ? Math.round(detail.latency.total) : "",
-    Number.isFinite(detail.cost) ? detail.cost : "",
+    Number.isFinite(detail.listedCost) ? detail.listedCost : "",
+    Number.isFinite(detail.charge) ? detail.charge : "",
     detail.id || "",
   ]);
   const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
@@ -207,10 +212,10 @@ export default function RequestDetailsTab({
         />
       ) : !loading && details.length === 0 ? (
         <EmptyState
-          title={activeCount ? "No request matches these filters" : "No request details in this period"}
+          title={activeCount ? "No request matches these filters" : "No requests in this period"}
           description={activeCount
             ? "Clear the filters or pick a longer time range."
-            : "Only the most recent requests keep their details, and only while request logging is on for this server."}
+            : "Send a request with one of your keys, or pick a longer time range."}
           action={activeCount ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : null}
         />
       ) : (
@@ -242,7 +247,7 @@ export default function RequestDetailsTab({
         detail={selectedDetail}
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        showProviderDetails={false}
+        showProviderDetails={Boolean(selectedDetail?.provider)}
         onPrev={hasPrev ? () => setSelectedDetail(details[activeIndex - 1]) : undefined}
         onNext={hasNext ? () => setSelectedDetail(details[activeIndex + 1]) : undefined}
         hasPrev={hasPrev}

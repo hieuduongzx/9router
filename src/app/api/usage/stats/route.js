@@ -51,6 +51,8 @@ export async function GET(request) {
     const stats = await getUsageStats(period, {
       apiKeyFilter,
       forceHistory: systemScope || keyId !== null,
+      // Providers, connections and live traffic belong to the system view only.
+      accountView: !(systemScope && owner.role === "admin"),
     });
     return NextResponse.json(stats);
   } catch (error) {

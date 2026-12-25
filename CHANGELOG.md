@@ -1,6 +1,11 @@
 # Unreleased (Router2k)
 
 ## Security
+- **Account usage API**: ordinary accounts could read which providers and
+  connections serve the gateway (including connection names and emails) and
+  other accounts' requests in progress, from `/api/usage/stats`,
+  `/api/usage/request-details` and `/api/usage/providers`. These now return only
+  what the account called and paid. `scope=system` stays administrator-only
 - **Token saver**: only an administrator can set the compression service address
   (`headroomUrl`). Any signed-in account could set it before, which let that
   account make the server send requests to an internal address. Addresses that
@@ -57,6 +62,20 @@
   customer balances next to what needs attention
 - **Model routes**: a full-height editor with members, behaviour and price;
   reorder by drag, buttons or menu; search, filters and bulk actions on the list
+- **Usage figures match the balance**: Home, Usage, Logs, the month forecast and
+  spend alerts now add up what each call took from the balance (whole cents,
+  rounded up). They showed the lower listed-rate cost before. Request details
+  show both. Key limits still count at listed rates, and billing is unchanged
+- **Logs are complete**: every call on the account's keys, failures included.
+  Before, only the last calls of the whole server were listed
+- **Route names**: usage, logs and the public ranking show the route that was
+  called, not the upstream model behind it
+- **Vietnamese**: dates, ages and button labels are translated
+- **Public site**: `robots.txt`, `sitemap.xml`, link preview titles, and a 404
+  page in the public style
+- **Phones**: switches, checkboxes and copy buttons have a 36px touch area
+- **Model routes table**: one line per route, published routes first, and
+  unpublished ones dimmed in their own group
 - **Model picker**: one searchable picker for routes, CLI tools and media, with
   multi-select and typing a model ID by hand
 - **Vietnamese**: the rebuilt interface is translated, including server error

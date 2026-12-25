@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
 import { getDashboardAccount } from "@/lib/auth/dashboardSession";
-import { getApiKeyPeriodUsage, getApiKeys } from "@/lib/db/index.js";
+import { getAccountCharges, getApiKeys } from "@/lib/db/index.js";
 import { getUserSettings, updateUserSettings } from "@/lib/db/repos/userSettingsRepo";
+import { limitPeriodBounds } from "@/shared/utils/keyLimits";
 import { normalizeSpendAlerts, validateSpendAlerts } from "@/shared/utils/spendAlerts";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +11,10 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const reply = (body, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
 
-/** What the account's own keys spent since the first of the month, in USD. */
+/** What the account's own keys took from its balance since the first of the month, in USD. */
 async function monthSpend(userId) {
   const keys = await getApiKeys(userId);
-  const usage = await Promise.all(keys.map((key) => getApiKeyPeriodUsage(key.key, "monthly")));
-  return usage.reduce((sum, row) => sum + (Number(row.cost) || 0), 0);
+  return getAccountCharges(keys.map((key) => key.key), limitPeriodBounds("monthly").start);
 }
 
 async function present(userId, alerts) {

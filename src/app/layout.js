@@ -32,6 +32,9 @@ export const metadata = {
   icons: {
     icon: "/favicon.svg",
   },
+  // Pages supply their own title and description; link previews reuse those.
+  openGraph: { type: "website", siteName: "Router2k" },
+  twitter: { card: "summary" },
 };
 
 export const viewport = {

@@ -5,6 +5,8 @@ import { getMeta, setMeta } from "../helpers/metaStore.js";
 import { getCachedTokens, getCacheCreationTokens, getInputTokens } from "../../../shared/utils/requestTokens.js";
 import { providerLabel } from "../../../shared/utils/providerLabel.js";
 import { normalizeUsageStatus, statusBucketClause, toIsoOrNull } from "../helpers/statusBuckets.js";
+import { createRouteNamer } from "../helpers/routeNames.js";
+import { CHARGED_USD_SQL, chargedUsd } from "../../../shared/utils/usageCharge.js";
 
 export { USAGE_STATUS_BUCKETS } from "../helpers/statusBuckets.js";
 
@@ -352,7 +354,8 @@ export async function getActiveRequests() {
   return { activeRequests, recentRequests, errorProvider };
 }
 
-function buildRecentRequests(rows) {
+/** `every` keeps failed and repeated calls, for a list that has to match the account's log. */
+function buildRecentRequests(rows, { every = false } = {}) {
   const seen = new Set();
   const recent = [];
   for (const row of rows) {
@@ -363,7 +366,7 @@ function buildRecentRequests(rows) {
     const completionTokens = tokens.completion_tokens || tokens.output_tokens || 0;
 
     // Distinct image requests often have identical or missing token counts.
-    if (!IMAGE_GENERATION_ENDPOINT.test(row.endpoint)) {
+    if (!every && !IMAGE_GENERATION_ENDPOINT.test(row.endpoint)) {
       if (promptTokens === 0 && completionTokens === 0) continue;
       const minute = timestamp ? timestamp.slice(0, 16) : "";
       const key = `${model}|${provider}|${promptTokens}|${completionTokens}|${minute}`;
@@ -379,6 +382,19 @@ function buildRecentRequests(rows) {
     if (recent.length === RECENT_REQUEST_LIMIT) break;
   }
   return recent;
+}
+
+/**
+ * What links a row to the call the client made: the route name they asked for and
+ * the id of the stored request detail. `requestedModel` is for callers whose price
+ * must not depend on the route name.
+ */
+function requestMeta(entry) {
+  const publicModel = entry.publicModel || entry.requestedModel;
+  return {
+    ...(typeof publicModel === "string" ? { publicModel: publicModel.slice(0, 200) } : {}),
+    ...(entry.detailId ? { detailId: entry.detailId } : {}),
+  };
 }
 
 export async function saveRequestUsage(entry) {
@@ -428,7 +444,7 @@ export async function saveRequestUsage(entry) {
           entry.timestamp, entry.provider || null, entry.model || null,
           entry.connectionId || null, entry.apiKey || null, entry.endpoint || null,
           promptTokens, completionTokens, entry.cost || 0, entry.status || "ok",
-          stringifyJson(tokens), stringifyJson({}),
+          stringifyJson(tokens), stringifyJson(requestMeta(entry)),
         ]
       );
 
@@ -522,6 +538,7 @@ export async function saveRequestFailure(entry = {}) {
           status,
           stringifyJson({}),
           stringifyJson({
+            ...requestMeta(entry),
             failure: true,
             statusCode: Number(entry.statusCode) || null,
             message: typeof entry.message === "string" ? entry.message.slice(0, 500) : null,
@@ -929,8 +946,11 @@ function usageStart(period) {
   return start.toISOString();
 }
 
-/** Per-key totals. `ownerUserId` confines the result to one account's keys. */
-export async function getKeyUsage(period = "7d", keyId = null, ownerUserId = null) {
+/**
+ * Per-key totals. `ownerUserId` confines the result to one account's keys;
+ * `charged` counts what the balance paid instead of listed-rate cost.
+ */
+export async function getKeyUsage(period = "7d", keyId = null, ownerUserId = null, { charged = false } = {}) {
   const db = await getAdapter();
   const conds = [];
   const params = [usageStart(period)];
@@ -941,7 +961,7 @@ export async function getKeyUsage(period = "7d", keyId = null, ownerUserId = nul
     `SELECT k.id AS keyId, k.name AS keyName, COUNT(h.id) AS requests,
             COALESCE(SUM(h.promptTokens), 0) AS promptTokens,
             COALESCE(SUM(h.completionTokens), 0) AS completionTokens,
-            COALESCE(SUM(h.cost), 0) AS cost, MAX(h.timestamp) AS lastUsed
+            COALESCE(SUM(${charged ? CHARGED_USD_SQL("h.cost") : "h.cost"}), 0) AS cost, MAX(h.timestamp) AS lastUsed
      FROM apiKeys k
      LEFT JOIN usageHistory h ON h.apiKey = k.key AND h.timestamp >= ?
      ${conds.length ? `WHERE ${conds.join(" AND ")}` : ""}
@@ -951,12 +971,44 @@ export async function getKeyUsage(period = "7d", keyId = null, ownerUserId = nul
 }
 
 /**
+ * Rows as their account sees them: the route it called instead of the upstream
+ * model, no provider or connection, and the charge instead of the listed cost.
+ */
+async function createAccountView() {
+  const routeName = await createRouteNamer();
+  return (row) => ({ ...row, model: routeName(row), provider: null, connectionId: null, cost: chargedUsd(row.cost) });
+}
+
+/** An allowlist: whatever is added to the stats later stays internal until named here. */
+function toAccountStats(stats) {
+  const withoutProvider = (rows) => Object.fromEntries(
+    Object.entries(rows).map(([key, { provider, ...row }]) => [key, row]),
+  );
+  return {
+    totalRequests: stats.totalRequests,
+    totalPromptTokens: stats.totalPromptTokens,
+    totalCompletionTokens: stats.totalCompletionTokens,
+    totalCachedTokens: stats.totalCachedTokens,
+    totalCost: stats.totalCost,
+    byStatus: stats.byStatus,
+    byModel: withoutProvider(stats.byModel),
+    byApiKey: withoutProvider(stats.byApiKey),
+    byEndpoint: withoutProvider(stats.byEndpoint),
+    last10Minutes: stats.last10Minutes,
+    recentRequests: stats.recentRequests.map(({ provider, ...row }) => row),
+  };
+}
+
+/**
  * @param {string|object|null} [options] a key id (upstream contract: unknown id returns null),
- *   or `{ apiKeyFilter, forceHistory }` where apiKeyFilter follows buildApiKeyClause.
+ *   or `{ apiKeyFilter, forceHistory, accountView }` where apiKeyFilter follows buildApiKeyClause
+ *   and accountView returns only what the owner of those keys may see.
  */
 export async function getUsageStats(period = "all", options = {}) {
   const keyId = typeof options === "string" ? options : null;
   let apiKeyFilter = keyId === null ? options?.apiKeyFilter ?? null : null;
+  const accountView = keyId === null && options?.accountView === true ? await createAccountView() : null;
+  const view = (rows) => (accountView ? rows.map(accountView) : rows);
   const db = await getAdapter();
 
   const [{ getProviderConnections }, { getApiKeys }, { getProviderNodes }] = await Promise.all([
@@ -992,16 +1044,16 @@ export async function getUsageStats(period = "all", options = {}) {
   // raw secret must never travel to the browser as an object key.
   const apiKeyBucketId = (key, model, provider) =>
     `${apiKeyMap[key.trim()]?.id ?? maskApiKey(key)}|${model}|${provider || "unknown"}`;
-  const pending = selected ? { byAccount: {}, byModel: {} } : pendingRequests;
+  const pending = selected || accountView ? { byAccount: {}, byModel: {} } : pendingRequests;
 
   // recentRequests from live history (last 100 entries enough for 20 deduped)
   if (selected) apiKeyFilter = selected.key;
   const recentAk = buildApiKeyClause(apiKeyFilter, { leadingAnd: false });
   const recentRows = db.all(
-    `SELECT timestamp, provider, model, endpoint, tokens, status FROM usageHistory ${recentAk.clause ? `WHERE ${recentAk.clause}` : ""} ORDER BY id DESC LIMIT ${recentAk.clause ? 200 : 100}`,
+    `SELECT timestamp, provider, model, endpoint, tokens, status${accountView ? ", meta" : ""} FROM usageHistory ${recentAk.clause ? `WHERE ${recentAk.clause}` : ""} ORDER BY id DESC LIMIT ${recentAk.clause ? 200 : 100}`,
     recentAk.params,
   );
-  const recentRequests = buildRecentRequests(recentRows);
+  const recentRequests = buildRecentRequests(view(recentRows), { every: Boolean(accountView) });
 
   const stats = {
     totalRequests: 0,
@@ -1044,7 +1096,7 @@ export async function getUsageStats(period = "all", options = {}) {
     `SELECT timestamp, promptTokens, completionTokens, cost FROM usageHistory WHERE timestamp >= ? AND timestamp <= ?${last10Ak.clause}`,
     [tenMinutesAgo.toISOString(), now.toISOString(), ...last10Ak.params]
   );
-  for (const r of recent10) {
+  for (const r of view(recent10)) {
     const tt = new Date(r.timestamp).getTime();
     const minuteStart = Math.floor(tt / 60000) * 60000;
     if (bucketMap[minuteStart]) {
@@ -1060,6 +1112,7 @@ export async function getUsageStats(period = "all", options = {}) {
   // When an API key filter is active, always aggregate from usageHistory.
   const DAILY_SUMMARY_PERIODS = new Set(["7d", "30d", "60d", "all"]);
   const useDailySummary = !apiKeyFilter
+    && !accountView
     && options?.forceHistory !== true
     && DAILY_SUMMARY_PERIODS.has(period);
 
@@ -1200,11 +1253,11 @@ export async function getUsageStats(period = "all", options = {}) {
     }
     const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
     const filtered = db.all(
-      `SELECT timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, tokens FROM usageHistory${where}`,
+      `SELECT timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, tokens${accountView ? ", meta" : ""} FROM usageHistory${where}`,
       params
     );
 
-    for (const r of filtered) {
+    for (const r of view(filtered)) {
       const tokens = parseJson(r.tokens, {}) || {};
       const promptTokens = tokens.prompt_tokens || tokens.input_tokens || r.promptTokens || 0;
       const completionTokens = tokens.completion_tokens || tokens.output_tokens || r.completionTokens || 0;
@@ -1296,7 +1349,7 @@ export async function getUsageStats(period = "all", options = {}) {
   }
 
   attachQualityAndUserStats(stats, db, period, apiKeyFilter, apiKeyMap);
-  return stats;
+  return accountView ? toAccountStats(stats) : stats;
 }
 
 /**
@@ -1321,31 +1374,13 @@ export async function getModelRanking(period = "7d", options = {}) {
   const db = await getAdapter();
   const sort = options.sort === "tokens" ? "tokens" : "requests";
 
-  // Map a member model (e.g. "provider/model") onto the public combo name when
-  // that model belongs to a combo — the leaderboard should rank the route the
-  // client called ("gemini"), not the upstream provider id ("xxx/gemini").
-  let comboByModel = new Map();
-  try {
-    const { getCombos } = await import("./combosRepo.js");
-    const combos = await getCombos();
-    for (const combo of combos || []) {
-      for (const member of combo.models || []) {
-        const raw = String(typeof member === "string" ? member : (member?.model || member?.id || "")).trim();
-        if (!raw) continue;
-        // First combo wins; a model in two combos keeps the first mapping.
-        if (!comboByModel.has(raw)) comboByModel.set(raw, combo.name);
-      }
-    }
-  } catch { /* ranking still works without combos */ }
-
-  const displayNameFor = (rawModel) => {
-    const raw = String(rawModel || "unknown");
-    return comboByModel.get(raw) || raw;
-  };
+  // The leaderboard ranks the route the client called ("gemini"), not the
+  // upstream model behind it.
+  const routeName = await createRouteNamer();
 
   const acc = new Map();
-  const bucketFor = (rawModel) => {
-    const key = displayNameFor(rawModel);
+  const bucketFor = (row) => {
+    const key = routeName(row);
     let entry = acc.get(key);
     if (!entry) {
       entry = {
@@ -1370,7 +1405,7 @@ export async function getModelRanking(period = "7d", options = {}) {
       const day = parseJson(dr.data, {});
       for (const [mk, m] of Object.entries(day.byModel || {})) {
         const rawModel = m.rawModel || mk.split("|")[0];
-        const entry = bucketFor(rawModel);
+        const entry = bucketFor({ model: rawModel });
         entry.requests += m.requests || 0;
         entry.promptTokens += m.promptTokens || 0;
         entry.completionTokens += m.completionTokens || 0;
@@ -1395,12 +1430,13 @@ export async function getModelRanking(period = "7d", options = {}) {
   }
   const histWhere = histConds.length ? `WHERE ${histConds.join(" AND ")}` : "";
   const histRows = db.all(
-    `SELECT timestamp, model, promptTokens, completionTokens, cost, tokens
+    `SELECT timestamp, model, promptTokens, completionTokens, cost, tokens, meta
        FROM usageHistory ${histWhere}`,
     histParams,
   );
   for (const r of histRows) {
-    const entry = bucketFor(r.model || "unknown");
+    // Rollups have no called name, so whole-day windows group by the model alone.
+    const entry = bucketFor(DAILY_SUMMARY_PERIODS.has(period) ? { model: r.model } : r);
 
     if (!DAILY_SUMMARY_PERIODS.has(period)) {
       const tokens = parseJson(r.tokens, {}) || {};
@@ -1736,7 +1772,7 @@ export async function getSystemUsageOverview(period = "today") {
   };
 }
 
-function queryHistoryChartRows(db, startIso, apiKeyFilter) {
+function queryHistoryChartRows(db, startIso, apiKeyFilter, accountView) {
   const conds = [];
   const params = [];
   if (startIso) {
@@ -1749,10 +1785,11 @@ function queryHistoryChartRows(db, startIso, apiKeyFilter) {
     params.push(...historyAk.params);
   }
   const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
-  return db.all(
-    `SELECT timestamp, provider, model, promptTokens, completionTokens, cost, apiKey FROM usageHistory${where}`,
+  const rows = db.all(
+    `SELECT timestamp, provider, model, promptTokens, completionTokens, cost, apiKey${accountView ? ", meta" : ""} FROM usageHistory${where}`,
     params
   );
+  return accountView ? rows.map(accountView) : rows;
 }
 
 function buildBucketsFromRows(rows, startTime, endTime, bucketCount, bucketMs, labelFn, clampLast = false) {
@@ -1777,9 +1814,11 @@ function buildBucketsFromRows(rows, startTime, endTime, bucketCount, bucketMs, l
 /**
  * Per-bucket time series for the selected period: overall requests/tokens/cost,
  * plus a top-N "by model" breakdown (t_/c_/r_ prefixed keys) for stacked series.
+ * `accountView` works as in getUsageStats.
  */
 export async function getChartData(period = "7d", options = {}) {
   const apiKeyFilter = options.apiKeyFilter ?? null;
+  const accountView = options.accountView === true ? await createAccountView() : null;
   const db = await getAdapter();
   const now = Date.now();
   const hourLabel = (ts) => new Date(ts).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -1792,13 +1831,13 @@ export async function getChartData(period = "7d", options = {}) {
     startOfDay.setHours(0, 0, 0, 0);
     const startTime = startOfDay.getTime();
     const endTime = startTime + bucketCount * bucketMs;
-    const rows = queryHistoryChartRows(db, new Date(startTime).toISOString(), apiKeyFilter);
+    const rows = queryHistoryChartRows(db, new Date(startTime).toISOString(), apiKeyFilter, accountView);
     const buckets = buildBucketsFromRows(rows, startTime, endTime, bucketCount, bucketMs, hourLabel);
     return finalizeChartBuckets(buckets);
   }
 
   if (period === "all") {
-    const rows = queryHistoryChartRows(db, null, apiKeyFilter);
+    const rows = queryHistoryChartRows(db, null, apiKeyFilter, accountView);
     if (rows.length === 0) return { points: [], series: [] };
     const minTs = Math.min(...rows.map((r) => new Date(r.timestamp).getTime()));
     const startOfMinDay = new Date(minTs);
@@ -1826,7 +1865,7 @@ export async function getChartData(period = "7d", options = {}) {
     startTime = firstDay.getTime();
   }
   const labelFn = daily ? dayLabel : hourLabel;
-  const rows = queryHistoryChartRows(db, new Date(startTime).toISOString(), apiKeyFilter);
+  const rows = queryHistoryChartRows(db, new Date(startTime).toISOString(), apiKeyFilter, accountView);
   const buckets = buildBucketsFromRows(rows, startTime, now + 1, bucketCount, bucketMs, labelFn, true);
   return finalizeChartBuckets(buckets);
 }

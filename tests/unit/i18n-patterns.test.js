@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
+import { translateDate } from "@/i18n/dates.js";
 import { createPatternTranslator } from "@/i18n/patterns.js";
 
 const vi = JSON.parse(fs.readFileSync(new URL("../../public/i18n/literals/vi.json", import.meta.url), "utf8"));
@@ -26,6 +27,23 @@ describe("translations of text built around a value", () => {
 
   it("translates a value that has its own entry", () => {
     expect(createPatternTranslator({ "Failed: {}": "Lỗi: {}", Timeout: "Quá giờ" })("Failed: Timeout")).toBe("Lỗi: Quá giờ");
+  });
+
+  it("writes ages and dates the way the reader's language does", () => {
+    expect(translate("5m ago")).toBe("5 phút trước");
+    expect(translate("3d")).toBe("3 ngày");
+    expect(translateDate("Dec 24, 2026", "vi")).toBe("24 thg 12, 2026");
+    expect(translateDate("Dec 24, 09:05 PM", "vi")).toBe("24 thg 12, 21:05");
+    expect(translateDate("May 5", "vi")).toBe("5 thg 5");
+    for (const text of ["Decide 24", "May", "Mar-a 12", "24/12/2026"]) expect(translateDate(text, "vi")).toBeNull();
+    const dated = createPatternTranslator({ "Expires {}": "Hết hạn {}" }, { date: (text) => translateDate(text, "vi") });
+    expect(dated("Expires Dec 24, 2026")).toBe("Hết hạn 24 thg 12, 2026");
+  });
+
+  it("uses label patterns for attributes only", () => {
+    const label = createPatternTranslator(vi, { forAttributes: true });
+    expect(label("Copy gpt-5")).toBe("Sao chép gpt-5");
+    expect(translate("Copy gpt-5")).toBeNull();
   });
 
   it("names the reasoning levels, not the balance state", () => {

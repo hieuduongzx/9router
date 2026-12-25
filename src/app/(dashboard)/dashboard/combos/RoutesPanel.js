@@ -22,11 +22,20 @@ import RouteTestResult from "./RouteTestResult";
 const SORTS = [
   { value: "brand", label: "Sort by brand" },
   { value: "name", label: "Sort by name" },
-  { value: "published", label: "Published first" },
 ];
 
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
 const lower = (value) => String(value || "").toLowerCase();
+
+function GroupHeading({ label }) {
+  return (
+    <TableRow className="bg-muted/60 hover:bg-muted/60">
+      <TableHead colSpan={8} scope="rowgroup" className="h-8 font-medium text-foreground">{label}</TableHead>
+    </TableRow>
+  );
+}
+
+GroupHeading.propTypes = { label: PropTypes.string.isRequired };
 
 export default function RoutesPanel({ data, context, tests, onTest, onEdit, onCreate }) {
   const { routes, publishedIds, brands, strategies, defaultStrategy, canEditPricing } = data;
@@ -57,8 +66,10 @@ export default function RoutesPanel({ data, context, tests, onTest, onEdit, onCr
       return !needle || [route.name, route.modelProvider, ...(route.models || [])].some((value) => lower(value).includes(needle));
     });
     return list.sort((a, b) => {
+      // What clients can call comes first; the chosen order applies inside each group.
+      const group = Number(publishedIds.has(b.id)) - Number(publishedIds.has(a.id));
+      if (group) return group;
       if (sort === "brand") return lower(a.modelProvider).localeCompare(lower(b.modelProvider)) || byName(a, b);
-      if (sort === "published") return Number(publishedIds.has(b.id)) - Number(publishedIds.has(a.id)) || byName(a, b);
       return byName(a, b);
     });
   }, [routes, publishedIds, query, status, brand, sort]);
@@ -76,6 +87,8 @@ export default function RoutesPanel({ data, context, tests, onTest, onEdit, onCr
   const selected = routes.filter((route) => selectedIds.has(route.id));
   const allVisible = visible.length > 0 && visible.every((route) => selectedIds.has(route.id));
   const filtered = Boolean(query.trim()) || status !== "all" || brand !== "all";
+  const visiblePublished = visible.filter((route) => publishedIds.has(route.id)).length;
+  const grouped = visiblePublished > 0 && visiblePublished < visible.length;
   const publishedCount = routes.filter((route) => publishedIds.has(route.id)).length;
 
   const runBulk = async (work) => {
@@ -184,17 +197,19 @@ export default function RoutesPanel({ data, context, tests, onTest, onEdit, onCr
               <TableHead>Route</TableHead>
               <TableHead className="max-md:hidden">Order</TableHead>
               <TableHead className="max-md:hidden">Routing</TableHead>
-              <TableHead className="max-xl:hidden">Capabilities</TableHead>
+              <TableHead className="max-[1400px]:hidden">Capabilities</TableHead>
               <TableHead numeric className="max-md:hidden" title="Input and output, US dollars per million tokens">Rate in / out</TableHead>
               <TableHead className="max-md:px-1">Published</TableHead>
               <TableHead className="max-md:pl-0 max-md:pr-2"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((route) => {
+            {visible.map((route, index) => {
               const test = tests[route.id];
               return (
                 <Fragment key={route.id}>
+                  {grouped && index === 0 ? <GroupHeading label={`Published ${visiblePublished}`} /> : null}
+                  {grouped && index === visiblePublished ? <GroupHeading label={`Off ${visible.length - visiblePublished}`} /> : null}
                   <RouteRow
                     route={route}
                     brand={brands.find((item) => lower(item.name) === lower(route.modelProvider))}

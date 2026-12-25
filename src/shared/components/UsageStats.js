@@ -45,12 +45,12 @@ function useBreakdownSort() {
   return { sortBy, sortOrder, onSort };
 }
 
-function Totals({ totals }) {
+function Totals({ totals, system }) {
   const { promptTokens, completionTokens, cachedTokens, failed } = totals;
   const hasSplit = promptTokens !== undefined;
   return (
     <div className="tile-grid grid-cols-2 lg:grid-cols-4">
-      <StatTile label="Cost" value={formatMoney(totals.cost)} sub="Estimated" />
+      <StatTile label="Cost" value={formatMoney(totals.cost)} sub={system ? "At listed rates" : "Each call rounds up to the cent"} />
       <StatTile
         label="Requests"
         value={formatCount(totals.requests)}
@@ -72,7 +72,7 @@ function Totals({ totals }) {
   );
 }
 
-Totals.propTypes = { totals: PropTypes.object.isRequired };
+Totals.propTypes = { totals: PropTypes.object.isRequired, system: PropTypes.bool };
 
 /**
  * The usage report: one filter row, four figures, the trend, and what it went
@@ -156,7 +156,7 @@ export default function UsageStats({
           {loading ? (
             <Skeleton className="h-[132px] rounded-lg max-lg:h-[260px]" />
           ) : report.totals ? (
-            <Totals totals={report.totals} />
+            <Totals totals={report.totals} system={system} />
           ) : (
             <Alert>
               <AlertTitle>No totals for this model in a custom range</AlertTitle>

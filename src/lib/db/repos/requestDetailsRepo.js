@@ -126,7 +126,7 @@ function requestThinking(body) {
   return intent;
 }
 
-function getReasoningMetadata(detail) {
+export function getReasoningMetadata(detail) {
   return detail.reasoning || {
     request: requestThinking(detail.request),
     upstream: requestThinking(detail.providerRequest),
@@ -255,7 +255,7 @@ function attachProviderName(detail, nodeNames) {
 }
 
 /** `{ [nodeId]: name }` for custom provider nodes; empty when unavailable. */
-async function loadProviderNodeNames() {
+export async function loadProviderNodeNames() {
   try {
     const { getProviderNodes } = await import("./nodesRepo.js");
     const names = {};

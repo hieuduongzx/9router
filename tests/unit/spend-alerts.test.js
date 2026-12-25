@@ -9,7 +9,7 @@ vi.mock("@/lib/db/index.js", async (importOriginal) => {
   // Only replace what the module really exports, so a wrong import still fails here.
   const fakes = {
     getApiKeys: async (owner) => store.keys[owner] || [],
-    getApiKeyPeriodUsage: async (key) => store.usage[key] || { cost: 0 },
+    getAccountCharges: async (keys) => keys.reduce((sum, key) => sum + (store.usage[key]?.cost || 0), 0),
   };
   return { ...real, ...Object.fromEntries(Object.entries(fakes).filter(([name]) => typeof real[name] === "function")) };
 });

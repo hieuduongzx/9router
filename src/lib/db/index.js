@@ -106,6 +106,7 @@ export {
 export {
   saveRequestDetail, getRequestDetails, getRequestDetailById, getDistinctProviders,
 } from "./repos/requestDetailsRepo.js";
+export { getAccountRequests, getAccountCharges } from "./repos/accountRequestsRepo.js";
 export {
   TOPUP_STATUS, createTopup, getTopupByInvoice, getTopupByWebhookContent, listTopups, settleTopup,
 } from "./repos/topupsRepo.js";

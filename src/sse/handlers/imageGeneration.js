@@ -68,7 +68,7 @@ export async function handleImageGeneration(request) {
     return handleComboChat({
       body,
       models: comboModels,
-      handleSingleModel: (b, m) => handleSingleModelImage(b, m, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint: url.pathname }),
+      handleSingleModel: (b, m) => handleSingleModelImage(b, m, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint: url.pathname, requestedModel: modelStr }),
       log,
       comboName: modelStr,
       comboStrategy,
@@ -76,10 +76,10 @@ export async function handleImageGeneration(request) {
     });
   }
 
-  return handleSingleModelImage(body, modelStr, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint: url.pathname });
+  return handleSingleModelImage(body, modelStr, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint: url.pathname, requestedModel: modelStr });
 }
 
-async function handleSingleModelImage(body, modelStr, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint } = {}) {
+async function handleSingleModelImage(body, modelStr, { wantsStream, binaryOutput, preferredConnectionId, apiKey, endpoint, requestedModel } = {}) {
   const modelInfo = await getModelInfo(modelStr);
   if (!modelInfo.provider) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Invalid model format");
 
@@ -87,7 +87,7 @@ async function handleSingleModelImage(body, modelStr, { wantsStream, binaryOutpu
 
   function recordUsage(tokens = {}, connectionId) {
     return saveRequestUsage({
-      provider, model, connectionId, apiKey: apiKey || undefined, endpoint, tokens, status: "success",
+      provider, model, connectionId, apiKey: apiKey || undefined, endpoint, tokens, status: "success", requestedModel,
     }).catch(() => log.warn("IMAGE", "Failed to save image usage"));
   }
 

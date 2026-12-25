@@ -66,7 +66,7 @@ export function RecentCallsPanel({ requests, href }) {
           <TableBody>
             {requests.map((request, index) => (
               <TableRow key={`${request.timestamp}-${request.model}-${index}`}>
-                <TableCell className="max-w-64 max-sm:max-w-40">
+                <TableCell className="max-w-64 max-sm:max-w-36">
                   <span className="block truncate font-medium" title={request.model}>{request.model || "Unknown"}</span>
                 </TableCell>
                 <TableCell><StatusPill status={request.status} /></TableCell>

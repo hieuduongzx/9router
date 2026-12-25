@@ -2,6 +2,9 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { getAdapter } from "../driver.js";
 import { insertCreditLedgerEntry } from "./creditLedgerRepo.js";
+import { usdCostToCents } from "../../../shared/utils/usageCharge.js";
+
+export { usdCostToCents };
 
 export const USER_ROLES = Object.freeze({
   ADMIN: "admin",
@@ -290,13 +293,6 @@ export async function adjustUserCredit(userId, adjustmentCents, {
     updated = publicUser(rowToUser(db.get("SELECT * FROM users WHERE id = ?", [userId])));
   });
   return updated;
-}
-
-/** Convert USD cost to whole cents, rounding up so tiny usage still bills. */
-export function usdCostToCents(costUsd) {
-  const n = Number(costUsd);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.max(1, Math.ceil(n * 100 - 1e-9));
 }
 
 /**

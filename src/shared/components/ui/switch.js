@@ -25,7 +25,7 @@ function Switch({ className, size = "md", ...props }) {
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer inline-flex shrink-0 cursor-pointer items-center rounded-[5px] border-0 p-0.5 outline-none transition-colors",
+        "touch-target peer inline-flex shrink-0 cursor-pointer items-center rounded-[5px] border-0 p-0.5 outline-none transition-colors",
         "data-[state=checked]:bg-live data-[state=unchecked]:bg-[color-mix(in_oklab,var(--muted-foreground)_45%,var(--card))]",
         "focus-visible:ring-[3px] focus-visible:ring-ring/60",
         "disabled:cursor-not-allowed disabled:opacity-50",

@@ -34,7 +34,7 @@ export async function GET(request) {
     }
 
     const apiKeyFilter = await resolveApiKeyFilter(apiKeyId, owner, systemScope);
-    const data = await getChartData(period, { apiKeyFilter });
+    const data = await getChartData(period, { apiKeyFilter, accountView: !(systemScope && owner.role === "admin") });
     return NextResponse.json(data);
   } catch (error) {
     console.error("[API] Failed to get chart data:", error);

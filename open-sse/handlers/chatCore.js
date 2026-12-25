@@ -16,7 +16,7 @@ import { handleBypassRequest } from "../utils/bypassHandler.js";
 import { trackPendingRequest, appendRequestLog, saveRequestDetail, saveRequestFailure } from "@/lib/usageDb.js";
 import { getExecutor } from "../executors/index.js";
 import { supportsGrokCliReasoningEffort } from "../config/grokCli.js";
-import { buildRequestDetail, extractRequestConfig } from "./chatCore/requestDetail.js";
+import { buildRequestDetail, createDetailId, extractRequestConfig } from "./chatCore/requestDetail.js";
 import { handleForcedSSEToJson } from "./chatCore/sseToJsonHandler.js";
 import { handleNonStreamingResponse } from "./chatCore/nonStreamingHandler.js";
 import { handleStreamingResponse, buildOnStreamComplete } from "./chatCore/streamingHandler.js";
@@ -456,8 +456,9 @@ export async function handleChatCore({ body, modelInfo, credentials, accountChan
   } catch (error) {
     pending?.finish(true);
     appendRequestLog({ model, provider, connectionId, status: `FAILED ${error.name === "AbortError" ? 499 : HTTP_STATUS.BAD_GATEWAY}` }).catch(() => { });
+    const detailId = createDetailId();
     saveRequestDetail(buildRequestDetail({
-      provider, model, connectionId, apiKey,
+      provider, model, connectionId, apiKey, publicModel: clientRawRequest?.body?.model,
       latency: { ttft: 0, total: Date.now() - requestStartTime },
       tokens: { prompt_tokens: 0, completion_tokens: 0 },
       request: extractRequestConfig(body, stream),
@@ -465,11 +466,12 @@ export async function handleChatCore({ body, modelInfo, credentials, accountChan
       response: { error: error.message || String(error), status: error.name === "AbortError" ? 499 : 502, thinking: null },
       pxpipe: pxpipeSummary,
       status: "error"
-    })).catch(() => { });
+    }, { id: detailId })).catch(() => { });
     // usageHistory is what the success-rate readouts group on, and it only ever
     // saw successful requests before this call existed.
     saveRequestFailure({
-      provider, model, connectionId, apiKey,
+      provider, model, connectionId, apiKey, detailId,
+      publicModel: clientRawRequest?.body?.model,
       endpoint: clientRawRequest?.endpoint || null,
       statusCode: error.name === "AbortError" ? 499 : HTTP_STATUS.BAD_GATEWAY,
       message: error.message || String(error),
@@ -542,8 +544,9 @@ export async function handleChatCore({ body, modelInfo, credentials, accountChan
     const { statusCode, message, resetsAtMs } = await parseUpstreamError(providerResponse, executor)
       .finally(() => pending?.finish(true));
     appendRequestLog({ model, provider, connectionId, status: `FAILED ${statusCode}` }).catch(() => { });
+    const detailId = createDetailId();
     saveRequestDetail(buildRequestDetail({
-      provider, model, connectionId, apiKey,
+      provider, model, connectionId, apiKey, publicModel: clientRawRequest?.body?.model,
       latency: { ttft: 0, total: Date.now() - requestStartTime },
       tokens: { prompt_tokens: 0, completion_tokens: 0 },
       request: extractRequestConfig(body, stream),
@@ -551,9 +554,10 @@ export async function handleChatCore({ body, modelInfo, credentials, accountChan
       response: { error: message, status: statusCode, thinking: null },
       pxpipe: pxpipeSummary,
       status: "error"
-    })).catch(() => { });
+    }, { id: detailId })).catch(() => { });
     saveRequestFailure({
-      provider, model, connectionId, apiKey,
+      provider, model, connectionId, apiKey, detailId,
+      publicModel: clientRawRequest?.body?.model,
       endpoint: clientRawRequest?.endpoint || null,
       statusCode, message,
     }).catch(() => { });

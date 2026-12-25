@@ -78,7 +78,7 @@ describe("Image usage persistence", () => {
     const result = await generate("cx/gpt-6-sol-image", { stream });
     expect(await result.text()).toContain(image);
     expect(mocks.saveRequestUsage).toHaveBeenCalledExactlyOnceWith({
-      provider: "codex", model: "gpt-6-sol-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
+      provider: "codex", model: "gpt-6-sol-image", requestedModel: "cx/gpt-6-sol-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
       tokens: { prompt_tokens: 321, completion_tokens: 654, total_tokens: 975, cached_tokens: 111, reasoning_tokens: 22 },
       status: "success",
     });
@@ -104,7 +104,7 @@ describe("Image usage persistence", () => {
     if (nested) expect((await result.json()).data).toEqual([{ b64_json: image }]);
     else expect(await result.text()).toBe("image");
     expect(mocks.saveRequestUsage).toHaveBeenCalledExactlyOnceWith({
-      provider: "antigravity", model: "gemini-3.1-flash-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
+      provider: "antigravity", model: "gemini-3.1-flash-image", requestedModel: "ag/gemini-3.1-flash-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
       tokens: { prompt_tokens: 7, completion_tokens: 20, total_tokens: 27 }, status: "success",
     });
   });
@@ -115,7 +115,7 @@ describe("Image usage persistence", () => {
       const result = await generate("ag/gemini-3.1-flash-image");
       expect(result.ok).toBe(true);
       expect(mocks.saveRequestUsage).toHaveBeenCalledExactlyOnceWith({
-        provider: "antigravity", model: "gemini-3.1-flash-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
+        provider: "antigravity", model: "gemini-3.1-flash-image", requestedModel: "ag/gemini-3.1-flash-image", connectionId: "connection-a", apiKey: "client-key", endpoint,
         tokens: {}, status: "success",
       });
     },
@@ -132,7 +132,7 @@ describe("Image usage persistence", () => {
     const result = await generate("sdwebui/local");
     expect((await result.json()).data).toHaveLength(2);
     expect(mocks.saveRequestUsage).toHaveBeenCalledExactlyOnceWith({
-      provider: "sdwebui", model: "local", apiKey: "client-key", endpoint, tokens: {}, status: "success",
+      provider: "sdwebui", model: "local", requestedModel: "sdwebui/local", apiKey: "client-key", endpoint, tokens: {}, status: "success",
     });
   });
 

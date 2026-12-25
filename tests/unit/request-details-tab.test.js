@@ -25,6 +25,14 @@ let tempDir;
 let db;
 let adapter;
 
+/** The account list is read from usageHistory; a detail alone is not a call. */
+function saveCall({ id, provider, model, apiKey }) {
+  adapter.run(
+    `INSERT INTO usageHistory(timestamp, provider, model, apiKey, status, tokens, meta) VALUES(?, ?, ?, ?, 'ok', '{}', ?)`,
+    [new Date().toISOString(), provider, model, apiKey, JSON.stringify({ detailId: id })],
+  );
+}
+
 async function saveDetail(detail) {
   await db.saveRequestDetail(detail);
   await new Promise((r) => setTimeout(r, 120));
@@ -533,11 +541,13 @@ describe("API route contract — validation boundary", () => {
       password: "password-admin",
     });
     const adminKey = await db.createApiKey("Admin usage", "machine-admin-usage", adminOwner.id);
+    saveCall({ id: "admin-own-detail", provider: "openai", model: "admin-model", apiKey: adminKey.key });
     await saveDetail({
       id: "admin-own-detail", apiKey: adminKey.key, provider: "openai", model: "admin-model",
       status: "ok", tokens: {}, request: { stream: false, reasoning_effort: "high", messages: [{ content: "private-thinking-prompt" }] },
       providerRequest: { reasoning: { effort: "medium" }, input: [{ content: "private-thinking-prompt" }] }, response: {},
     });
+    saveCall({ id: "admin-foreign-detail", provider: "openai", model: "foreign-model", apiKey: "sk-admin-foreign" });
     await saveDetail({
       id: "admin-foreign-detail", apiKey: "sk-admin-foreign", provider: "openai", model: "foreign-model",
       status: "ok", tokens: {}, request: {}, response: {},
@@ -564,10 +574,12 @@ describe("API route contract — validation boundary", () => {
       password: "password-owner",
     });
     const ownKey = await db.createApiKey("Own details", "machine-own", owner.id);
+    saveCall({ id: "route-owned", provider: "openai", model: "owned-model", apiKey: ownKey.key });
     await saveDetail({
       id: "route-owned", apiKey: ownKey.key, provider: "openai", model: "owned-model",
       status: "ok", tokens: {}, request: {}, response: {},
     });
+    saveCall({ id: "route-foreign", provider: "openai", model: "foreign-model", apiKey: "sk-foreign-route" });
     await saveDetail({
       id: "route-foreign", apiKey: "sk-foreign-route", provider: "openai", model: "foreign-model",
       status: "ok", tokens: {}, request: {}, response: {},
@@ -593,6 +605,7 @@ describe("API route contract — validation boundary", () => {
       password: "password-target",
     });
     const targetKey = await db.createApiKey("Target details", "machine-target", target.id);
+    saveCall({ id: "route-target-user", provider: "openai", model: "target-model", apiKey: targetKey.key });
     await saveDetail({
       id: "route-target-user", apiKey: targetKey.key, provider: "openai", model: "target-model",
       status: "ok", tokens: {}, request: {}, response: {},

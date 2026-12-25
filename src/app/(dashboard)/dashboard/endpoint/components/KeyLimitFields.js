@@ -115,6 +115,9 @@ export default function KeyLimitFields({ value, onChange, idPrefix }) {
               />
             </div>
             <p className="text-sm text-muted-foreground">At the limit, calls with this key are refused until the count starts over.</p>
+            {value.mode === "usd" ? (
+              <p className="text-sm text-muted-foreground">Counted at listed rates, before each call is rounded up to the cent.</p>
+            ) : null}
           </>
         ) : null}
       </div>

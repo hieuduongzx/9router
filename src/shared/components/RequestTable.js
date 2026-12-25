@@ -14,13 +14,16 @@ import {
   TableRow,
 } from "@/shared/components/ui/table";
 import StatusPill from "./StatusPill";
-import { formatCount, formatDateTime, formatDuration, formatRequestCost } from "./usageFormat";
+import { formatCount, formatDateTime, formatDuration, formatMoney, formatRequestCost } from "./usageFormat";
 
 function shortId(value) {
   const id = String(value || "");
   if (!id) return "—";
   return id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
+
+/** Charges are whole cents; listed-rate costs need the extra decimals. */
+const showCost = (row) => (row.charged ? formatMoney(row.cost) : formatRequestCost(row.cost));
 
 function Cell({ id, row }) {
   switch (id) {
@@ -53,7 +56,7 @@ function Cell({ id, row }) {
       return formatDuration(row.durationMs);
     case "cost":
     case "credits":
-      return formatRequestCost(row.cost);
+      return showCost(row);
     case "mode":
       return row.mode || "—";
     case "trace":
@@ -78,7 +81,7 @@ const CELL_CLASS = {
 /**
  * The request list used by Usage, an account's page, and Activity. Rows arrive
  * already normalised: `{ id, time, account, email, apiKey, model, provider,
- * status, input, cached, cacheWrite, output, durationMs, cost, mode, source }`.
+ * status, input, cached, cacheWrite, output, durationMs, cost, charged, mode, source }`.
  * `source` is handed back to `onOpen`. Phones get a stacked list, not a clipped table.
  */
 export default function RequestTable({ rows, columns, loading = false, busyId, onOpen, caption }) {
@@ -109,7 +112,7 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
                 <span className="mt-0.5 block text-sm text-muted-foreground">{formatDateTime(row.time)}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1.5">
-                <span className="text-sm font-semibold">{formatRequestCost(row.cost)}</span>
+                <span className="text-sm font-semibold">{showCost(row)}</span>
                 <StatusPill status={row.status} />
               </span>
             </button>

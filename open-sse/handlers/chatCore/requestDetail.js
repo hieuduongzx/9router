@@ -94,6 +94,11 @@ export function extractUsageFromResponse(responseBody) {
   return null;
 }
 
+/** Shared by a request's detail record and its usage row, so one can be found from the other. */
+export function createDetailId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
+
 export function buildRequestDetail(base, overrides = {}) {
   return {
     provider: base.provider || "unknown",
@@ -132,7 +137,7 @@ export function formatDoneLine({ usage, latency }) {
   return `DONE ${latency?.total ?? 0}ms${ttftStr} · ${inStr} · OUT ${outTok}`;
 }
 
-export function saveUsageStats({ provider, model, tokens, connectionId, apiKey, endpoint, publicModel = null, label = "USAGE", silent = false }) {
+export function saveUsageStats({ provider, model, tokens, connectionId, apiKey, endpoint, publicModel = null, detailId = null, label = "USAGE", silent = false }) {
   if (!tokens || typeof tokens !== "object") return;
 
   const inTokens = tokens.input_tokens ?? tokens.prompt_tokens ?? 0;
@@ -162,6 +167,7 @@ export function saveUsageStats({ provider, model, tokens, connectionId, apiKey, 
     apiKey: apiKey || undefined,
     endpoint: endpoint || null,
     // Public model id the client asked for — lets billing prefer the route's own price.
-    publicModel: publicModel || null
+    publicModel: publicModel || null,
+    detailId
   }).catch(() => {});
 }

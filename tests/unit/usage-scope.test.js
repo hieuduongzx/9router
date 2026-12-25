@@ -46,6 +46,7 @@ describe("usage statistics scope", () => {
     expect(mocks.getUsageStats).toHaveBeenCalledWith("all", {
       apiKeyFilter: ["owned-key"],
       forceHistory: false,
+      accountView: true,
     });
   });
 
@@ -56,6 +57,7 @@ describe("usage statistics scope", () => {
     expect(mocks.getUsageStats).toHaveBeenCalledWith("7d", {
       apiKeyFilter: null,
       forceHistory: true,
+      accountView: false,
     });
   });
 
@@ -67,6 +69,7 @@ describe("usage statistics scope", () => {
     expect(mocks.getUsageStats).toHaveBeenCalledWith("7d", {
       apiKeyFilter: "__none__",
       forceHistory: true,
+      accountView: true,
     });
   });
 });

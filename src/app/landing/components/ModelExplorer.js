@@ -72,7 +72,7 @@ function ModelRow({ model, picked, full, onPick, copied, onCopy }) {
           onClick={() => onCopy(model.id, model.id)}
           aria-label={`Copy model ID ${model.id}`}
           title="Copy model ID"
-          className="shrink-0 rounded-xs p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+          className="touch-target shrink-0 rounded-xs p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
         >
           {copied === model.id ? <Check className="text-success" /> : <Copy />}
         </button>

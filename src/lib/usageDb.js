@@ -5,5 +5,5 @@ export {
   saveRequestUsage, saveRequestFailure, getUsageHistory, getUsageStats, getKeyUsage, getSystemUsageOverview, getChartData,
   getUsageByOwner, getUsageFacets, USAGE_STATUS_BUCKETS,
   appendRequestLog, getRecentLogs, getRequestLogsPage,
-  saveRequestDetail, getRequestDetails, getRequestDetailById,
+  saveRequestDetail, getRequestDetails, getRequestDetailById, getAccountRequests,
 } from "@/lib/db/index.js";

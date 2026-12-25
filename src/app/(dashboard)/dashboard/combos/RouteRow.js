@@ -29,28 +29,35 @@ import { thinkingOptionsFor } from "./BehaviourFields";
 import { STRATEGIES, describeRoute, effectiveStrategy, isPublishable, routerModelStatus, strategyMeta } from "./routeOptions";
 
 const MAX_ICONS = 5;
+// An unpublished route steps back until you point at it or tab into it. The
+// switch and the actions keep full strength, so it can still be turned on.
+const dimmed =
+  "opacity-60 grayscale transition-[opacity,filter] group-hover/route:opacity-100 group-hover/route:grayscale-0 group-focus-within/route:opacity-100 group-focus-within/route:grayscale-0";
 const cellButton =
-  "-mx-2 min-w-0 rounded-md px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60";
+  "-mx-2 min-w-0 rounded-md px-2 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60";
 
-/** Members in the order they are tried, and what is wrong with the first broken one. */
+/** Members in the order they are tried, and what is wrong with the first broken one, on one line. */
 function OrderSummary({ members, problem, skipped }) {
   if (members.length === 0) return <span className="text-sm text-muted-foreground">No members yet</span>;
   const shown = members.slice(0, MAX_ICONS);
   return (
-    <span className="block min-w-0">
-      <span className="flex items-center gap-2">
-        <span className="flex shrink-0 items-center gap-1.5">
-          {shown.map(({ member, info, health }) => (
-            <MemberIcon key={member} info={info} tone={health?.tone} size={20} />
-          ))}
-        </span>
-        {members.length > MAX_ICONS ? <span className="text-sm text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
-        <span className="min-w-0 truncate text-sm text-foreground">{members[0].info.title}</span>
-        {skipped > 0 ? <span className="shrink-0 text-sm text-muted-foreground">{`${skipped} off`}</span> : null}
+    <span
+      className="flex min-w-0 items-center gap-x-2 text-sm max-md:flex-wrap"
+      title={problem ? `${problem.info.providerName || problem.info.title}: ${problem.health.label}` : undefined}
+    >
+      <span className="flex shrink-0 items-center gap-1.5">
+        {shown.map(({ member, info, health }) => (
+          <MemberIcon key={member} info={info} tone={health?.tone} size={18} />
+        ))}
       </span>
+      {members.length > MAX_ICONS ? <span className="text-muted-foreground">{`+${members.length - MAX_ICONS}`}</span> : null}
+      <span className={cn("truncate text-foreground", problem ? "max-w-[70%] shrink-0" : "min-w-0")}>{members[0].info.title}</span>
+      {skipped > 0 ? <span className="shrink-0 text-muted-foreground">{`${skipped} off`}</span> : null}
       {problem ? (
-        <span className={cn("mt-1 block text-sm max-md:whitespace-normal max-md:break-words md:truncate", problem.health.tone === "error" ? "text-destructive" : "text-warning")}>
-          {`${problem.info.providerName || problem.info.title}: ${problem.health.label}`}
+        <span
+          className={cn("min-w-0 max-md:basis-full max-md:truncate md:hidden md:truncate @3xs:md:block", problem.health.tone === "error" ? "text-destructive" : "text-warning")}
+        >
+          {problem.health.label}
         </span>
       ) : null}
     </span>
@@ -68,7 +75,7 @@ function RateValue({ route }) {
 
 RateValue.propTypes = { route: PropTypes.object.isRequired };
 
-function RoutingMenu({ route, routedModels, strategy, saved, connections, onStrategyChange, onThinkingChange }) {
+function RoutingMenu({ className, route, routedModels, strategy, saved, connections, onStrategyChange, onThinkingChange }) {
   const [dialog, setDialog] = useState("");
   const close = () => setDialog("");
   const thinking = thinkingModeMeta(route.thinkingMode);
@@ -79,11 +86,11 @@ function RoutingMenu({ route, routedModels, strategy, saved, connections, onStra
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className={cn(cellButton, "flex items-center gap-2")} aria-label={`Routing for ${route.name}`}>
-          <span className="min-w-0">
-            <span className="block text-sm text-foreground">{strategyMeta(strategy).label}</span>
-            {router && !router.ready ? <span className="block text-sm text-destructive">Router not connected</span> : null}
-            {thinking.value !== "auto" ? <span className="block text-sm text-muted-foreground">{`Thinking: ${thinking.label}`}</span> : null}
+        <DropdownMenuTrigger className={cn(cellButton, "flex items-center gap-2", className)} aria-label={`Routing for ${route.name}`}>
+          <span className="flex min-w-0 flex-col text-sm 2xl:flex-row 2xl:gap-2">
+            <span className="text-foreground">{strategyMeta(strategy).label}</span>
+            {router && !router.ready ? <span className="text-destructive">Router not connected</span> : null}
+            {thinking.value !== "auto" ? <span className="text-muted-foreground">{`Thinking: ${thinking.label}`}</span> : null}
           </span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
@@ -154,6 +161,7 @@ function RoutingMenu({ route, routedModels, strategy, saved, connections, onStra
 }
 
 RoutingMenu.propTypes = {
+  className: PropTypes.string,
   route: PropTypes.object.isRequired,
   routedModels: PropTypes.array.isRequired,
   strategy: PropTypes.string.isRequired,
@@ -191,37 +199,39 @@ export default function RouteRow({
   const caps = getEffectiveComboCapabilities(route);
   const capabilities = MODEL_CAPABILITIES.filter(([key]) => caps[key]).map(([, label]) => label);
   const canPrice = canEditPricing && Boolean(route.pricingTarget);
+  const dim = published ? undefined : dimmed;
   const order = <OrderSummary members={members} problem={problem} skipped={route.models.length - members.length} />;
 
   return (
-    <TableRow data-state={selected ? "selected" : undefined}>
-      <TableCell className="w-10 max-md:pt-6 max-md:align-top">
+    <TableRow data-state={selected ? "selected" : undefined} className="group/route [&>td]:py-1.5">
+      <TableCell className="w-10 max-md:pt-4 max-md:align-top">
         <Checkbox checked={selected} onCheckedChange={onSelect} aria-label={`Select ${route.name}`} />
       </TableCell>
-      <TableCell className="max-w-0 max-md:w-full md:w-[24%]">
-        <button type="button" onClick={() => onEdit("members")} className={cn(cellButton, "flex max-w-full items-center gap-3")}>
-          <LobeProviderIcon iconKey={brand?.iconKey} name={route.modelProvider || route.name} />
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words md:truncate">{route.name}</span>
-            <span className={cn("block truncate text-sm", route.modelProvider ? "text-muted-foreground" : "text-destructive")}>
+      <TableCell className="max-md:max-w-0 max-md:w-full md:w-px 2xl:w-[26%]">
+        <button type="button" onClick={() => onEdit("members")} title={route.modelProvider ? `${route.name}, ${route.modelProvider}` : route.name} className={cn(cellButton, "flex items-center gap-3 max-md:max-w-full", dim)}>
+          <LobeProviderIcon iconKey={brand?.iconKey} name={route.modelProvider || route.name} className="size-6" />
+          <span className="flex min-w-0 text-sm max-md:flex-col md:items-baseline md:gap-2">
+            <span className="min-w-0 font-semibold text-foreground max-md:whitespace-normal max-md:break-words md:max-w-64 md:truncate">{route.name}</span>
+            <span className={cn("truncate md:shrink-0", route.modelProvider ? "text-muted-foreground md:max-2xl:hidden" : "text-destructive")}>
               {route.modelProvider || "No brand"}
             </span>
           </span>
         </button>
-        <div className="mt-1.5 min-w-0 md:hidden">{order}</div>
-        <p className="mt-1.5 text-sm text-muted-foreground md:hidden">
+        <div className={cn("mt-1 min-w-0 md:hidden", dim)}>{order}</div>
+        <p className={cn("mt-1 text-sm text-muted-foreground md:hidden", dim)}>
           <span>{strategyMeta(strategy).label}</span>
           <span aria-hidden>, </span>
           <RateValue route={route} />
         </p>
       </TableCell>
-      <TableCell className="max-w-0 max-md:hidden md:w-[30%]">
-        <button type="button" onClick={() => onEdit("members")} aria-label={`Edit member order of ${route.name}`} className={cn(cellButton, "block max-w-full")}>
+      <TableCell className="max-w-0 max-md:hidden md:w-full 2xl:w-[30%]">
+        <button type="button" onClick={() => onEdit("members")} aria-label={`Edit member order of ${route.name}`} className={cn(cellButton, "@container block w-[calc(100%+1rem)]", dim)}>
           {order}
         </button>
       </TableCell>
       <TableCell className="max-md:hidden">
         <RoutingMenu
+          className={dim}
           route={route}
           routedModels={routedModels}
           strategy={strategy}
@@ -231,8 +241,8 @@ export default function RouteRow({
           onThinkingChange={onThinkingChange}
         />
       </TableCell>
-      <TableCell className="max-xl:hidden">
-        <button type="button" onClick={() => onEdit("behaviour")} title={capabilities.join(", ")} aria-label={`Edit capabilities of ${route.name}`} className={cn(cellButton, "text-sm text-muted-foreground")}>
+      <TableCell className="max-[1400px]:hidden">
+        <button type="button" onClick={() => onEdit("behaviour")} title={capabilities.join(", ")} aria-label={`Edit capabilities of ${route.name}`} className={cn(cellButton, "text-sm text-muted-foreground", dim)}>
           {capabilities.length > 0 ? (
             <>
               <span>{capabilities.slice(0, 2).join(", ")}</span>
@@ -245,11 +255,11 @@ export default function RouteRow({
       </TableCell>
       <TableCell numeric className="text-sm max-md:hidden">
         {canPrice ? (
-          <button type="button" onClick={onEditRate} title={route.pricingSource === "custom" ? "Set by you" : "Default rate"} aria-label={`Edit rate of ${route.name}`} className={cn(cellButton, "text-right")}>
+          <button type="button" onClick={onEditRate} title={route.pricingSource === "custom" ? "Set by you" : "Default rate"} aria-label={`Edit rate of ${route.name}`} className={cn(cellButton, "text-right", dim)}>
             <RateValue route={route} />
           </button>
         ) : (
-          <RateValue route={route} />
+          <span className={dim}><RateValue route={route} /></span>
         )}
       </TableCell>
       <TableCell className="align-middle max-md:px-1 max-md:align-top">
@@ -263,9 +273,9 @@ export default function RouteRow({
         </span>
       </TableCell>
       <TableCell className="text-right max-md:pl-0 max-md:pr-2 max-md:align-top">
-        <span className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="sm" className="max-lg:hidden" disabled={testing || routedModels.length === 0} onClick={onTest} aria-label={`Test ${route.name}`}>
-            {testing ? <LoaderCircle className="animate-spin" /> : <Play />} Test
+        <span className="inline-flex items-center">
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground max-lg:hidden" disabled={testing || routedModels.length === 0} onClick={onTest} title="Test" aria-label={`Test ${route.name}`}>
+            {testing ? <LoaderCircle className="animate-spin" /> : <Play />}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

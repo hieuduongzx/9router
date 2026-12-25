@@ -99,7 +99,7 @@ export default function StatTile({
           />
         </div>
       ) : null}
-      {sub ? <div className="mt-1 truncate text-sm text-muted-foreground">{sub}</div> : null}
+      {sub ? <div className="mt-1 text-sm text-muted-foreground sm:truncate">{sub}</div> : null}
       {chart ? <div className="mt-3 h-10 w-full">{chart}</div> : null}
     </>
   );

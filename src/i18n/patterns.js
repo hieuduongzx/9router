@@ -19,11 +19,15 @@ function compile(source, target) {
  * Translations for text built around a value. `"{n} requests"` matches a number and
  * `"{} is off"` matches anything; values keep their order in the translation. A value
  * that has its own entry ("Last 24 hours") is translated too.
+ *
+ * An entry whose key starts with "@" is for attributes only (see `forAttributes`):
+ * "@Copy {}" may label a button, but must not rewrite a sentence starting with "Copy".
+ * `date` translates values that are dates.
  */
-export function createPatternTranslator(map) {
+export function createPatternTranslator(map, { forAttributes = false, date = () => null } = {}) {
   const patterns = Object.entries(map)
-    .filter(([source]) => /\{n?\}/.test(source))
-    .map(([source, target]) => compile(source, target))
+    .filter(([source]) => /\{n?\}/.test(source) && source.startsWith("@") === forAttributes)
+    .map(([source, target]) => compile(forAttributes ? source.slice(1) : source, target))
     .sort((a, b) => b.weight - a.weight);
   const cache = new Map();
 
@@ -33,7 +37,7 @@ export function createPatternTranslator(map) {
     for (const { regex, target } of patterns) {
       const match = regex.exec(text);
       if (!match) continue;
-      result = target.reduce((out, part, index) => out + (map[match[index]] || match[index]) + part);
+      result = target.reduce((out, part, index) => out + (map[match[index]] || date(match[index]) || match[index]) + part);
       break;
     }
     if (cache.size >= MAX_CACHED) cache.clear();

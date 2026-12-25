@@ -77,7 +77,7 @@ export default function PxpipeClient() {
   return (
     <div className="grid min-w-0 gap-10">
       <PageActions>
-        <Button asChild variant="ghost"><Link href={shellPath("/dashboard/token-saver")}>Token Saver</Link></Button>
+        <Button asChild variant="ghost"><Link href={shellPath("/dashboard/token-saver")}>Token saver</Link></Button>
         <Button type="button" variant="outline" onClick={() => refresh()} disabled={loading}>
           <RefreshCw aria-hidden className={cn(loading && "animate-spin")} />
           <span>Refresh</span>

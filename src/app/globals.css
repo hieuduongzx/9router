@@ -53,7 +53,7 @@
   --destructive-foreground: oklch(1 0 0);
   --success: oklch(0.485 0.115 150);
   --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.525 0.112 68);
+  --warning: oklch(0.505 0.11 68);
   --warning-foreground: oklch(1 0 0);
   --info: oklch(0.5 0.115 240);
   --info-foreground: oklch(1 0 0);
@@ -305,6 +305,21 @@
    ============================================================ */
 
 /* Titles and large figures inside the console. */
+/* Small controls keep their size and get a 36px hit area under a finger. */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: max(100%, 2.25rem);
+      height: max(100%, 2.25rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 @utility font-display {
   font-family: var(--font-display);
   font-weight: 560;

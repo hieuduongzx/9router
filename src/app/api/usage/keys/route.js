@@ -17,7 +17,7 @@ export async function GET(request) {
 
     const systemScope = account.role === "admin"
       && new URL(request.url).searchParams.get("scope") === "system";
-    const result = await getKeyUsage(period, keyId, systemScope ? null : account.id);
+    const result = await getKeyUsage(period, keyId, systemScope ? null : account.id, { charged: !systemScope });
     if (keyId !== null && !result.length) {
       return Response.json({ error: "Unknown keyId" }, { status: 404 });
     }

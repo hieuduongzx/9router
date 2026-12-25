@@ -113,7 +113,7 @@ export default function ConnectSection() {
               {copied === "snippet" ? "Copied" : "Copy"}
             </button>
           </div>
-          <pre className="terminal-block min-h-[17rem] overflow-x-auto border py-5 leading-[1.75]">
+          <pre tabIndex={0} className="terminal-block min-h-[17rem] overflow-x-auto border py-5 leading-[1.75]">
             <code className="block w-max min-w-full">
               {lines.map(([line, changed], index) => (
                 <span key={index} className={changed ? "block border-l-2 border-live bg-live/18 px-5 text-white" : "block border-l-2 border-transparent px-5 text-code-muted"}>

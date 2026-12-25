@@ -148,6 +148,7 @@ export async function handleSystemone(request) {
           connectionId: credentials.connectionId,
           apiKey,
           endpoint: url.pathname,
+          requestedModel: modelStr,
           tokens: {
             ...result.usage,
             total_tokens: result.usage.prompt_tokens + result.usage.completion_tokens,
