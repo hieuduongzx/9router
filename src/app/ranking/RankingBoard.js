@@ -7,6 +7,7 @@ import EmptyState from "@/shared/components/EmptyState";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { CHART_RAMP } from "@/shared/utils/chartTheme";
 import { cn } from "@/shared/utils/cn";
 
 const PERIODS = [
@@ -22,8 +23,7 @@ const SORTS = [
 ];
 
 /** Segments named in the share strip; the rest is one grey block. */
-const STRIP_SHOWN = 5;
-const STRIP_TONES = ["bg-white/85", "bg-white/60", "bg-white/42", "bg-white/28", "bg-white/18"];
+const STRIP_SHOWN = CHART_RAMP.length;
 const COLUMNS = "sm:grid sm:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] sm:items-center sm:gap-x-4 lg:grid-cols-[2rem_minmax(0,1fr)_6rem_6rem_6rem_6.5rem]";
 
 const NUMBER = new Intl.NumberFormat("en-US");
@@ -141,7 +141,7 @@ export default function RankingBoard() {
           </dl>
           <div aria-hidden className="mt-6 flex h-9 gap-0.5 overflow-hidden rounded-md">
             {strip.map((entry, index) => (
-              <span key={entry.name} title={entry.name} className={cn("min-w-1 transition-[flex-grow] duration-300 ease-snappy", STRIP_TONES[index])} style={{ flex: `${entry.share} 1 0` }} />
+              <span key={entry.name} title={entry.name} className="min-w-1 transition-[flex-grow] duration-300 ease-snappy" style={{ backgroundColor: CHART_RAMP[index], flex: `${entry.share} 1 0` }} />
             ))}
             {rest > 0.001 ? <span className="min-w-1 bg-white/8" style={{ flex: `${rest} 1 0` }} /> : null}
           </div>
@@ -163,11 +163,14 @@ export default function RankingBoard() {
                   <span aria-hidden className="absolute inset-y-0 left-0 bg-white/7 transition-[width] duration-300 ease-snappy" style={{ width: `${(value / leaderValue) * 100}%` }} />
                   <div className={cn("relative px-3.5 py-3", COLUMNS)}>
                     <span className="hidden items-center gap-2 font-mono text-xs text-muted-foreground sm:flex">
-                      {index < STRIP_SHOWN ? <span aria-hidden className={cn("size-2 rounded-[2px]", STRIP_TONES[index])} /> : null}
+                      {index < STRIP_SHOWN ? <span aria-hidden className="size-2 rounded-[2px]" style={{ backgroundColor: CHART_RAMP[index] }} /> : null}
                       {model.rank}
                     </span>
                     <span className="flex min-w-0 items-baseline gap-2.5">
-                      <span className="font-mono text-xs text-muted-foreground sm:hidden">{model.rank}</span>
+                      <span className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground sm:hidden">
+                        {index < STRIP_SHOWN ? <span aria-hidden className="size-2 rounded-[2px]" style={{ backgroundColor: CHART_RAMP[index] }} /> : null}
+                        {model.rank}
+                      </span>
                       <span className="truncate font-semibold" title={model.model} data-i18n-skip="true">{model.model}</span>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground max-sm:ml-auto">{share}</span>
                     </span>

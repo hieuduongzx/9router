@@ -40,7 +40,7 @@ export default function LiveSection() {
           const tokens = Number(model.totalTokens) || 0;
           return (
             <li key={model.model} className="relative overflow-hidden rounded-md bg-card">
-              <span aria-hidden className="absolute inset-y-0 left-0 bg-white/12" style={{ width: `${(tokens / top) * 100}%` }} />
+              <span aria-hidden className="absolute inset-y-0 left-0 bg-chip-tokens/15" style={{ width: `${(tokens / top) * 100}%` }} />
               <span className="relative flex h-10 items-center justify-between gap-3 px-3.5 text-sm">
                 <span className="truncate font-medium" data-i18n-skip="true">{model.model}</span>
                 <span className="tabular-nums text-muted-foreground">{((tokens / total) * 100).toFixed(0)}%</span>
@@ -55,7 +55,7 @@ export default function LiveSection() {
           return (
             <li key={model.model} className="flex h-full min-w-0 flex-1 flex-col justify-end">
               <span className="mb-1.5 text-xs tabular-nums text-muted-foreground">{((tokens / total) * 100).toFixed(0)}%</span>
-              <span aria-hidden className="block w-full rounded-t-sm border border-b-0 border-white/10 bg-linear-to-b from-white/22 to-white/4" style={{ height: `${Math.max(3, (tokens / top) * 74)}%` }} />
+              <span aria-hidden className="block w-full rounded-t-sm bg-linear-to-b from-chip-tokens/85 to-chip-tokens/25" style={{ height: `${Math.max(3, (tokens / top) * 74)}%` }} />
               <span className="mt-2 truncate border-t border-grid-line pt-2 font-mono text-xs" title={model.model} data-i18n-skip="true">{model.model}</span>
             </li>
           );

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import PropTypes from "prop-types";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, KeyRound } from "lucide-react";
 
+import { CHART_COLORS } from "@/shared/utils/chartTheme";
 import EmptyState from "@/shared/components/EmptyState";
 import Panel from "@/shared/components/Panel";
 import StatusPill from "@/shared/components/StatusPill";
@@ -12,14 +13,14 @@ import { KeyStateBadge, keyState } from "../endpoint/components/KeyLimitStatus";
 import { formatAge, formatCount, formatUsd } from "./format";
 
 /** One figure and the page it comes from; the whole card is the link. */
-export function SummaryCard({ title, hint, value, href, children }) {
+export function SummaryCard({ icon, title, hint, value, href, children }) {
   return (
     <Link
       href={href}
       className="group flex min-w-0 flex-col rounded-lg border bg-card p-4 outline-none transition-[border-color,background-color] duration-150 hover:border-input hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{title}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold">{icon}<span>{title}</span></span>
         <ChevronRight aria-hidden className="size-3.5 text-muted-foreground transition-transform duration-150 ease-snappy group-hover:translate-x-0.5" />
       </span>
       <span className="text-sm text-muted-foreground">{hint}</span>
@@ -28,7 +29,7 @@ export function SummaryCard({ title, hint, value, href, children }) {
     </Link>
   );
 }
-SummaryCard.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.node, value: PropTypes.node, href: PropTypes.string.isRequired, children: PropTypes.node };
+SummaryCard.propTypes = { icon: PropTypes.node, title: PropTypes.string.isRequired, hint: PropTypes.node, value: PropTypes.node, href: PropTypes.string.isRequired, children: PropTypes.node };
 
 /** How many keys work, and which one stops next. */
 export function KeysSummary({ keys, href }) {
@@ -38,7 +39,7 @@ export function KeysSummary({ keys, href }) {
   const working = states.filter(({ state }) => !["paused", "expired", "blocked", "denied"].includes(state.id)).length;
   const next = states.find(({ state }) => state.rank < 5);
   return (
-    <SummaryCard title="API keys" hint="One for each app" value={<>{working} <span>working</span></>} href={href}>
+    <SummaryCard icon={<KeyRound aria-hidden className="size-4 text-icon-gold" />} title="API keys" hint="One for each app" value={<>{working} <span>working</span></>} href={href}>
       {next ? (
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate" data-i18n-skip="true">{next.key.name}</span>
@@ -103,7 +104,7 @@ export function TopModelsPanel({ models, href }) {
                 <span className="shrink-0 font-semibold">{formatUsd(model.cost)}</span>
               </div>
               <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-chart-1" style={{ width: `${top ? Math.max(1, (model[measure] / top) * 100) : 0}%` }} />
+                <div className="h-full rounded-full" style={{ backgroundColor: CHART_COLORS[measure], width: `${top ? Math.max(1, (model[measure] / top) * 100) : 0}%` }} />
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{formatCount(model.requests)} <span>calls</span></p>
             </li>

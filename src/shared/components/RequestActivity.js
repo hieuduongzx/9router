@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { cn } from "@/shared/utils/cn";
+import { CHART_COLORS, chartFill } from "@/shared/utils/chartTheme";
 import { requestListUrl } from "./TrafficFlow";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -14,10 +15,10 @@ const FILTERS = [
   { value: "images", label: "Images" },
 ];
 const STATUS = [
-  { id: "success", label: "Succeeded", color: "var(--chart-1)" },
-  { id: "error", label: "Failed", color: "var(--destructive)" },
-  { id: "rate_limited", label: "Rate limited", color: "var(--warning)" },
-  { id: "other", label: "Other", color: "var(--chart-4)" },
+  { id: "success", label: "Succeeded", color: CHART_COLORS.succeeded },
+  { id: "error", label: "Failed", color: CHART_COLORS.failed },
+  { id: "rate_limited", label: "Rate limited", color: CHART_COLORS.limited },
+  { id: "other", label: "Other", color: CHART_COLORS.muted },
 ];
 const count = new Intl.NumberFormat("en-US");
 const pad = (n) => String(n).padStart(2, "0");
@@ -33,6 +34,8 @@ function Clock({ activity, slot }) {
 
 function ActivityPlot({ activity, metric }) {
   const { buckets, weekly, offset } = activity;
+  const color = CHART_COLORS[metric];
+  const fill = chartFill(color);
   const [focus, setFocus] = useState(null);
   const top = buckets.reduce((best, entry, i) => entry[metric] > buckets[best][metric] ? i : best, 0);
   const high = buckets[top][metric];
@@ -80,8 +83,9 @@ function ActivityPlot({ activity, metric }) {
                 <span aria-hidden className="block w-full rounded-[2px] bg-secondary" style={{
                   height: weekly ? "100%" : `${Math.max(2, high ? value / high * 100 : 0)}%`,
                   backgroundColor: value ? weekly
-                    ? `color-mix(in oklab, var(--chart-1) ${18 + intensity * 82}%, var(--secondary))`
-                    : "var(--chart-1)" : undefined,
+                    ? `color-mix(in oklab, ${color} ${18 + intensity * 82}%, var(--secondary))`
+                    : fill : undefined,
+                  boxShadow: value && !weekly ? `inset 0 0 0 1px ${color}` : undefined,
                 }} />
               </button>
             );

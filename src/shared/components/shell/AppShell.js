@@ -43,7 +43,7 @@ function Row({ as: Comp = Link, item, active, collapsed, trailing, alert, nested
       aria-current={active && Comp === Link ? "page" : undefined}
       className={cn(
         ROW,
-        active ? "bg-foreground/8 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+        active ? "bg-foreground/8 font-semibold dark:bg-secondary" : "hover:bg-foreground/5 dark:text-muted-foreground dark:hover:text-foreground",
         collapsed && "justify-center px-0",
         nested && "pl-8.5",
       )}
@@ -51,8 +51,8 @@ function Row({ as: Comp = Link, item, active, collapsed, trailing, alert, nested
     >
       {nested ? null : (
         <span className="relative flex shrink-0">
-          <item.icon aria-hidden className="size-4" strokeWidth={1.75} />
-          {collapsed && alert ? <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-destructive" /> : null}
+          <item.icon aria-hidden className="size-4" strokeWidth={active ? 2.25 : 1.75} />
+          {collapsed && alert ? <span aria-hidden className="absolute -right-1 -top-1 size-2 rounded-full bg-foreground ring-1 ring-canvas" /> : null}
         </span>
       )}
       <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate text-left"}>{item.label}</span>
@@ -136,7 +136,7 @@ function Workspace({ inAdmin, isAdmin, collapsed, onNavigate }) {
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label="Switch panel" className={shape}>
           {face}
-          {collapsed ? null : <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+          {collapsed ? null : <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 dark:text-muted-foreground" />}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
@@ -159,13 +159,13 @@ function Rail({ groups, inAdmin, isAdmin, collapsed = false, onCollapse, onNavig
   const errorText = errors > 0 ? `${errors} connection${errors === 1 ? "" : "s"} in error` : "";
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-foreground">
+    <div className="flex h-full flex-col bg-canvas text-black dark:text-foreground">
       <div className="flex h-12 shrink-0 items-center gap-1 px-2">
         <div className="min-w-0 flex-1">
           <Workspace inAdmin={inAdmin} isAdmin={isAdmin} collapsed={collapsed} onNavigate={onNavigate} />
         </div>
         {drawer ? (
-          <Button variant="ghost" size="icon-sm" onClick={onNavigate} aria-label="Close navigation">
+          <Button variant="ghost" size="icon-sm" className="text-inherit" onClick={onNavigate} aria-label="Close navigation">
             <X />
           </Button>
         ) : null}
@@ -177,7 +177,7 @@ function Rail({ groups, inAdmin, isAdmin, collapsed = false, onCollapse, onNavig
           onClick={onSearch}
           aria-label="Search pages and actions"
           aria-keyshortcuts="Meta+K Control+K"
-          className={cn(ROW, "border bg-control text-muted-foreground shadow-lift hover:text-foreground", collapsed && "justify-center px-0")}
+          className={cn(ROW, "border bg-control shadow-lift hover:border-foreground/30 dark:text-muted-foreground dark:hover:text-foreground", collapsed && "justify-center px-0")}
         >
           <Search aria-hidden className="size-3.5 shrink-0" />
           {collapsed ? null : (
@@ -192,7 +192,7 @@ function Rail({ groups, inAdmin, isAdmin, collapsed = false, onCollapse, onNavig
       <nav aria-label={inAdmin ? "Admin" : "Dashboard"} className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {groups.map((group) => (
           <div key={group.id} role="group" aria-label={group.label} className="mt-4 flex flex-col gap-px first:mt-1">
-            {collapsed || group.id === "main" ? null : <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>}
+            {collapsed || group.id === "main" ? null : <p className="px-2 pb-1 text-xs font-medium dark:text-muted-foreground">{group.label}</p>}
             {group.items.map((item) =>
               item.children?.length ? (
                 <Submenu
@@ -216,7 +216,7 @@ function Rail({ groups, inAdmin, isAdmin, collapsed = false, onCollapse, onNavig
                     item.badge === "providerHealth" && errors > 0 ? (
                       <span
                         title={errorText}
-                        className="flex h-4 min-w-4 items-center justify-center rounded-sm bg-destructive px-1 text-[11px] font-semibold leading-none text-destructive-foreground"
+                        className="flex h-4 min-w-4 items-center justify-center rounded-sm bg-foreground px-1 text-[11px] font-semibold leading-none text-background"
                       >
                         {errors}
                         <span className="sr-only"> connections in error</span>
@@ -401,7 +401,7 @@ export default function AppShell({ children, variant = "user", fullBleed = false
       {inAdmin ? null : (
         <nav
           aria-label="Dashboard sections"
-          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] text-black md:hidden dark:text-foreground"
         >
           <div className="grid h-15 grid-cols-5">
             {tabs.map((item) => {
@@ -413,10 +413,10 @@ export default function AppShell({ children, variant = "user", fullBleed = false
                   aria-current={on ? "page" : undefined}
                   className={cn(
                     "relative flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
-                    on ? "text-foreground before:absolute before:inset-x-5 before:-top-px before:h-px before:bg-foreground" : "text-muted-foreground",
+                    on ? "font-semibold before:absolute before:inset-x-5 before:-top-px before:h-0.5 before:bg-foreground" : "dark:text-muted-foreground",
                   )}
                 >
-                  <item.icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+                  <item.icon aria-hidden className="size-[18px]" strokeWidth={on ? 2.25 : 1.75} />
                   <span className="max-w-full truncate px-1 max-[355px]:px-0 max-[355px]:text-[10px]">{item.short || item.label}</span>
                 </Link>
               );

@@ -10,14 +10,13 @@
    Router2k design tokens: black, white and the greys between
    ------------------------------------------------------------
    Depth comes from four neutral steps, not from colour:
-     canvas  the app frame behind everything (the sidebar sits on it)
+     canvas  the app frame behind the panel
      background  the page panel
      card  a raised or grouped area on the page
      popover  what floats above
-   `live` is the one accent. It marks what is on, selected right now or the
-   next step: switches, the setup card, the current series in a chart. Never a
-   page, a heading or a plain button. The four status colours stay small and
-   next to a word. `forecast` is only for figures that have not happened yet.
+   The rail uses the canvas. Navigation labels and icons are black in light
+   mode and neutral in dark mode. Reserve soft accents for data and content.
+   `live` marks enabled controls, `forecast` marks projections.
 
    Contrast (checked, both modes): foreground, muted-foreground, primary and
    every status colour are >= 4.5:1 on background, card and muted. Never fade
@@ -43,13 +42,13 @@
   --accent: oklch(0.945 0 0);
   --accent-foreground: oklch(0.19 0 0);
 
-  --live: oklch(0.54 0.225 264);
-  --live-foreground: oklch(1 0 0);
-  --live-soft: oklch(0.72 0.135 264);
-  --forecast: oklch(0.66 0.135 75);
-  --forecast-foreground: oklch(0.52 0.11 70);
+  --live: var(--chart-1);
+  --live-foreground: var(--foreground);
+  --live-soft: oklch(0.74 0.1 255);
+  --forecast: oklch(0.62 0.108 79);
+  --forecast-foreground: oklch(0.52 0.092 74);
 
-  --destructive: oklch(0.535 0.2 27);
+  --destructive: oklch(0.525 0.2 27);
   --destructive-foreground: oklch(1 0 0);
   --success: oklch(0.485 0.115 150);
   --success-foreground: oklch(1 0 0);
@@ -60,27 +59,30 @@
 
   --border: oklch(0.912 0 0);
   --input: oklch(0.875 0 0);
-  --ring: oklch(0.45 0 0);
+  --ring: oklch(0.365 0 0);
   /* Rules that frame a public page. */
   --grid-line: oklch(0.9 0 0);
 
-  /* Categorical series and bars: a grey ramp, darkest first. Neighbours are also
-     told apart by a direct label, a dash pattern or a gap. A line that tracks one
-     figure over time takes the accent. */
-  --chart-1: oklch(0.24 0 0);
-  --chart-2: oklch(0.44 0 0);
-  --chart-3: oklch(0.58 0 0);
-  --chart-4: oklch(0.74 0 0);
-  --chart-5: oklch(0.86 0 0);
-  --chart-line: var(--live);
+  /* Keep fine strokes legible on white. Larger fills use a lighter tint. */
+  --chart-1: oklch(0.618 0.128 253);
+  --chart-2: oklch(0.592 0.1 177);
+  --chart-3: oklch(0.635 0.134 298);
+  --chart-4: oklch(0.635 0.125 48);
+  --chart-5: oklch(0.635 0.133 350);
+  --chart-fill-strength: 64%;
+  --chart-success: oklch(0.59 0.115 149);
+  --chart-error: oklch(0.636 0.158 22);
+  --chart-limit: var(--forecast);
+  --chart-line: var(--chart-1);
   --chart-bar: var(--chart-1);
 
-  /* Which metric a number is. Fills only, never text. */
-  --chip-tokens: var(--chart-1);
-  --chip-requests: var(--chart-2);
-  --chip-cost: var(--chart-1);
+  /* Shared by charts and their small outline icons. */
+  --chip-requests: var(--chart-1);
+  --chip-cost: var(--chart-2);
+  --chip-tokens: var(--chart-3);
+  --chip-images: var(--chart-4);
   --chip-danger: var(--destructive);
-  --chip-info: var(--chart-3);
+  --chip-info: var(--info);
 
   /* Code surface: near-black in both themes. */
   --code: oklch(0.18 0 0);
@@ -112,32 +114,34 @@
   --accent: oklch(0.255 0 0);
   --accent-foreground: oklch(0.965 0 0);
 
-  --live: oklch(0.565 0.2 264);
-  --live-foreground: oklch(1 0 0);
-  --live-soft: oklch(0.45 0.14 264);
-  --forecast: oklch(0.79 0.135 80);
-  --forecast-foreground: oklch(0.82 0.125 82);
+  --live: var(--chart-1);
+  --live-foreground: var(--primary-foreground);
+  --live-soft: oklch(0.53 0.1 253);
+  --forecast: oklch(0.86 0.107 83);
+  --forecast-foreground: oklch(0.884 0.095 86);
 
-  --destructive: oklch(0.735 0.155 25);
+  --destructive: oklch(0.796 0.115 22);
   --destructive-foreground: oklch(0.17 0 0);
-  --success: oklch(0.8 0.15 150);
+  --success: oklch(0.854 0.105 149);
   --success-foreground: oklch(0.17 0 0);
-  --warning: oklch(0.83 0.135 82);
+  --warning: oklch(0.875 0.102 82);
   --warning-foreground: oklch(0.17 0 0);
-  --info: oklch(0.77 0.105 235);
+  --info: oklch(0.84 0.088 235);
   --info-foreground: oklch(0.17 0 0);
 
   --border: oklch(0.268 0 0);
   --input: oklch(0.33 0 0);
-  --ring: oklch(0.7 0 0);
+  --ring: oklch(0.735 0 0);
   --grid-line: oklch(0.262 0 0);
 
-  --chart-1: oklch(0.93 0 0);
-  --chart-2: oklch(0.78 0 0);
-  --chart-3: oklch(0.66 0 0);
-  --chart-4: oklch(0.49 0 0);
-  --chart-5: oklch(0.37 0 0);
-  --chart-line: oklch(0.69 0.165 264);
+  --chart-1: oklch(0.82 0.094 248);
+  --chart-2: oklch(0.865 0.094 175);
+  --chart-3: oklch(0.827 0.105 298);
+  --chart-4: oklch(0.853 0.102 55);
+  --chart-5: oklch(0.823 0.11 350);
+  --chart-fill-strength: 100%;
+  --chart-success: var(--success);
+  --chart-error: var(--destructive);
 
   --code: oklch(0.13 0 0);
 
@@ -221,9 +225,21 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
+  --color-chart-success: var(--chart-success);
+  --color-chart-error: var(--chart-error);
+  --color-chart-limit: var(--chart-limit);
+
+  /* Content icons only. Navigation inherits its neutral label colour. */
+  --color-icon-blue: var(--chart-1);
+  --color-icon-teal: var(--chart-2);
+  --color-icon-violet: var(--chart-3);
+  --color-icon-orange: var(--chart-4);
+  --color-icon-gold: var(--forecast);
+
   --color-chip-tokens: var(--chip-tokens);
   --color-chip-requests: var(--chip-requests);
   --color-chip-cost: var(--chip-cost);
+  --color-chip-images: var(--chip-images);
   --color-chip-danger: var(--chip-danger);
   --color-chip-info: var(--chip-info);
 }
@@ -408,7 +424,7 @@
   /* The model wheel: cards turn on a drum, one step at a time. */
   .reel {
     perspective: 900px;
-    mask-image: linear-gradient(to bottom, transparent, black 24%, black 76%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 7%, black 93%, transparent);
   }
   .reel-card {
     transition:

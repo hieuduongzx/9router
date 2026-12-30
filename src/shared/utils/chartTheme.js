@@ -7,18 +7,22 @@
  * rounded, hairline, one small shadow.
  */
 
-/** Single-metric charts are black; several series share the grey ramp and carry labels. */
+/** Reuse metric colours across overview charts, usage reports and tables. */
 export const CHART_LINE = "var(--chart-line)";
 export const CHART_BAR = "var(--chart-bar)";
 
 export const CHART_COLORS = {
-  tokens: "var(--chip-tokens)", // ink
-  requests: "var(--chip-requests)", // mid grey
-  cost: "var(--chip-cost)", // ink
-  danger: "var(--chip-danger)", // red
-  info: "var(--chip-info)", // light grey
+  tokens: "var(--chip-tokens)",
+  requests: "var(--chip-requests)",
+  cost: "var(--chip-cost)",
+  images: "var(--chip-images)",
+  failed: "var(--chart-error)",
+  succeeded: "var(--chart-success)",
+  limited: "var(--chart-limit)",
+  danger: "var(--chip-danger)",
+  info: "var(--chip-info)",
   input: "var(--chip-tokens)",
-  output: "var(--chart-3)",
+  output: "var(--chart-4)",
   muted: "var(--muted-foreground)",
 };
 
@@ -32,6 +36,11 @@ export const CHART_RAMP = [
 ];
 
 export const CHART_OTHER = "var(--muted-foreground)";
+
+/** Use the same tint for a bar and its legend. Thin lines keep the original ink. */
+export function chartFill(color) {
+  return `color-mix(in oklab, ${color} var(--chart-fill-strength), white)`;
+}
 
 /** Series stroke for single-metric trend lines. */
 export const TREND_STROKE = CHART_LINE;

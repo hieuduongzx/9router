@@ -36,7 +36,7 @@ function TrafficCard({ live, recent, nodeNames }) {
         <ul className="divide-y divide-border">
           {live.activeRequests.map((item) => (
             <li key={`${item.provider}|${item.model}|${item.account}`} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-chart-success" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{item.model}</span>
                 <span className="block truncate text-sm text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {item.account}</span>
@@ -102,7 +102,7 @@ function ProvidersCard({ rows }) {
                 <TableCell className="max-md:hidden">
                   <span className="flex items-center gap-3 text-sm text-muted-foreground">
                     <span aria-hidden className="h-1.5 w-28 overflow-hidden rounded-full bg-secondary">
-                      <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.max(2, (row.requests / max) * 100)}%` }} />
+                      <span className="block h-full rounded-full bg-chip-requests" style={{ width: `${Math.max(2, (row.requests / max) * 100)}%` }} />
                     </span>
                     <span className="w-10 text-right tabular-nums">{formatPercent(row.requests, totals.requests)}</span>
                   </span>
@@ -225,7 +225,7 @@ function Providers({ data, live }) {
           <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-5 sm:px-6">
             <h2 className="text-base font-semibold">Live routing</h2>
             <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
-              <span aria-hidden className={cn("size-2 rounded-full", live.connected ? "bg-success" : "bg-input")} />
+              <span aria-hidden className={cn("size-2 rounded-full", live.connected ? "bg-chart-success" : "bg-input")} />
               {live.connected ? "Live" : "Connecting"}
             </span>
           </div>

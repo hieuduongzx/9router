@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import PropTypes from "prop-types";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CircleX } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartColumn, CircleX, Coins, Layers } from "lucide-react";
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import UsageBreakdownCard from "@/app/(dashboard)/dashboard/usage/components/UsageBreakdownCard";
 import { useUsageReport } from "@/app/(dashboard)/dashboard/usage/components/useUsageReport";
@@ -50,8 +50,9 @@ function Totals({ totals, system }) {
   const hasSplit = promptTokens !== undefined;
   return (
     <div className="tile-grid grid-cols-2 lg:grid-cols-4">
-      <StatTile label="Cost" value={formatMoney(totals.cost)} sub={system ? "At listed rates" : "Each call rounds up to the cent"} />
+      <StatTile icon={<Coins aria-hidden className="size-4 shrink-0 text-chip-cost" />} label="Cost" value={formatMoney(totals.cost)} sub={system ? "At listed rates" : "Each call rounds up to the cent"} />
       <StatTile
+        icon={<ChartColumn aria-hidden className="size-4 shrink-0 text-chip-requests" />}
         label="Requests"
         value={formatCount(totals.requests)}
         sub={failed === undefined ? undefined : failed > 0 ? <><span>{formatCount(failed)}</span> <span>failed or rate limited</span></> : "None failed"}
@@ -59,14 +60,15 @@ function Totals({ totals, system }) {
       {hasSplit ? (
         <>
           <StatTile
+            icon={<ArrowDownLeft aria-hidden className="size-4 shrink-0 text-chip-tokens" />}
             label="Input tokens"
             value={formatCompact(promptTokens)}
             sub={cachedTokens === undefined ? undefined : <><span>{formatPercent(cachedTokens, promptTokens)}</span> <span>read from cache</span></>}
           />
-          <StatTile label="Output tokens" value={formatCompact(completionTokens)} />
+          <StatTile icon={<ArrowUpRight aria-hidden className="size-4 shrink-0 text-chart-4" />} label="Output tokens" value={formatCompact(completionTokens)} />
         </>
       ) : (
-        <StatTile label="Tokens" value={formatCompact(totals.totalTokens)} sub="Input and output" />
+        <StatTile icon={<Layers aria-hidden className="size-4 shrink-0 text-chip-tokens" />} label="Tokens" value={formatCompact(totals.totalTokens)} sub="Input and output" />
       )}
     </div>
   );

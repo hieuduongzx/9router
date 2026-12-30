@@ -9,7 +9,7 @@ import SegmentedControl from "@/shared/components/SegmentedControl";
 import Toggle from "@/shared/components/Toggle";
 import { Card } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { CHART_BAR, CHART_CURSOR, CHART_GRID, CHART_RAMP, CHART_TICK } from "@/shared/utils/chartTheme";
+import { CHART_COLORS, CHART_CURSOR, CHART_GRID, CHART_OTHER, CHART_RAMP, CHART_TICK, chartFill } from "@/shared/utils/chartTheme";
 import { formatCompact, formatCount, formatMoney } from "@/shared/components/usageFormat";
 import { cn } from "@/shared/utils/cn";
 import { foldSeries } from "./usageReport";
@@ -46,7 +46,7 @@ function Legend({ items }) {
     <ul className="flex flex-wrap gap-x-5 gap-y-2 px-5 pt-4 sm:px-6" aria-label="Chart legend">
       {items.map((item) => (
         <li key={item.dataKey} className="flex min-w-0 items-center gap-2 text-sm text-foreground">
-          <span aria-hidden className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
+          <span aria-hidden className="size-2.5 shrink-0 rounded-[2px] border" style={{ backgroundColor: chartFill(item.color), borderColor: item.color }} />
           <span className="max-w-48 truncate" title={item.name}>{item.name}</span>
         </li>
       ))}
@@ -57,8 +57,8 @@ function Legend({ items }) {
 Legend.propTypes = { items: PropTypes.array.isRequired };
 
 /**
- * Usage over time as columns, one metric at a time. A single black series by
- * default; "Split by model" stacks the busiest models in the grey ramp.
+ * Use the metric's colour for a single series. Split views use a labelled
+ * colour for each named model and a neutral remainder.
  */
 export default function UsageTrendCard({ points, series, ranking, model = "", loading = false, fetching = false, emptyAction }) {
   const [metric, setMetric] = useState("cost");
@@ -67,14 +67,19 @@ export default function UsageTrendCard({ points, series, ranking, model = "", lo
   const modelMissing = Boolean(model) && points.length > 0 && !series.some((item) => item.id === model);
 
   const chart = useMemo(() => {
-    if (model) return { points, items: [{ dataKey: `${field.prefix}${model}`, name: model, color: CHART_BAR }] };
-    if (!split) return { points, items: [{ dataKey: field.total, name: field.name, color: CHART_BAR }] };
+    const color = CHART_COLORS[metric];
+    if (model) return { points, items: [{ dataKey: `${field.prefix}${model}`, name: model, color }] };
+    if (!split) return { points, items: [{ dataKey: field.total, name: field.name, color }] };
     const folded = foldSeries(points, series, ranking);
     return {
       points: folded.points,
-      items: folded.series.map((item, index) => ({ dataKey: `${field.prefix}${item.id}`, name: item.name, color: CHART_RAMP[index] })),
+      items: folded.series.map((item, index) => ({
+        dataKey: `${field.prefix}${item.id}`,
+        name: item.name,
+        color: item.id === "other" ? CHART_OTHER : CHART_RAMP[index],
+      })),
     };
-  }, [points, series, ranking, model, split, field]);
+  }, [points, series, ranking, model, split, field, metric]);
 
   const hasData = points.some((point) => (Number(point.requests) || 0) > 0);
   const stacked = chart.items.length > 1;
@@ -115,9 +120,9 @@ export default function UsageTrendCard({ points, series, ranking, model = "", lo
                   dataKey={item.dataKey}
                   name={item.name}
                   stackId="usage"
-                  fill={item.color}
-                  stroke="var(--card)"
-                  strokeWidth={gap}
+                  fill={chartFill(item.color)}
+                  stroke={stacked ? "var(--card)" : item.color}
+                  strokeWidth={stacked ? gap : 1}
                   radius={stacked ? 0 : [4, 4, 0, 0]}
                   maxBarSize={36}
                   isAnimationActive={false}
@@ -126,23 +131,27 @@ export default function UsageTrendCard({ points, series, ranking, model = "", lo
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <table className="sr-only">
-          <caption>{field.name} over time</caption>
-          <thead>
-            <tr>
-              <th scope="col">Time</th>
-              {chart.items.map((item) => <th key={item.dataKey} scope="col">{item.name}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {chart.points.map((point, index) => (
-              <tr key={`${point.label}-${index}`}>
-                <th scope="row">{point.label}</th>
-                {chart.items.map((item) => <td key={item.dataKey}>{formatValue(metric, point[item.dataKey])}</td>)}
+        {/* A table expands to fit its columns even at 1px. Clip the wrapper so
+            split series stay accessible without widening the mobile viewport. */}
+        <div className="sr-only">
+          <table>
+            <caption>{field.name} over time</caption>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                {chart.items.map((item) => <th key={item.dataKey} scope="col">{item.name}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {chart.points.map((point, index) => (
+                <tr key={`${point.label}-${index}`}>
+                  <th scope="row">{point.label}</th>
+                  {chart.items.map((item) => <td key={item.dataKey}>{formatValue(metric, point[item.dataKey])}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }

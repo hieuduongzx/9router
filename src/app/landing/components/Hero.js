@@ -30,9 +30,9 @@ export default function Hero({ models, loading }) {
 Hero.propTypes = { models: PropTypes.array.isRequired, loading: PropTypes.bool };
 
 const POINTS = [
-  { icon: Coins, title: "Pay per call", body: "Your balance goes down by what each call used, rounded up to a cent. When it is empty, calls stop and nothing is owed." },
-  { icon: Braces, title: "Works with your tools", body: "Claude Code, Codex, Cursor or your own code. The gateway speaks the OpenAI and Anthropic formats and translates between them." },
-  { icon: AudioLines, title: "More than chat", body: "Embeddings, images, speech and transcription go through the same address and the same key." },
+  { icon: Coins, color: "text-chip-cost", title: "Pay per call", body: "Your balance goes down by what each call used, rounded up to a cent. When it is empty, calls stop and nothing is owed." },
+  { icon: Braces, color: "text-chip-requests", title: "Works with your tools", body: "Claude Code, Codex, Cursor or your own code. The gateway speaks the OpenAI and Anthropic formats and translates between them." },
+  { icon: AudioLines, color: "text-chip-tokens", title: "More than chat", body: "Embeddings, images, speech and transcription go through the same address and the same key." },
 ];
 
 export function Points() {
@@ -42,7 +42,7 @@ export function Points() {
       <div className="relative grid gap-10 sm:grid-cols-3 sm:gap-8 lg:gap-12">
         {POINTS.map((point) => (
           <div key={point.title}>
-            <point.icon aria-hidden className="size-7 text-muted-foreground" strokeWidth={1.1} />
+            <point.icon aria-hidden className={`size-7 ${point.color}`} strokeWidth={1.35} />
             <h2 className="mt-6 font-mono text-sm font-medium">{point.title}</h2>
             <p className="mt-1.5 max-w-[42ch] text-pretty text-sm leading-[1.45rem] text-muted-foreground">{point.body}</p>
           </div>

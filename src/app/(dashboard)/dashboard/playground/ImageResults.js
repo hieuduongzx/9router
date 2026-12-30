@@ -23,16 +23,16 @@ function FramingGuide({ size, job }) {
   return (
     <div className="flex w-full flex-col items-center gap-6 p-4">
       <div
-        className="relative grid place-items-center border border-dashed border-chart-4 bg-background/70 transition-[width,aspect-ratio] duration-200 motion-reduce:transition-none"
+        className="relative grid place-items-center border border-dashed border-muted-foreground/60 bg-background/70 transition-[width,aspect-ratio] duration-200 motion-reduce:transition-none"
         style={{ width: `min(85%, ${Math.min(1, ratio) * 25}rem, ${ratio * 39}dvh)`, aspectRatio: ratio }}
       >
         {["-top-px -left-px border-l border-t", "-top-px -right-px border-r border-t", "-bottom-px -left-px border-l border-b", "-bottom-px -right-px border-r border-b"].map((position) =>
-          <span key={position} className={cn("absolute size-4 border-chart-2", position)} aria-hidden />)}
+          <span key={position} className={cn("absolute size-4 border-foreground/75", position)} aria-hidden />)}
         {job ? <PixelFill ratio={ratio} /> : (
-          <svg viewBox="0 0 240 160" className="w-[72%] max-w-[16rem] text-chart-2" aria-hidden fill="none" stroke="currentColor">
-            <circle cx="162" cy="60" r="28" className="stroke-chart-4" />
+          <svg viewBox="0 0 240 160" className="w-[72%] max-w-[16rem] text-chip-requests" aria-hidden fill="none" stroke="currentColor">
+            <circle cx="162" cy="60" r="28" className="fill-chip-images/15 stroke-chip-images" />
             {Array.from({ length: 13 }, (_, i) => (
-              <path key={i} strokeWidth="1.1" d={`M12 ${124 - i * 3} C59 ${122 - i * 4} 69 ${106 - i * 8} 113 ${115 - i * 4} S179 ${122 - i * 3} 228 ${87 - i * 1.6}`} />
+              <path key={i} strokeWidth="1.1" stroke={i < 5 ? "var(--chart-2)" : "currentColor"} d={`M12 ${124 - i * 3} C59 ${122 - i * 4} 69 ${106 - i * 8} 113 ${115 - i * 4} S179 ${122 - i * 3} 228 ${87 - i * 1.6}`} />
             ))}
           </svg>
         )}

@@ -1,13 +1,13 @@
 ---
 name: Router2k
-description: Modern black and white console. Four neutral steps for depth, one blue accent for what is on, mono headlines on dark public pages.
+description: Vercel-style monochrome console with neutral navigation and pastel data graphics. Dark public pages with mono headlines.
 ---
 
 # Design System: Router2k
 
 ## Overview
 
-Black, white and the greys between, in the spirit of current developer consoles. The owner rejected a coloured theme first, and then a plain black and white one as "too bare": so depth, density and real features carry the design, not a brand hue and not emptiness.
+Use black, white and neutral greys for the Vercel-style shell, headings and controls. Use soft colour to identify metrics and content actions.
 
 Two modes:
 
@@ -17,10 +17,11 @@ Two modes:
 ## Colour rules
 
 1. **Neutrals have zero chroma.** Four steps make depth: `canvas`, `background`, `card`, `popover`. The main action is `bg-primary` (black, white in dark).
-2. **One accent, `live` (blue).** Only for what is on, selected in a comparison, or the next step: switches, the setup card, the one line that tracks a figure over time. Never a page, a heading, a plain button or bars.
+2. **Keep navigation monochrome.** The rail and mobile drawer use the same canvas as the page frame. In light mode use black text and icons. In dark mode use white and light grey. Use weight and a neutral highlight for the current page.
 3. **`forecast` (amber)** marks figures that have not happened yet, and the price in the model reel.
 4. **Status colours** (`success`, `warning`, `destructive`, `info`) stay small and next to a word or a legend.
-5. Provider logos keep their own colours on a white chip.
+5. **Use pastel accents for data and content icons.** Requests are sky blue, spend is mint, tokens are lilac and images are peach. Use a dashed peach line for output. On white, use `chartFill` for large bars and retain a stronger stroke for thin marks.
+6. Provider logos keep their own colours on a white chip.
 
 ## Tokens (`src/app/globals.css`)
 
@@ -39,7 +40,8 @@ Two modes:
 | On, next step | `bg-live`, `text-live-foreground` |
 | Not yet happened | `text-forecast-foreground`, `bg-forecast` |
 | Rules of the public grid | `border-grid-line` |
-| Data series, a grey ramp | `chart-1` … `chart-5` in that order, or `CHART_COLORS` for tokens, requests, cost |
+| Content icons | `text-icon-blue`, `text-icon-teal`, `text-icon-violet`, `text-icon-orange`, `text-icon-gold` |
+| Metrics and categories | `CHART_COLORS` for named metrics, `CHART_RAMP` for up to five categories, `CHART_OTHER` for the remainder |
 
 Light and dark both ship. Text pairs are at least 4.5:1 in both; never fade text with an opacity suffix. The names `surface`, `surface-2`, `text-main`, `text-muted`, `border-subtle`, `bg-bg`, `danger`, `brand-*` are legacy aliases: don't write them.
 
@@ -76,7 +78,7 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
 
 - **Button**: one `default` per view. `outline` for secondary, `ghost` for tertiary and icon buttons, `destructive` only for the confirming button.
 - **PunchMeter**: a slim bar for anything that runs out: key limits, balances, provider quota. Black, then warning at 80% and destructive at 95%; `tone="brand"` keeps it black.
-- **Charts** (`src/shared/utils/chartTheme.js`): bars are ink; one line over time is `--chart-line` with a soft fill. Several series use the grey ramp with direct labels or a legend, plus a dash pattern or a gap, so they never rely on the shade alone.
+- **Charts** use the shared palette in `src/shared/utils/chartTheme.js`. Match a line or bar to its legend and keep grid lines neutral. Add direct labels, gaps or dash patterns so the data remains legible without colour.
 - **StatTile** in `.tile-grid`: a strip of figures in one card. Three to five figures that lead to a decision; not a wall.
 - **Table** (`ui/table`): `numeric` for figures, `TableSortButton` for sorting. Row actions sit in a final column, visible without hover (an overflow menu past two). When the card is narrow, hide secondary columns or stack; never clip the last column. Decide by the card's width (`@max-[60rem]:hidden`, the table is a size container), not the screen's, and give the name column `w-full min-w-* max-w-0` so it shrinks first. When rows can be on or off, group them with the live ones first and dim the off ones to 60% without colour (the one exception to "never fade text"). Hover or focus restores a row; its switch and actions are never dimmed.
 - **Tabs**: underlined, for sections of a page. **SegmentedControl**: 2–5 exclusive choices such as a time range.
@@ -95,7 +97,7 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
   the form's model and options. Use a near-black code surface, soft wrapping
   on small screens and line numbers that stay out of copied text.
   With references attached, show the source and change the prompt and submit
-  action to editing. Use a pixel landscape while the request is pending.
+  action to editing. Keep the preview frame neutral and use a pixel landscape with a warm sky and a teal reflection while the request is pending.
   Respect reduced motion and show elapsed time without estimating completion.
 - Traffic charts use the same time range as their request links. Keep values
   available on tap and keyboard focus. The account diagram starts with keys

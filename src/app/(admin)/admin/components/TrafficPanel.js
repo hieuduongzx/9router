@@ -7,12 +7,12 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import ChartTooltip, { CHART_CURSOR_LINE } from "@/shared/components/ChartTooltip";
 import EmptyState from "@/shared/components/EmptyState";
 import { cn } from "@/shared/utils/cn";
-import { CHART_GRID, CHART_LINE, CHART_TICK } from "@/shared/utils/chartTheme";
+import { CHART_COLORS, CHART_GRID, CHART_TICK } from "@/shared/utils/chartTheme";
 import { METRIC_BY_VALUE, formatCompact, formatCurrency, formatExact, formatLatency, formatPercent } from "./overviewFormat";
 
 const HEIGHT = 260;
-const INPUT_COLOR = "var(--chart-1)";
-const OUTPUT_COLOR = "var(--chart-3)";
+const INPUT_COLOR = CHART_COLORS.input;
+const OUTPUT_COLOR = CHART_COLORS.output;
 
 function Legend({ color, dashed, children }) {
   return (
@@ -29,6 +29,7 @@ Legend.propTypes = { color: PropTypes.string, dashed: PropTypes.bool, children: 
 export default function TrafficPanel({ stats, points, periodLabel }) {
   const [metric, setMetric] = useState("cost");
   const active = METRIC_BY_VALUE[metric];
+  const seriesColor = CHART_COLORS[metric];
   const input = Number(stats?.totalPromptTokens) || 0;
   const output = Number(stats?.totalCompletionTokens) || 0;
   const cached = Number(stats?.totalCachedTokens) || 0;
@@ -51,19 +52,26 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
             key={figure.id}
             type="button"
             aria-pressed={metric === figure.id}
+            style={{ "--series": CHART_COLORS[figure.id] }}
             onClick={() => setMetric(figure.id)}
             className={cn(
               "flex min-w-0 flex-col px-4 py-3.5 text-left outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
-              metric === figure.id ? "bg-card shadow-[inset_0_2px_0_var(--live)]" : "bg-muted hover:bg-secondary",
+              metric === figure.id ? "bg-card shadow-[inset_0_2px_0_var(--series)]" : "bg-muted hover:bg-secondary",
             )}
           >
-            <span className="text-sm text-muted-foreground">{figure.label}</span>
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span aria-hidden className="size-2 rounded-[2px] bg-[var(--series)]" />
+              {figure.label}
+            </span>
             <span className="font-display mt-1 text-xl leading-7">{figure.value}</span>
             <span className="mt-0.5 text-xs text-muted-foreground">{figure.detail}</span>
           </button>
         ))}
         <div className="flex min-w-0 flex-col bg-muted px-4 py-3.5">
-          <span className="text-sm text-muted-foreground">Succeeded</span>
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span aria-hidden className="size-2 rounded-[2px] bg-chart-success" />
+            Succeeded
+          </span>
           <span className="font-display mt-1 text-xl leading-7">{outcomes ? formatPercent(((Number(status.success) || 0) / outcomes) * 100) : "—"}</span>
           <span className="mt-0.5 text-xs text-muted-foreground">{outcomes ? `${formatExact(status.error)} failed, ${formatExact(status.rate_limited)} rate limited` : "No requests"}</span>
         </div>
@@ -81,8 +89,8 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="traffic-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={CHART_LINE} stopOpacity={0.22} />
-                    <stop offset="100%" stopColor={CHART_LINE} stopOpacity={0} />
+                    <stop offset="0%" stopColor={seriesColor} stopOpacity={0.24} />
+                    <stop offset="100%" stopColor={seriesColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} {...CHART_GRID} />
@@ -95,7 +103,7 @@ export default function TrafficPanel({ stats, points, periodLabel }) {
                     <Line key="output" type="monotone" dataKey="completionTokens" name="Output" stroke={OUTPUT_COLOR} strokeWidth={2} strokeDasharray="5 3" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />,
                   ]
                 ) : (
-                  <Area type="monotone" dataKey={metric} name={active.label} stroke={CHART_LINE} fill="url(#traffic-fill)" strokeWidth={2} dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+                  <Area type="monotone" dataKey={metric} name={active.label} stroke={seriesColor} fill="url(#traffic-fill)" strokeWidth={2} dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>

@@ -24,8 +24,8 @@ import { useChatModels } from "./useChatModels";
 const NEAR_BOTTOM_PX = 80;
 const ImageStudio = dynamic(() => import("../playground/ImageStudio"));
 const MODES = [
-  { value: "chat", label: "Chat", icon: MessageSquare },
-  { value: "image", label: "Create images", icon: ImageIcon },
+  { value: "chat", label: "Chat", icon: MessageSquare, color: "text-icon-violet" },
+  { value: "image", label: "Create images", icon: ImageIcon, color: "text-icon-orange" },
 ];
 
 /** Why a message can't be sent yet, and the page that fixes it. */
@@ -120,7 +120,7 @@ function Playground() {
       <h1 className="sr-only">Playground</h1>
       <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 border-b px-3 py-2 sm:gap-x-3 sm:px-4">
         <div role="group" aria-label="Playground mode" className="flex shrink-0 gap-0.5 rounded-md bg-secondary p-0.5">
-          {MODES.map(({ value, label, icon: Icon }) => {
+          {MODES.map(({ value, label, icon: Icon, color }) => {
             const active = isImage === (value === "image");
             return (
               <button
@@ -128,7 +128,7 @@ function Playground() {
                 className={cn("inline-flex h-9 items-center gap-1.5 rounded-sm px-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-[400px]:px-1.5 sm:h-8 sm:px-3",
                   active ? "bg-control text-foreground shadow-lift" : "text-muted-foreground hover:text-foreground")}
               >
-                <Icon className="size-4 max-[400px]:hidden" aria-hidden />
+                <Icon className={cn("size-4 max-[400px]:hidden", color)} aria-hidden />
                 <span>{label}</span>
               </button>
             );
@@ -153,7 +153,7 @@ function Playground() {
         <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5 max-md:flex-1 sm:gap-2">
           {keys.keys.length ? (
             <>
-              <KeyRound className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
+              <KeyRound className="hidden size-4 shrink-0 text-icon-gold sm:block" aria-hidden />
               <Select
                 aria-label="API key"
                 value={apiKey?.id || ""}

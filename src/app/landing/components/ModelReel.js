@@ -18,7 +18,7 @@ const MIN_CARDS = 7;
 function Toggle({ on }) {
   return (
     <span className={cn("flex h-4 w-7 shrink-0 items-center rounded-[4px] p-0.5 transition-colors duration-200", on ? "bg-live" : "bg-white/15")}>
-      <span className={cn("size-3 rounded-[2px] bg-white transition-transform duration-200 ease-snappy", on && "translate-x-3")} />
+      <span className={cn("size-3 rounded-[2px] transition-transform duration-200 ease-snappy", on ? "translate-x-3 bg-live-foreground" : "bg-white")} />
     </span>
   );
 }
@@ -60,7 +60,7 @@ export default function ModelReel({ models, loading }) {
     <div aria-hidden className="reel relative mx-auto h-[310px] w-full max-w-[330px]" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       {loading
         ? [-2, -1, 0, 1, 2].map((offset) => (
-            <div key={offset} className="absolute inset-x-0 top-1/2 -mt-7 h-14 rounded-md border border-white/5 bg-card" style={{ transform: `translateY(${offset * STEP}px) rotateX(${offset * -14}deg)` }} />
+            <div key={offset} className="absolute inset-x-1.5 top-1/2 -mt-7 h-14 rounded-md border bg-card" style={{ transform: `translateY(${offset * STEP}px) rotateX(${offset * -14}deg)` }} />
           ))
         : cards.map((model, index) => {
             // Signed distance from the front card, the short way round the wheel.
@@ -72,12 +72,12 @@ export default function ModelReel({ models, loading }) {
               <div
                 key={model.slot}
                 className={cn(
-                  "reel-card absolute inset-x-0 top-1/2 -mt-7 flex h-14 items-center gap-3 rounded-md border px-3.5",
-                  front ? "z-10 border-white/12 bg-linear-to-b from-[oklch(0.34_0_0)] to-[oklch(0.29_0_0)]" : "border-white/6 bg-card",
+                  "reel-card absolute inset-x-1.5 top-1/2 -mt-7 flex h-14 items-center gap-3 rounded-md border px-3.5",
+                  front ? "z-10 border-white/20 bg-secondary" : "border-border bg-card",
                 )}
                 style={{
                   transform: `translateY(${offset * STEP}px) rotateX(${offset * -14}deg) scale(${front ? 1.03 : 1 - near * 0.012})`,
-                  opacity: near > 2 ? 0 : [1, 0.85, 0.5][near],
+                  opacity: near > 2 ? 0 : [1, 0.94, 0.79][near],
                 }}
               >
                 <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-6" />

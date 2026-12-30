@@ -56,6 +56,7 @@ Delta.propTypes = {
  */
 export default function StatTile({
   chip = "muted",
+  icon,
   label,
   value,
   unit,
@@ -74,8 +75,11 @@ export default function StatTile({
   const body = (
     <>
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
+          {icon}
+          <span className={icon ? "min-w-0 text-balance" : "truncate"}>{label}</span>
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5 empty:hidden">
           {meta ? <span className="text-xs text-muted-foreground">{meta}</span> : null}
           {action}
           {interactive ? (
@@ -104,7 +108,7 @@ export default function StatTile({
     </>
   );
 
-  const base = cn("relative flex min-w-0 flex-col p-4 sm:px-5", className);
+  const base = cn("relative flex min-w-0 flex-col p-4 sm:px-5", icon && "max-[360px]:px-3", className);
 
   if (interactive) {
     return (
@@ -125,6 +129,7 @@ export default function StatTile({
 
 StatTile.propTypes = {
   chip: PropTypes.string,
+  icon: PropTypes.node,
   label: PropTypes.node,
   value: PropTypes.node,
   unit: PropTypes.node,

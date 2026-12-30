@@ -92,7 +92,7 @@ export default function CodePreview({ model, prompt, image }) {
       <DialogTrigger asChild>
         <Button type="button" variant="outline" className="max-sm:size-9 max-sm:px-0" disabled={!model}
           aria-label="View code" title="View code">
-          <CodeXml /><span className="max-sm:hidden">View code</span>
+          <CodeXml className="text-icon-teal" /><span className="max-sm:hidden">View code</span>
         </Button>
       </DialogTrigger>
       {example && (

@@ -6,6 +6,7 @@ import { ArrowRight, X } from "lucide-react";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
+import { CHART_OTHER, CHART_RAMP } from "@/shared/utils/chartTheme";
 import { providerLabel } from "@/shared/utils/providerLabel";
 import { buildTrafficFlow, flowLayout } from "@/shared/utils/trafficFlow";
 
@@ -30,6 +31,7 @@ function FlowDiagram({ flow, metric, system, period }) {
   const { links, height } = useMemo(() => flowLayout(flow, 58), [flow]);
   const current = selected && flow[selected.side]?.find((node) => node.id === selected.id);
   const position = current ? flow[selected.side].indexOf(current) : -1;
+  const sourceColor = (index) => typeof flow.left[index].id === "string" ? CHART_RAMP[index] : CHART_OTHER;
   // A key or provider can serve chat too. Only offer the image drill-down
   // once a model is selected so the request list matches the shown count.
   const filters = metric === "images"
@@ -49,8 +51,8 @@ function FlowDiagram({ flow, metric, system, period }) {
             onClick={() => setSelected(pressed ? null : { side, id: node.id })}
             className={cn("relative flex min-h-12 min-w-0 flex-col justify-center gap-0.5 rounded-sm px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring @min-[31rem]:px-3",
               side === "left" && "text-right", pressed && "bg-secondary")}>
-            <span className={cn("absolute top-1 bottom-1 w-[3px] rounded-sm", side === "left" ? "right-0" : "left-0",
-              pressed ? "bg-live" : value ? "bg-chart-2" : "bg-chart-5")} />
+            <span aria-hidden className={cn("absolute top-1 bottom-1 w-[3px] rounded-sm", side === "left" ? "right-0" : "left-0")}
+              style={{ backgroundColor: !value ? "var(--input)" : side === "left" ? sourceColor(index) : CHART_OTHER }} />
             <span data-i18n-skip={typeof node.id === "string" ? "true" : undefined}
               className="line-clamp-2 w-full text-xs leading-4 font-medium [overflow-wrap:anywhere] @min-[31rem]:text-sm @min-[31rem]:leading-4">{name}</span>
             <span className="block w-full truncate text-xs tabular-nums text-muted-foreground">{format(value, metric)}</span>
@@ -71,8 +73,8 @@ function FlowDiagram({ flow, metric, system, period }) {
             const active = current && (selected.side === "left" ? source : target) === position;
             return (
               <path key={`${source}-${target}`} d={`M0,${start} C48,${start} 52,${end} 100,${end}`}
-                fill="none" stroke={active ? "var(--live)" : `var(--chart-${source + 1})`}
-                strokeOpacity={active ? 0.8 : current ? 0.13 : 0.54} strokeWidth={Math.max(1.4, width)}
+                fill="none" stroke={sourceColor(source)}
+                strokeOpacity={active ? 1 : current ? 0.12 : 0.76} strokeWidth={Math.max(1.4, width)}
                 className="transition-[stroke,stroke-opacity] motion-reduce:transition-none" />
             );
           })}

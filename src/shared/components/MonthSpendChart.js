@@ -71,8 +71,8 @@ export default function MonthSpendChart({ data, budgetUsd = null, height = 210 }
           <ComposedChart data={rows} margin={{ top: 10, right: EDGE, left: 0, bottom: 4 }}>
             <defs>
               <linearGradient id="month-spend-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--chart-line)" stopOpacity={0.22} />
-                <stop offset="100%" stopColor="var(--chart-line)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--chip-cost)" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="var(--chip-cost)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} {...CHART_GRID} />
@@ -84,10 +84,10 @@ export default function MonthSpendChart({ data, budgetUsd = null, height = 210 }
             />
             <ReferenceLine x={day} stroke="var(--muted-foreground)" strokeDasharray="3 3" strokeWidth={1} />
             {budgetUsd ? <ReferenceLine y={budgetUsd} stroke="var(--destructive)" strokeDasharray="4 3" strokeWidth={1} /> : null}
-            {previousTotal ? <Line dataKey="previous" name="Last month" stroke="var(--chart-4)" strokeWidth={1.5} dot={false} activeDot={{ r: 3 }} isAnimationActive={false} /> : null}
-            <Area dataKey="actual" name="This month" stroke="var(--chart-line)" strokeWidth={2} fill="url(#month-spend-fill)" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
+            {previousTotal ? <Line dataKey="previous" name="Last month" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="2 3" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} /> : null}
+            <Area dataKey="actual" name="This month" stroke="var(--chip-cost)" strokeWidth={2} fill="url(#month-spend-fill)" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} />
             {hasForecast ? <Line dataKey="forecast" name="Forecast" stroke="var(--forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={{ r: 3 }} isAnimationActive={false} /> : null}
-            <ReferenceDot x={day} y={spent} r={3.5} fill="var(--background)" stroke="var(--chart-line)" strokeWidth={2} />
+            <ReferenceDot x={day} y={spent} r={3.5} fill="var(--background)" stroke="var(--chip-cost)" strokeWidth={2} />
             {hasForecast ? <ReferenceDot x={days} y={forecast} r={3.5} fill="var(--background)" stroke="var(--forecast)" strokeWidth={2} /> : null}
           </ComposedChart>
         </ResponsiveContainer>
@@ -102,9 +102,9 @@ export default function MonthSpendChart({ data, budgetUsd = null, height = 210 }
       </div>
 
       <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <Swatch className="text-[var(--chart-line)]">This month</Swatch>
+        <Swatch className="text-chip-cost">This month</Swatch>
         {hasForecast ? <Swatch dashed className="text-forecast">Forecast</Swatch> : null}
-        {previousTotal ? <Swatch className="text-chart-4">Last month</Swatch> : null}
+        {previousTotal ? <Swatch dashed className="text-muted-foreground">Last month</Swatch> : null}
         {budgetUsd ? <Swatch dashed className="text-destructive">Budget</Swatch> : null}
       </div>
     </div>

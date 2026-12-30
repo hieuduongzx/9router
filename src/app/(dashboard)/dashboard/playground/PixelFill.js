@@ -2,6 +2,20 @@
 
 import { useEffect, useRef } from "react";
 
+// The waiting illustration has its own dawn palette. Quantise the light
+// into a few steps so the water, hills and sky keep their pixel edges.
+const DAWN = [
+  [27, 39, 69], [41, 56, 96], [60, 80, 132], [79, 106, 163],
+  [99, 131, 192], [122, 154, 216], [151, 175, 232], [184, 188, 241],
+  [211, 194, 236], [241, 195, 214], [255, 202, 183], [255, 218, 182],
+  [255, 232, 196], [255, 242, 211], [255, 249, 227], [255, 253, 243],
+];
+const LAKE = [
+  [24, 46, 76], [32, 68, 97], [44, 91, 121], [55, 114, 145],
+  [73, 140, 167], [96, 163, 183], [119, 185, 199], [145, 207, 209],
+  [172, 224, 215], [209, 232, 215], [245, 223, 198], ...DAWN.slice(11),
+];
+
 // A small, original pixel version of the idle landscape. Draw one pixel per
 // cell and let CSS scale it, keeping the work independent of display density.
 function landscape(width, height) {
@@ -42,7 +56,7 @@ function landscape(width, height) {
       // refreshes it while the request is pending, without implying a percent.
       const delay = (1 - v) * 0.57 + u * 0.12 + 0.048 * sin(8 * u) + 0.3 * random();
       cells.push({ offset: (y * width + x) * 4, shade: Math.round(shade / 16 + grain - 0.5) * 16,
-        delay, shimmer, phase: x * 0.38 + y * 16 + grain });
+        palette: y >= horizon ? LAKE : DAWN, delay, shimmer, phase: x * 0.38 + y * 16 + grain });
     }
   }
   return cells;
@@ -68,14 +82,15 @@ export default function PixelFill({ ratio }) {
       const elapsed = (now - started) / 1000;
       const fill = motion.matches ? 2 : 0.12 + elapsed / 5.2;
       const sweep = motion.matches || elapsed < 5.2 ? -1 : ((elapsed - 5.2) % 5.8) / 4.4;
-      for (const { offset, shade, delay, shimmer, phase } of cells) {
+      for (const { offset, shade, palette, delay, shimmer, phase } of cells) {
         const age = fill - delay;
         const glow = Math.max(0, 1 - Math.abs(sweep - delay) * 10);
         const wave = motion.matches ? 0 : shimmer * Math.sin(phase + elapsed * 2);
         const value = shade + wave + glow * 68 + (age < 0.06 ? 54 : 0);
-        pixels[offset] = value;
-        pixels[offset + 1] = value + 2;
-        pixels[offset + 2] = value + 7;
+        const color = palette[Math.max(0, Math.min(15, Math.round(value / 16)))];
+        pixels[offset] = color[0];
+        pixels[offset + 1] = color[1];
+        pixels[offset + 2] = color[2];
         pixels[offset + 3] = age < 0 ? 0 : Math.min(255, 110 + age * 1300);
       }
       ctx.putImageData(frame, 0, 0);

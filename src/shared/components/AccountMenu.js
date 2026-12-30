@@ -25,6 +25,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
@@ -121,24 +123,21 @@ export default function AccountMenu({ variant = "user", layout = "bar", onNaviga
           </DropdownMenuItem>
           <div className="flex items-center justify-between gap-2 py-1 pl-2 pr-1">
             <span className="text-sm">Theme</span>
-            <span role="group" aria-label="Theme" className="flex gap-0.5 rounded-md bg-secondary p-0.5">
+            <DropdownMenuRadioGroup value={theme} onValueChange={setTheme} aria-label="Theme" className="flex gap-0.5 rounded-md bg-secondary p-0.5">
               {THEMES.map((option) => (
-                <button
+                <DropdownMenuRadioItem
                   key={option.value}
-                  type="button"
-                  aria-pressed={theme === option.value}
+                  value={option.value}
+                  showIndicator={false}
                   aria-label={option.label}
                   title={option.label}
-                  onClick={() => setTheme(option.value)}
-                  className={cn(
-                    "flex size-7 items-center justify-center rounded-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
-                    theme === option.value ? "bg-background text-foreground dark:bg-input" : "text-muted-foreground hover:text-foreground",
-                  )}
+                  onSelect={(event) => event.preventDefault()}
+                  className="size-7 justify-center p-0 text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[state=checked]:bg-background data-[state=checked]:text-foreground dark:data-[state=checked]:bg-input"
                 >
-                  <option.icon aria-hidden className="size-4" />
-                </button>
+                  <option.icon aria-hidden className="size-4 text-current" />
+                </DropdownMenuRadioItem>
               ))}
-            </span>
+            </DropdownMenuRadioGroup>
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={signOut}>

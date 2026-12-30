@@ -8,6 +8,7 @@ import EmptyState from "@/shared/components/EmptyState";
 import Panel from "@/shared/components/Panel";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { providerLabel } from "@/shared/utils/providerLabel";
+import { CHART_COLORS } from "@/shared/utils/chartTheme";
 import { METRICS, METRIC_BY_VALUE, formatPercent } from "./overviewFormat";
 
 const ROWS = 6;
@@ -96,7 +97,7 @@ function TopList({ title, href, linkLabel, rows, metric }) {
                   <span className="shrink-0 font-semibold tabular-nums">{METRIC_BY_VALUE[metric].format(row[metric])}</span>
                 </div>
                 <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-chart-1" style={{ width: `${share}%` }} />
+                  <div className="h-full rounded-full" style={{ backgroundColor: CHART_COLORS[metric], width: `${share}%` }} />
                 </div>
                 <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">{summaryOf(row, metric)}</span>

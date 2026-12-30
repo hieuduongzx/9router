@@ -124,7 +124,7 @@ export default function JumpToPalette({ open, onClose, items, variant = "user", 
           </CommandGroup>
         ))}
 
-        <CommandSeparator />
+        <CommandSeparator aria-hidden />
 
         <CommandGroup heading="Quick actions">
           <CommandItem

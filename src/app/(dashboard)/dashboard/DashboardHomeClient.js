@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Image as ImageIcon } from "lucide-react";
+import { ChartColumn, ChevronRight, Image as ImageIcon, Wallet } from "lucide-react";
 
 import MonthSpendChart from "@/shared/components/MonthSpendChart";
 import RequestActivity from "@/shared/components/RequestActivity";
@@ -233,11 +233,11 @@ export default function DashboardHomeClient() {
         ) : null}
 
         <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-          <SummaryCard title="Usage" hint="Calls this month" value={formatCount(monthCalls)} href={usageHref}>
+          <SummaryCard icon={<ChartColumn aria-hidden className="size-4 text-icon-blue" />} title="Usage" hint="Calls this month" value={formatCount(monthCalls)} href={usageHref}>
             {month?.perDay ? <>{formatUsd(month.perDay)} <span>a day lately</span></> : <span>No spend in the last week</span>}
           </SummaryCard>
           <KeysSummary keys={keys || []} href={keysHref} />
-          <SummaryCard title="Billing" hint="Your balance" value={wallet ? formatCents(wallet.balanceCents) : "—"} href={billingHref}>
+          <SummaryCard icon={<Wallet aria-hidden className="size-4 text-icon-teal" />} title="Billing" hint="Your balance" value={wallet ? formatCents(wallet.balanceCents) : "—"} href={billingHref}>
             {wallet ? <Runway balanceCents={wallet.balanceCents} perDay={month?.perDay || 0} isAdmin={isAdmin} /> : <span>It did not load</span>}
           </SummaryCard>
         </div>
@@ -265,7 +265,7 @@ export default function DashboardHomeClient() {
       <aside aria-label="Account summary" className="flex min-w-0 flex-col gap-6 max-xl:grid max-xl:items-start max-xl:gap-x-10 max-xl:md:grid-cols-2 xl:[&>section:first-child]:border-t-0 xl:[&>section:first-child]:pt-0">
         {images.models.length ? (
           <Button asChild variant="outline" className="w-full justify-start">
-            <Link href="/dashboard/playground?mode=image"><ImageIcon /><span>Create images</span><ChevronRight className="ml-auto" /></Link>
+            <Link href="/dashboard/playground?mode=image"><ImageIcon className="text-icon-orange" /><span>Create images</span><ChevronRight className="ml-auto" /></Link>
           </Button>
         ) : null}
         {showSetup ? <SetupSteps steps={steps} onDismiss={() => setSetupDismissed(true)} /> : null}

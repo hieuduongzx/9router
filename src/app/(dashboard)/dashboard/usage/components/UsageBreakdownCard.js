@@ -18,6 +18,7 @@ import {
 } from "@/shared/components/ui/table";
 import { formatAgo, formatCompact, formatCount, formatMoney, formatPercent } from "@/shared/components/usageFormat";
 import { cn } from "@/shared/utils/cn";
+import { CHART_COLORS } from "@/shared/utils/chartTheme";
 
 const VISIBLE_ROWS = 6;
 /** The bar compares whichever figure the list is sorted by; name and date sorts fall back to cost. */
@@ -33,6 +34,7 @@ const COLUMNS = [
 export default function UsageBreakdownCard({ title, nameLabel, rows, loading, sortBy, sortOrder, onSort, selected, onSelect, showLastUsed = false, emptyText }) {
   const [expanded, setExpanded] = useState(false);
   const shareField = SHARE_FIELDS.has(sortBy) ? sortBy : "cost";
+  const barColor = CHART_COLORS[shareField === "totalTokens" ? "tokens" : shareField];
   const total = rows.reduce((sum, row) => sum + (Number(row[shareField]) || 0), 0);
   const max = rows.reduce((largest, row) => Math.max(largest, Number(row[shareField]) || 0), 0);
   const visible = expanded ? rows : rows.slice(0, VISIBLE_ROWS);
@@ -75,11 +77,11 @@ export default function UsageBreakdownCard({ title, nameLabel, rows, loading, so
                     {isSelected ? <Check aria-hidden className="size-4 shrink-0" /> : null}
                     <span className={cn("truncate", unused ? "text-muted-foreground" : "font-medium text-foreground", isSelected && "font-semibold")}>{row.name}</span>
                   </span>
-                  <span className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     {unused ? null : (
                       <>
-                        <span aria-hidden className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-secondary sm:w-32">
-                          <span className="block h-full rounded-full bg-foreground" style={{ width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%` }} />
+                        <span aria-hidden className="h-1.5 w-24 max-w-[calc(100%-3rem)] shrink-0 overflow-hidden rounded-full bg-secondary sm:w-32">
+                          <span className="block h-full rounded-full" style={{ backgroundColor: barColor, width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%` }} />
                         </span>
                         <span>{formatPercent(value, total)}</span>
                       </>

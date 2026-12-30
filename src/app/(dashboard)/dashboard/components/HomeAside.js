@@ -28,7 +28,7 @@ export function RequestStrip({ points, href }) {
             <span
               key={`${point.label}-${index}`}
               title={`${point.label}: ${formatCount(requests)}`}
-              className={cn("min-w-0 flex-1 rounded-[1px]", requests ? "bg-chart-1 hover:bg-foreground" : "bg-secondary")}
+              className={cn("min-w-0 flex-1 rounded-[1px]", requests ? "bg-chip-requests hover:bg-foreground" : "bg-secondary")}
               style={{ height: requests ? `${Math.max(14, (requests / top) * 100)}%` : "14%" }}
             />
           );
@@ -46,11 +46,20 @@ export function RecentChanges({ entries, keys, billingHref, keysHref }) {
       id: entry.id,
       at: entry.createdAt,
       icon: Wallet,
+      iconClass: "text-icon-teal",
       label: CHANGE_LABELS[entry.type] || "Adjustment",
       detail: `${entry.amountCents > 0 ? "+" : ""}${formatCents(entry.amountCents)}`,
       href: billingHref,
     })),
-    ...keys.map((key) => ({ id: key.id, at: key.createdAt, icon: KeyRound, label: "Key created", detail: key.name, href: keysHref })),
+    ...keys.map((key) => ({
+      id: key.id,
+      at: key.createdAt,
+      icon: KeyRound,
+      iconClass: "text-icon-gold",
+      label: "Key created",
+      detail: key.name,
+      href: keysHref,
+    })),
   ]
     .filter((change) => change.at)
     .sort((a, b) => new Date(b.at) - new Date(a.at))
@@ -63,7 +72,7 @@ export function RecentChanges({ entries, keys, billingHref, keysHref }) {
           {changes.map((change) => (
             <li key={change.id}>
               <Link href={change.href} className="-mx-1.5 flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60">
-                <change.icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <change.icon aria-hidden className={cn("size-3.5 shrink-0", change.iconClass)} />
                 <span className="min-w-0 flex-1 truncate">
                   <span>{change.label}</span> <span className="text-muted-foreground" data-i18n-skip="true">{change.detail}</span>
                 </span>

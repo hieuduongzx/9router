@@ -12,10 +12,10 @@ import { formatCurrency, formatExact } from "./overviewFormat";
 const LOWEST_SHOWN = 4;
 
 const STATES = {
-  working: { label: "Working", tone: "bg-success" },
-  failing: { label: "Failing", tone: "bg-destructive" },
+  working: { label: "Working", tone: "bg-chart-success" },
+  failing: { label: "Failing", tone: "bg-chart-error" },
   off: { label: "Turned off", tone: "bg-input" },
-  unchecked: { label: "Not checked", tone: "bg-chart-4" },
+  unchecked: { label: "Not checked", tone: "bg-muted-foreground" },
 };
 
 function stateOf(connection) {

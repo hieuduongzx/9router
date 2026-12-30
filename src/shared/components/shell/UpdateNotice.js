@@ -52,7 +52,7 @@ export default function UpdateNotice({ isAdmin = false, fullWidth = false }) {
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={fullWidth ? "w-full justify-start" : undefined}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={fullWidth ? "w-full justify-start text-inherit" : undefined}>
         <Download />
         Update available
       </Button>

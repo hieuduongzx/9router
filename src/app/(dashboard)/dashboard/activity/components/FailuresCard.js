@@ -18,9 +18,9 @@ const GROUPS = [
   { value: "account", label: "By account" },
 ];
 const OUTCOMES = [
-  { key: "success", label: "Succeeded", bar: "bg-chart-4" },
-  { key: "error", label: "Failed", bar: "bg-destructive" },
-  { key: "rate_limited", label: "Rate limited", bar: "bg-warning" },
+  { key: "success", label: "Succeeded", bar: "bg-chart-success" },
+  { key: "error", label: "Failed", bar: "bg-chart-error" },
+  { key: "rate_limited", label: "Rate limited", bar: "bg-chart-limit" },
   { key: "other", label: "Other", bar: "bg-input" },
 ];
 
@@ -138,8 +138,8 @@ export default function FailuresCard({ data, accounts }) {
                     <span className="flex items-center gap-4">
                       <span className="text-muted-foreground max-sm:hidden">{formatAgo(cluster.last)}</span>
                       <span aria-hidden className="flex h-1.5 w-20 gap-px overflow-hidden rounded-full bg-secondary max-sm:hidden">
-                        <span className="bg-destructive" style={{ width: `${(cluster.failed / largest) * 100}%` }} />
-                        <span className="bg-warning" style={{ width: `${(cluster.rateLimited / largest) * 100}%` }} />
+                        <span className="bg-chart-error" style={{ width: `${(cluster.failed / largest) * 100}%` }} />
+                        <span className="bg-chart-limit" style={{ width: `${(cluster.rateLimited / largest) * 100}%` }} />
                       </span>
                       <span className="min-w-6 font-semibold">{formatCount(count)}</span>
                     </span>

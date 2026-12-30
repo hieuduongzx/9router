@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
-const ACTION = "inline-flex items-center gap-1.5 self-start rounded-sm text-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-white/80 [&_svg]:size-3.5";
+const ACTION = "inline-flex items-center gap-1.5 self-start rounded-sm text-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5";
 
 /**
  * What is left before the account is set up, one card at a time.
@@ -39,13 +39,13 @@ export default function SetupSteps({ steps, onDismiss }) {
       </div>
 
       <div className="relative mt-3 pt-1.5">
-        {index < steps.length - 1 ? <span aria-hidden className="absolute inset-x-2.5 top-0 h-6 rounded-lg bg-live-soft" /> : null}
-        <div className="relative flex min-h-32 flex-col rounded-lg bg-live bg-linear-to-b from-white/12 to-transparent p-3.5 text-live-foreground shadow-lift">
+        {index < steps.length - 1 ? <span aria-hidden className="absolute inset-x-2.5 top-0 h-6 rounded-lg border bg-secondary" /> : null}
+        <div className="relative flex min-h-32 flex-col rounded-lg border bg-card p-3.5">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
-            {step.done ? <Check aria-hidden className="size-4" /> : null}
+            {step.done ? <Check aria-hidden className="size-4 text-chart-success" /> : null}
             {step.title}
           </p>
-          <p className="mb-6 mt-0.5 text-sm text-white/85">{step.body}</p>
+          <p className="mb-6 mt-0.5 text-sm text-muted-foreground">{step.body}</p>
           <div className="mt-auto">
             {step.done ? <span className="text-sm font-medium">Done</span> : step.href ? (
               <Link href={step.href} className={ACTION}><ChevronRight aria-hidden />{step.action}</Link>
@@ -58,7 +58,7 @@ export default function SetupSteps({ steps, onDismiss }) {
 
       <div aria-hidden className="mt-3 flex gap-1">
         {steps.map((entry, position) => (
-          <span key={entry.id} className={cn("h-1 flex-1 rounded-full", entry.done ? "bg-live" : position === index ? "bg-live-soft" : "bg-secondary")} />
+          <span key={entry.id} className={cn("h-1 flex-1 rounded-full", entry.done ? "bg-chart-success" : position === index ? "bg-chart-1" : "bg-secondary")} />
         ))}
       </div>
       <Button variant="outline" className="mt-3 w-full" onClick={onDismiss}>Dismiss</Button>

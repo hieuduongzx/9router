@@ -41,13 +41,13 @@ export default function ControlSection() {
             <g fill="none" strokeWidth="1.5">
               <path d="M96 100 H128 C156 100 156 34 184 34 H212" stroke="var(--destructive)" strokeDasharray="2 5" opacity="0.8" />
               <path d="M96 100 H128 C156 100 156 166 184 166 H212" stroke="var(--input)" />
-              <path className="route-dash" d="M96 100 H212" stroke="var(--live)" strokeWidth="2" />
+              <path className="route-dash" d="M96 100 H212" stroke="var(--chip-requests)" strokeWidth="2" />
             </g>
             <rect x="0.75" y="78" width="95" height="44" rx="6" fill="var(--card)" stroke="var(--input)" />
             <text x="48" y="105" textAnchor="middle" fill="var(--foreground)" fontSize="13" fontWeight="560">Your call</text>
             {STOPS.map((stop) => (
               <g key={stop.name}>
-                <rect x="212.75" y={stop.y - 25} width="186" height="50" rx="6" fill={stop.answers ? "var(--secondary)" : "var(--card)"} stroke={stop.answers ? "var(--live)" : "var(--border)"} />
+                <rect x="212.75" y={stop.y - 25} width="186" height="50" rx="6" fill={stop.answers ? "var(--secondary)" : "var(--card)"} stroke={stop.answers ? "var(--chip-requests)" : "var(--border)"} />
                 <text x="228" y={stop.y - 3} fill="var(--foreground)" fontSize="13" fontWeight="560">{stop.name}</text>
                 <text x="228" y={stop.y + 14} fill={stop.y === 34 ? "var(--destructive)" : "var(--muted-foreground)"} fontSize="12">{stop.state}</text>
               </g>
@@ -69,7 +69,7 @@ export default function ControlSection() {
                     <span className={stopped ? "text-destructive" : "tabular-nums text-muted-foreground"}>{stopped ? "Stopped" : `$${key.spent.toFixed(2)} / $${key.limit.toFixed(2)}`}</span>
                   </div>
                   <div aria-hidden className="mt-2.5 h-1 overflow-hidden rounded-full bg-secondary">
-                    <div className={cn("h-full rounded-full", stopped ? "bg-destructive" : used > 0.8 ? "bg-forecast" : "bg-foreground")} style={{ width: `${used * 100}%` }} />
+                    <div className={cn("h-full rounded-full", stopped ? "bg-destructive" : used > 0.8 ? "bg-forecast" : "bg-chip-cost")} style={{ width: `${used * 100}%` }} />
                   </div>
                 </li>
               );
