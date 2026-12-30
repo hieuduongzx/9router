@@ -6,10 +6,11 @@ import { getModelsByProviderId } from "@/shared/constants/models";
 import { isAnthropicCompatibleProvider, isOpenAICompatibleProvider } from "@/shared/constants/providers";
 import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
+import { imageModelId } from "@/shared/constants/imageModels";
 
 function toProviderModel(raw, connection, isLive) {
   const id = typeof raw === "string" ? raw : raw?.id || raw?.name || raw?.model || "";
-  if (!id) return null;
+  if (!id || raw?.kind === "image" || imageModelId(id)) return null;
   const { provider } = connection;
   const isCompatible = isOpenAICompatibleProvider(provider) || isAnthropicCompatibleProvider(provider);
   // Live catalogs already carry routed ids, except for the generic compatible providers.

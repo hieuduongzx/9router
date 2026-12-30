@@ -1,12 +1,14 @@
 import { KEY_ACCESS_UNRESTRICTED } from "@/shared/constants/keyAccess.js";
+import { imageModelId } from "@/shared/constants/imageModels.js";
 import { normalizeAllowList } from "@/shared/utils/keyAccess.js";
 
 // The catalog can add or remove several targets in a single action.
 export function updateSelection(allow, models, selected) {
   const values = models.map((model) => model.value);
   if (selected) return normalizeAllowList([...allow, ...values]);
-  const removed = new Set(values.map((value) => value.toLowerCase()));
-  return allow.filter((entry) => !removed.has(entry.toLowerCase()));
+  const canonical = (entry) => imageModelId(entry) || entry.toLowerCase();
+  const removed = new Set(values.map(canonical));
+  return allow.filter((entry) => !removed.has(canonical(entry)));
 }
 
 // Keep the selection in the draft while switching modes. Save an empty

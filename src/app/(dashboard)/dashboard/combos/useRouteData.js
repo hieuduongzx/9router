@@ -42,7 +42,7 @@ const setPublished = async (routeId, published) => {
  * its brand moves the key. The old entry is dropped first; otherwise the old
  * name would keep billing at the old rate.
  */
-async function writeRoutePricing(route, change) {
+export async function writeRoutePricing(route, change) {
   if (!change) return;
   const target = comboPricingTarget(route);
   const removeAt = (key) =>

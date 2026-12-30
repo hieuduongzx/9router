@@ -44,6 +44,30 @@
   administrator's user id)
 
 ## Features
+- **Playground code examples** follow the selected chat or image model and
+  prompt. Copy or download Python, JavaScript and cURL examples. For image
+  models, choose Images or Chat Completions. The examples read the API key
+  from `ROUTER2K_API_KEY` and omit attachments and earlier messages.
+- **Image generation through Chat Completions** lets existing chat clients
+  select Flare or Sunburst from `GET /v1/models`. Send the prompt as a user
+  message to `POST /v1/chat/completions` and read a Markdown image from the
+  assistant reply, either as JSON or streamed deltas. Both endpoints share
+  the same model switches, key permissions, quotas, prices and image counts.
+- **Text to image in Playground** supports `gpt-image-2.6-flare` and
+  `gpt-image-2.6-sunburst`. Administrators can connect Codex and publish each
+  model under **Media providers → Text to image**. The signed-in catalog opens
+  the selected model in Playground. Choose a key, prompt, aspect ratio, quality
+  and file format, then preview or download the result. Up to six results stay
+  in memory until the page closes.
+- **Image access and accounting** use the caller's API key, allowed models and
+  limits. Discover enabled image models at `GET /v1/models/image` and use
+  `POST /v1/images/generations`. Rates apply to reported tokens. When request
+  logging is enabled, the two published models record timing, status and
+  usage without saving image bytes or prompts in request details.
+- **Traffic charts** on the account and admin dashboards show activity by
+  time, request outcomes and flows from keys or providers to models.
+  Switch between requests, tokens, spend and successful image calls. Select a
+  model to open the corresponding requests for that period.
 - **New interface**: every page is rebuilt as a modern black and white console
   with light and dark themes and phone layouts. One shell with a sidebar serves
   the account dashboard and the admin area; public pages are always dark
@@ -74,6 +98,9 @@
 - **Public site**: `robots.txt`, `sitemap.xml`, link preview titles, and a 404
   page in the public style
 - **Phones**: switches, checkboxes and copy buttons have a 36px touch area
+- **Tables fit their card**: columns now follow the width of the card instead of
+  the screen, so the last column is no longer cut off in Accounts, Logs, Usage,
+  API keys, Home and Pricing. Role and suspension show as a badge by the name
 - **Model routes table**: one line per route, published routes first, and
   unpublished ones dimmed in their own group
 - **Model picker**: one searchable picker for routes, CLI tools and media, with

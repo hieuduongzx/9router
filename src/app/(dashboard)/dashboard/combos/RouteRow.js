@@ -274,7 +274,7 @@ export default function RouteRow({
       </TableCell>
       <TableCell className="text-right max-md:pl-0 max-md:pr-2 max-md:align-top">
         <span className="inline-flex items-center">
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground max-lg:hidden" disabled={testing || routedModels.length === 0} onClick={onTest} title="Test" aria-label={`Test ${route.name}`}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground @max-[52rem]:hidden" disabled={testing || routedModels.length === 0} onClick={onTest} title="Test" aria-label={`Test ${route.name}`}>
             {testing ? <LoaderCircle className="animate-spin" /> : <Play />}
           </Button>
           <DropdownMenu>

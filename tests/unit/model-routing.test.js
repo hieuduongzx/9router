@@ -12,11 +12,17 @@ async function setupDb() {
 
   const { createProviderNode } = await import("@/models/index.js");
   const { getModelInfo } = await import("@/sse/services/model.js");
+  const { getAdapter } = await import("@/lib/db/driver.js");
+  const adapter = await getAdapter();
 
   return {
     createProviderNode,
     getModelInfo,
     cleanup() {
+      // Release the Windows file handle and the hot-reload singleton before
+      // the next case opens its own temporary data directory.
+      adapter.close();
+      delete globalThis._dbAdapter;
       fs.rmSync(tempDir, { recursive: true, force: true });
     },
   };
@@ -76,5 +82,13 @@ describe("model routing", () => {
         provider: "openai-compatible-chat-test",
         model: "gpt-image-1",
       });
+  });
+
+  it.each(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"])("routes %s to the image provider with or without a prefix", async (id) => {
+    const ctx = await setupDb();
+    cleanup = ctx.cleanup;
+    for (const prefix of ["", "cx/", "codex/"]) {
+      await expect(ctx.getModelInfo(prefix + id)).resolves.toEqual({ provider: "codex", model: id });
+    }
   });
 });

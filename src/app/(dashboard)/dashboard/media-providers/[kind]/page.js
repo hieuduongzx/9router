@@ -11,6 +11,7 @@ import { MEDIA_PROVIDER_KINDS, getProvidersByKind } from "@/shared/constants/pro
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import { ListingError, ListingSkeleton } from "../components/ListingState";
 import MediaCombos from "../components/MediaCombos";
+import PlaygroundImageSettings from "../components/PlaygroundImageSettings";
 import ProviderList from "../components/ProviderList";
 import { useMediaProviders } from "../components/useMediaProviders";
 
@@ -42,6 +43,7 @@ function KindListing({ kind }) {
       ) : null}
 
       {media.error ? <ListingError message={media.error} onRetry={media.refresh} /> : null}
+      {kind === "image" ? <PlaygroundImageSettings key={media.connections.filter((c) => c.provider === "codex" && c.isActive).length} /> : null}
       {comboName ? (
         <MediaCombos kind={kind} combos={media.combos} connections={media.connections} baseName={comboName} basePath={basePath} />
       ) : null}

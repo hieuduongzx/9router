@@ -78,7 +78,7 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
 - **PunchMeter**: a slim bar for anything that runs out: key limits, balances, provider quota. Black, then warning at 80% and destructive at 95%; `tone="brand"` keeps it black.
 - **Charts** (`src/shared/utils/chartTheme.js`): bars are ink; one line over time is `--chart-line` with a soft fill. Several series use the grey ramp with direct labels or a legend, plus a dash pattern or a gap, so they never rely on the shade alone.
 - **StatTile** in `.tile-grid`: a strip of figures in one card. Three to five figures that lead to a decision; not a wall.
-- **Table** (`ui/table`): `numeric` for figures, `TableSortButton` for sorting. Row actions sit in a final column, visible without hover (an overflow menu past two). On phones hide secondary columns or stack; never clip. When rows can be on or off, group them with the live ones first and dim the off ones to 60% without colour (the one exception to "never fade text"). Hover or focus restores a row; its switch and actions are never dimmed.
+- **Table** (`ui/table`): `numeric` for figures, `TableSortButton` for sorting. Row actions sit in a final column, visible without hover (an overflow menu past two). When the card is narrow, hide secondary columns or stack; never clip the last column. Decide by the card's width (`@max-[60rem]:hidden`, the table is a size container), not the screen's, and give the name column `w-full min-w-* max-w-0` so it shrinks first. When rows can be on or off, group them with the live ones first and dim the off ones to 60% without colour (the one exception to "never fade text"). Hover or focus restores a row; its switch and actions are never dimmed.
 - **Tabs**: underlined, for sections of a page. **SegmentedControl**: 2–5 exclusive choices such as a time range.
 - **StatusPill / Badge**: a dot or tint and a word.
 - **EmptyState**: what will appear here, and the action that makes it appear.
@@ -88,6 +88,15 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
 
 ## Layout
 
+- Playground keeps the selected key visible across chat and image creation.
+  Stack the form above the canvas on narrow screens. Show the chosen aspect
+  ratio before generation and the actual dimensions and format afterward.
+  Keep View code next to the key picker in both modes. The example shares
+  the form's model and options. Use a near-black code surface, soft wrapping
+  on small screens and line numbers that stay out of copied text.
+- Traffic charts use the same time range as their request links. Keep values
+  available on tap and keyboard focus. The account diagram starts with keys
+  and the system diagram starts with providers.
 - App content is capped by the shell. Sections are 24px apart (`gap-6`), card padding is 20–24px.
 - Lead with what the person came for. Rare settings go behind a disclosure, dialog or sheet.
 - Forms: one column up to about 36rem, label above, hint below, errors beside the field. Settings read as rows: name and explanation left, control right.

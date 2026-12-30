@@ -97,7 +97,7 @@ export default function MonthSpendChart({ data, budgetUsd = null, height = 210 }
         {dateMarks(day, days).map(({ mark, phone }) => (
           <span key={mark} className={cn("absolute -translate-x-1/2 whitespace-nowrap", !phone && "max-sm:hidden")} style={{ left: at(mark) }}>{`${month} ${mark}`}</span>
         ))}
-        <span className="absolute -translate-x-1/2 text-foreground" style={{ left: at(Math.min(Math.max(day, 2), days - 1)) }}>Today</span>
+        <span className="absolute -translate-x-1/2 whitespace-nowrap text-foreground" style={{ left: `clamp(2rem, ${at(day)}, 100% - 2rem)` }}>Today</span>
         {days - day >= DATE_GAP ? <span className={cn("absolute right-1.5 whitespace-nowrap", days - day < PHONE_GAP && "max-sm:hidden")}>{`${month} ${days}`}</span> : null}
       </div>
 

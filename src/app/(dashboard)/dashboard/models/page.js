@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
-import { Check, Copy, Search } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Search } from "lucide-react";
 
 import { EmptyState, PageActions } from "@/shared/components";
 import LobeProviderIcon from "@/shared/components/LobeProviderIcon";
 import LegacySelect from "@/shared/components/Select";
+import SegmentedControl from "@/shared/components/SegmentedControl";
 import Tooltip from "@/shared/components/Tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
@@ -26,6 +27,7 @@ import {
 } from "@/shared/components/ui/table";
 import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { useImageModels } from "@/shared/hooks/usePlaygroundData";
 import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import { MODEL_CAPABILITIES } from "@/shared/utils/comboModelConfig";
@@ -95,8 +97,56 @@ function CopyId({ id, copied, onCopy }) {
 }
 CopyId.propTypes = { id: PropTypes.string.isRequired, copied: PropTypes.string, onCopy: PropTypes.func.isRequired };
 
+const KINDS = [
+  { value: "chat", label: "Chat" },
+  { value: "image", label: "Text to image" },
+];
+
+function ImageCatalog({ models, copied, onCopy, admin }) {
+  const playground = admin ? "/admin/basic-chat" : "/dashboard/playground";
+  return (
+    <section aria-labelledby="image-catalog">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="image-catalog" className="text-base font-semibold">Image models</h2>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 break-all text-xs text-muted-foreground">
+          <code>POST /v1/images/generations</code>
+          <code>POST /v1/chat/completions</code>
+        </div>
+      </div>
+      <ul className="@container divide-y rounded-lg border bg-card">
+        {models.map((model) => (
+          <li key={model.id} className="grid min-w-0 items-center gap-x-6 gap-y-3 p-4 @min-[40rem]:grid-cols-[1fr_auto_auto]">
+            <div className="min-w-0">
+              <h3 className="text-sm font-medium">{model.name}</h3>
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <code className="break-all text-xs">{model.id}</code>
+                <CopyId id={model.id} copied={copied} onCopy={onCopy} />
+              </div>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 @min-[40rem]:min-w-44">
+              {["input", "output"].map((field) => (
+                <div key={field}>
+                  <dt className="text-xs text-muted-foreground">{field === "input" ? "Input" : "Output"}</dt>
+                  <dd className="text-sm font-medium">{formatRate(model.pricing?.[field])}</dd>
+                </div>
+              ))}
+            </dl>
+            <Button asChild variant="outline">
+              <Link href={`${playground}?mode=image&model=${encodeURIComponent(model.id)}`}>Open Playground<ArrowUpRight /></Link>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-muted-foreground">Chat Completions uses the last user message as the prompt and returns a Markdown image. Streaming is supported.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Rates are in US dollars per million tokens. You need a key with access to the selected image model.</p>
+    </section>
+  );
+}
+
 export default function ModelsPage() {
   const { models, loading, error } = usePublishedModels();
+  const images = useImageModels();
+  const [kind, setKind] = useState("chat");
   const { account } = useAuthStatus();
   const { copied, copy } = useCopyToClipboard();
   const shellPath = useShellPath();
@@ -159,6 +209,25 @@ export default function ModelsPage() {
     ? SORT_OPTIONS
     : [{ value: sortValue, label: "Sorted by column" }, ...SORT_OPTIONS];
 
+  const showImages = images.models.length > 0 && (kind === "image" || (!loading && !models.length));
+  const picker = images.models.length && models.length ? (
+    <SegmentedControl options={KINDS} value={kind} onChange={setKind} ariaLabel="Model type" className="mb-5" size="lg" />
+  ) : null;
+  if (showImages) {
+    const admin = shellPath("/dashboard/models") === "/admin/models";
+    return (
+      <>
+        {routesHref ? (
+          <PageActions>
+            <Button asChild variant="outline"><Link href="/admin/media-providers/image">Configure image models</Link></Button>
+          </PageActions>
+        ) : null}
+        {picker}
+        <ImageCatalog models={images.models} copied={copied} onCopy={copy} admin={admin} />
+      </>
+    );
+  }
+
   if (error) {
     return (
       <Alert variant="destructive">
@@ -181,6 +250,8 @@ export default function ModelsPage() {
         </PageActions>
       ) : null}
 
+      {picker}
+      {images.error ? <p role="alert" className="mb-3 text-sm text-destructive">{images.error}</p> : null}
       <div className="overflow-hidden rounded-lg border bg-card">
         <div className="grid gap-3 border-b p-4 sm:grid-cols-2 sm:px-6 lg:flex lg:items-center">
           <label className="relative block sm:max-lg:col-span-2 lg:w-72">

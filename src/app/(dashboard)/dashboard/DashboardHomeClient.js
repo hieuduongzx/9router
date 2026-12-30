@@ -2,9 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Image as ImageIcon } from "lucide-react";
 
 import MonthSpendChart from "@/shared/components/MonthSpendChart";
+import RequestActivity from "@/shared/components/RequestActivity";
+import SegmentedControl from "@/shared/components/SegmentedControl";
+import TrafficFlow from "@/shared/components/TrafficFlow";
+import { getUsagePeriodLabel } from "@/shared/constants/usagePeriods";
+import { useImageModels } from "@/shared/hooks/usePlaygroundData";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -25,6 +30,12 @@ const FIRST_CALL_POLL_MS = 5000;
 const RECENT_SHOWN = 8;
 const MODELS_SHOWN = 5;
 const STRIP_DAYS = 30;
+const RANGES = [
+  { value: "24h", label: "24h" },
+  { value: "7d", label: "7d" },
+  { value: "30d", label: "30d" },
+];
+const statsUrl = (period) => `/api/usage/stats?period=${period}&activityOffset=${-new Date().getTimezoneOffset()}`;
 
 const COLUMNS = "grid min-w-0 gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_17rem]";
 
@@ -60,8 +71,11 @@ function Runway({ balanceCents, perDay, isAdmin }) {
 export default function DashboardHomeClient() {
   const shellPath = useShellPath();
   const { account } = useAuthStatus();
+  const images = useImageModels();
   const { alerts } = useSpendAlerts();
   const [stats, setStats] = useState(null);
+  const [changingRange, setChangingRange] = useState(false);
+  const rangeRequest = useRef(null);
   const [points, setPoints] = useState(null);
   const [keys, setKeys] = useState(null);
   const [wallet, setWallet] = useState(null);
@@ -74,13 +88,13 @@ export default function DashboardHomeClient() {
   // for the whole system belong to /admin, which asks for that scope explicitly.
   const load = useCallback(async (signal) => {
     const [statsResult, chartResult, keysResult, walletResult] = await Promise.allSettled([
-      fetchJson("/api/usage/stats?period=7d", { signal }),
+      fetchJson(statsUrl("7d"), { signal }),
       fetchJson("/api/usage/chart?period=60d", { signal }),
       fetchJson("/api/keys", { signal }),
       fetchJson("/api/account/wallet?limit=5", { signal }),
     ]);
     if (signal?.aborted) return;
-    if (statsResult.status === "fulfilled") setStats(statsResult.value);
+    if (statsResult.status === "fulfilled") setStats({ ...statsResult.value, period: "7d" });
     if (chartResult.status === "fulfilled") setPoints(normalizeUsageChartPoints(chartResult.value));
     if (keysResult.status === "fulfilled") setKeys(Array.isArray(keysResult.value.keys) ? keysResult.value.keys : []);
     if (walletResult.status === "fulfilled") {
@@ -93,8 +107,26 @@ export default function DashboardHomeClient() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.resolve().then(() => load(controller.signal));
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      rangeRequest.current?.abort();
+    };
   }, [load]);
+
+  const changeRange = async (period) => {
+    rangeRequest.current?.abort();
+    const controller = new AbortController();
+    rangeRequest.current = controller;
+    setChangingRange(true);
+    try {
+      const report = await fetchJson(statsUrl(period), { signal: controller.signal });
+      if (!controller.signal.aborted) setStats({ ...report, period });
+    } catch {
+      if (!controller.signal.aborted) notify.error("Usage did not load");
+    } finally {
+      if (!controller.signal.aborted) setChangingRange(false);
+    }
+  };
 
   // Without the keys or the chart a new account can't be told from a failed request.
   const isNew = Boolean(keys && points) && !hasTraffic(points);
@@ -211,14 +243,31 @@ export default function DashboardHomeClient() {
         </div>
 
         {isNew ? null : (
-          <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <RecentCallsPanel requests={recentCalls} href={logsHref} />
-            <TopModelsPanel models={topModels} href={usageHref} />
+          <div className="grid min-w-0 gap-4" aria-busy={changingRange}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">Your traffic</h2>
+              <SegmentedControl size="lg" options={RANGES} ariaLabel="Traffic period" value={stats?.period || "7d"} onChange={changeRange} />
+            </div>
+            {stats ? (
+              <>
+                <RequestActivity stats={stats} period={stats.period} periodLabel={getUsagePeriodLabel(stats.period)} />
+                <TrafficFlow stats={stats} period={stats.period} periodLabel={getUsagePeriodLabel(stats.period)} />
+              </>
+            ) : null}
+            <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+              <RecentCallsPanel requests={recentCalls} href={logsHref} />
+              <TopModelsPanel models={topModels} href={`${usageHref}?period=${stats?.period || "7d"}`} />
+            </div>
           </div>
         )}
       </div>
 
       <aside aria-label="Account summary" className="flex min-w-0 flex-col gap-6 max-xl:grid max-xl:items-start max-xl:gap-x-10 max-xl:md:grid-cols-2 xl:[&>section:first-child]:border-t-0 xl:[&>section:first-child]:pt-0">
+        {images.models.length ? (
+          <Button asChild variant="outline" className="w-full justify-start">
+            <Link href="/dashboard/playground?mode=image"><ImageIcon /><span>Create images</span><ChevronRight className="ml-auto" /></Link>
+          </Button>
+        ) : null}
         {showSetup ? <SetupSteps steps={steps} onDismiss={() => setSetupDismissed(true)} /> : null}
         <RequestStrip points={(points || []).slice(-STRIP_DAYS)} href={logsHref} />
         <RecentChanges entries={wallet?.entries || []} keys={keys || []} billingHref={billingHref} keysHref={keysHref} />

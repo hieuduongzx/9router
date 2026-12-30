@@ -6,6 +6,12 @@ const selected = { restricted: true, allow: ["Team", "openai/gpt-4o"] };
 const none = { restricted: true, allow: [] };
 
 describe("API key editor access draft", () => {
+  it("removes old provider spellings of a selected image model", () => {
+    const id = "gpt-image-2.6-flare";
+    const original = ["CX/" + id, "codex/" + id, "Team", "gpt-image-2.6-sunburst"];
+    expect(updateSelection(original, [{ value: id }], false)).toEqual(["Team", "gpt-image-2.6-sunburst"]);
+  });
+
   it("never re-sends unchanged access alongside metadata", () => {
     for (const original of [all, selected, none]) {
       expect(accessPatch(original, { ...original, allow: [...original.allow] })).toEqual({});

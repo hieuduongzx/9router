@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "9r-perf-6201-"));
+const previousDataDir = process.env.DATA_DIR;
 process.env.DATA_DIR = dataDir;
 const catalogFile = path.join(dataDir, "model-catalog.json");
 fs.writeFileSync(
@@ -44,6 +45,12 @@ const { buildModelsList, resetOpencodeModelsCache } = await import(
 );
 
 afterAll(() => {
+  // Reading the saved provider catalog opens SQLite, even with mocked
+  // connections. Windows holds the database until the adapter is closed.
+  globalThis._dbAdapter?.instance?.close();
+  delete globalThis._dbAdapter;
+  if (previousDataDir === undefined) delete process.env.DATA_DIR;
+  else process.env.DATA_DIR = previousDataDir;
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 

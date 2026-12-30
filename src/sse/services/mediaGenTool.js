@@ -27,6 +27,7 @@ import { checkAndRefreshToken, updateProviderCredentials } from "./tokenRefresh.
 import { handleImageGenerationCore } from "open-sse/handlers/imageGenerationCore.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import REGISTRY from "open-sse/providers/registry/index.js";
+import { imageModelId } from "@/shared/constants/imageModels.js";
 
 const MEDIA_GEN_TOOL_NAMES = new Set(["media_gen", "image_generation"]);
 
@@ -259,7 +260,7 @@ export async function resolveMediaGenModel(args, settings = {}) {
  * Execute a single media_gen call through the image-generation pipeline,
  * replicating the account-fallback loop used by /v1/images/generations.
  */
-export async function executeMediaGenCall({ args, settings, log }) {
+export async function executeMediaGenCall({ args, settings, log, apiKey }) {
   const imageBody = mediaGenArgsToImageBody(args);
   if (!imageBody.prompt) {
     return { ok: false, error: "media_gen requires a prompt" };
@@ -274,6 +275,21 @@ export async function executeMediaGenCall({ args, settings, log }) {
   }
 
   const { provider, model } = resolved;
+
+  // A tool call for a dedicated image model goes through the same publication,
+  // key, usage and billing checks as a direct image request. No HTTP round trip.
+  const imageId = imageModelId(model);
+  if (imageId) {
+    if (!apiKey) return { ok: false, error: "Missing API key" };
+    const { handleImageGeneration } = await import("../handlers/imageGeneration.js");
+    const response = await handleImageGeneration(new Request("http://localhost/v1/images/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ ...imageBody, model: imageId }),
+    }));
+    if (!response.ok) return { ok: false, error: "Image generation failed.", status: response.status };
+    return { ok: true, data: await response.json() };
+  }
 
   if (NO_AUTH_PROVIDERS.has(provider)) {
     const result = await handleImageGenerationCore({
@@ -383,7 +399,7 @@ export async function maybeExecuteMediaGenTool({ body, apiKey, settings, log }) 
 
     let toolMsg;
     try {
-      const exec = await executeMediaGenCall({ args: call.args, settings, log });
+      const exec = await executeMediaGenCall({ args: call.args, settings, log, apiKey });
       if (exec.ok && exec.data) {
         const images = formatToolResultImages(exec.data);
         toolMsg = buildMediaGenToolMessage(resultKind, call.callId, images);

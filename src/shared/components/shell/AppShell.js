@@ -417,7 +417,7 @@ export default function AppShell({ children, variant = "user", fullBleed = false
                   )}
                 >
                   <item.icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
-                  <span className="max-w-full truncate px-1">{item.short || item.label}</span>
+                  <span className="max-w-full truncate px-1 max-[355px]:px-0 max-[355px]:text-[10px]">{item.short || item.label}</span>
                 </Link>
               );
             })}

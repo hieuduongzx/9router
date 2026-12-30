@@ -57,20 +57,20 @@ export function RecentCallsPanel({ requests, href }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Model</TableHead>
+              <TableHead className="w-full">Model</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead numeric className="max-sm:hidden">Tokens</TableHead>
+              <TableHead numeric className="@max-[30rem]:hidden">Tokens</TableHead>
               <TableHead numeric>Age</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {requests.map((request, index) => (
               <TableRow key={`${request.timestamp}-${request.model}-${index}`}>
-                <TableCell className="max-w-64 max-sm:max-w-36">
+                <TableCell className="w-full min-w-28 max-w-0">
                   <span className="block truncate font-medium" title={request.model}>{request.model || "Unknown"}</span>
                 </TableCell>
                 <TableCell><StatusPill status={request.status} /></TableCell>
-                <TableCell numeric className="max-sm:hidden">{formatCount((Number(request.promptTokens) || 0) + (Number(request.completionTokens) || 0))}</TableCell>
+                <TableCell numeric className="@max-[30rem]:hidden">{formatCount((Number(request.promptTokens) || 0) + (Number(request.completionTokens) || 0))}</TableCell>
                 <TableCell numeric className="text-muted-foreground">
                   <time dateTime={request.timestamp} title={new Date(request.timestamp).toLocaleString()}>{formatAge(request.timestamp)}</time>
                 </TableCell>

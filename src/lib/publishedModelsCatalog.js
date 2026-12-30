@@ -1,5 +1,6 @@
 import { comboRoutedModels } from "open-sse/services/comboMembers.js";
 import { getEffectiveComboCapabilities } from "@/shared/utils/comboModelConfig";
+import { imageModelId } from "@/shared/constants/imageModels";
 
 const LLM_KIND = "llm";
 
@@ -30,12 +31,12 @@ export function buildPublishedModelsCatalog(combos, publishedModels) {
 
     const id = String(combo.name || "").trim();
     const ownedBy = String(combo.modelProvider || "").trim();
-    if (!id || !ownedBy || seenIds.has(id)) continue;
+    if (!id || !ownedBy || seenIds.has(id) || imageModelId(id)) continue;
 
     // A route with no enabled member cannot serve a request (getComboRoute
     // resolves it to null), so it must not be advertised as a public model.
     const routedMembers = comboRoutedModels(combo);
-    if (routedMembers.length === 0) continue;
+    if (routedMembers.length === 0 || routedMembers.every(imageModelId)) continue;
 
     seenIds.add(id);
     models.push({

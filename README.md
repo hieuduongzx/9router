@@ -1490,6 +1490,20 @@ Notes:
 
 ## 📝 API Reference
 
+### Get a runnable example
+
+Choose a model in **Playground**, enter a prompt and select **View code**
+beside the key picker. Choose Python, JavaScript or cURL, then copy or
+download the example. Set `ROUTER2K_API_KEY` in the environment where you
+run it. Opening the example makes no inference request.
+
+For Python, install the SDK with `python -m pip install openai`. For Node.js,
+run `npm install openai` in the folder where you saved the `.mjs` file.
+The cURL examples use Bash. Image examples support both endpoint formats.
+Python and JavaScript save the image or print a provider URL. With cURL,
+the Images endpoint saves a binary image and Chat Completions saves JSON or
+the raw stream.
+
 ### Chat Completions
 
 ```bash
@@ -1505,6 +1519,39 @@ Content-Type: application/json
   "stream": true
 }
 ```
+
+### Image generation through Chat Completions
+
+Administrators can publish `gpt-image-2.6-flare` and `gpt-image-2.6-sunburst`
+under **Media providers → Text to image**. Use a key with access to the
+selected model. Both `GET /v1/models` and `GET /v1/models/image` list the
+enabled image models available to that key.
+
+```bash
+curl "$BASE_URL/v1/chat/completions" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-image-2.6-flare",
+    "messages": [{"role": "user", "content": "A red kite above a rice field at sunrise"}],
+    "stream": false
+  }'
+```
+
+The last user message supplies the prompt. It may contain a string or an
+array of text parts. Each request generates one new image. Earlier turns
+and attachments are not used as references. Optional fields include
+`size`, `quality` and `output_format` (`png`, `jpeg` or `webp`).
+
+Read `choices[0].message.content` as Markdown, for example
+`![Generated image](data:image/png;base64,...)`. A provider may also return
+an HTTPS image URL. With `stream: true`, concatenate `choices[0].delta.content`
+until `[DONE]` before rendering. Set `stream_options.include_usage` to
+`true` for a final usage chunk when the provider reports tokens.
+
+For clients that need raw bytes or cannot render inline Markdown images,
+send `model` and `prompt` to `POST /v1/images/generations`. Add
+`?response_format=binary` to download the image directly.
 
 ### List Models
 

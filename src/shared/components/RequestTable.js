@@ -66,12 +66,32 @@ function Cell({ id, row }) {
   }
 }
 
+/** Columns that give way first when the card is narrow; the details drawer has them all. */
+const NARROW_HIDDEN = {
+  timing: "@max-[68rem]:hidden",
+  cached: "@max-[68rem]:hidden",
+  cacheWrite: "@max-[68rem]:hidden",
+  input: "@max-[57rem]:hidden",
+  output: "@max-[57rem]:hidden",
+};
+
+/** The same with an account and a provider on every row, which need more room. */
+const NARROW_HIDDEN_WITH_ACCOUNT = {
+  timing: "@max-[80rem]:hidden",
+  cached: "@max-[80rem]:hidden",
+  cacheWrite: "@max-[80rem]:hidden",
+  input: "@max-[70rem]:hidden",
+  output: "@max-[70rem]:hidden",
+  apiKey: "@max-[70rem]:hidden",
+  provider: "@max-[58rem]:hidden",
+};
+
 const CELL_CLASS = {
   time: "text-muted-foreground",
   account: "max-w-[180px]",
   apiKey: "max-w-[160px] truncate",
   provider: "max-w-[150px] truncate text-muted-foreground",
-  model: "max-w-[240px] truncate font-semibold",
+  model: "w-full min-w-40 max-w-0 truncate font-semibold",
   timing: "text-muted-foreground",
   mode: "text-muted-foreground",
   cost: "font-semibold",
@@ -82,7 +102,7 @@ const CELL_CLASS = {
  * The request list used by Usage, an account's page, and Activity. Rows arrive
  * already normalised: `{ id, time, account, email, apiKey, model, provider,
  * status, input, cached, cacheWrite, output, durationMs, cost, charged, mode, source }`.
- * `source` is handed back to `onOpen`. Phones get a stacked list, not a clipped table.
+ * `source` is handed back to `onOpen`. Narrow cards get a stacked list, not a clipped table.
  */
 export default function RequestTable({ rows, columns, loading = false, busyId, onOpen, caption }) {
   if (loading) {
@@ -93,9 +113,11 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
     );
   }
 
+  const hidden = columns.some((column) => column.id === "account") ? NARROW_HIDDEN_WITH_ACCOUNT : NARROW_HIDDEN;
+
   return (
-    <>
-      <ul className="divide-y divide-border md:hidden">
+    <div className="@container">
+      <ul className="divide-y divide-border @min-[47rem]:hidden">
         {rows.map((row) => (
           <li key={row.id}>
             <button
@@ -120,12 +142,12 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
         ))}
       </ul>
 
-      <Table containerClassName="max-md:hidden" className="text-sm">
+      <Table containerClassName="@max-[47rem]:hidden" className="text-sm">
         <caption className="sr-only">{caption}</caption>
         <TableHeader>
           <TableRow>
             {columns.map((column) => (
-              <TableHead key={column.id} numeric={column.align === "right"}>{column.label}</TableHead>
+              <TableHead key={column.id} numeric={column.align === "right"} className={hidden[column.id]}>{column.label}</TableHead>
             ))}
             <TableHead className="w-12"><span className="sr-only">Open</span></TableHead>
           </TableRow>
@@ -138,7 +160,7 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
               className={cn("cursor-pointer", busyId === row.id && "opacity-60")}
             >
               {columns.map((column) => (
-                <TableCell key={column.id} numeric={column.align === "right"} className={cn("py-2", CELL_CLASS[column.id])}>
+                <TableCell key={column.id} numeric={column.align === "right"} className={cn("py-2", CELL_CLASS[column.id], hidden[column.id])}>
                   <Cell id={column.id} row={row} />
                 </TableCell>
               ))}
@@ -159,7 +181,7 @@ export default function RequestTable({ rows, columns, loading = false, busyId, o
           ))}
         </TableBody>
       </Table>
-    </>
+    </div>
   );
 }
 

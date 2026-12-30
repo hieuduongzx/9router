@@ -37,6 +37,10 @@ export async function GET(request) {
     }
     const apiKeyId = keyId || searchParams.get("apiKeyId") || "all";
     const systemScope = searchParams.get("scope") === "system";
+    const offset = searchParams.has("activityOffset") ? Number(searchParams.get("activityOffset")) : null;
+    if (offset !== null && (!Number.isInteger(offset) || Math.abs(offset) > 14 * 60)) {
+      return NextResponse.json({ error: "Invalid UTC offset" }, { status: 400 });
+    }
 
     if (!VALID_PERIODS.has(period)) {
       return NextResponse.json({ error: "Invalid period" }, { status: 400 });
@@ -50,7 +54,8 @@ export async function GET(request) {
     }
     const stats = await getUsageStats(period, {
       apiKeyFilter,
-      forceHistory: systemScope || keyId !== null,
+      forceHistory: systemScope || keyId !== null || offset !== null,
+      ...(offset !== null && { activityOffset: offset }),
       // Providers, connections and live traffic belong to the system view only.
       accountView: !(systemScope && owner.role === "admin"),
     });

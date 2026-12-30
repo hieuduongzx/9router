@@ -137,7 +137,7 @@ export const ADMIN_NAV_GROUPS = [
     id: "tools",
     label: "Tools",
     items: [
-      { href: "/admin/basic-chat", label: "Chat", icon: MessagesSquare },
+      { href: "/admin/basic-chat", label: "Playground", icon: MessagesSquare },
       { href: "/admin/cli-tools", label: "CLI tools", icon: Terminal },
       { href: "/admin/token-saver", label: "Token saver", icon: Coins },
       { href: "/admin/skills", label: "Skills", icon: Puzzle },

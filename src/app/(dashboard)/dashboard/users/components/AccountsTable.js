@@ -20,16 +20,14 @@ function Identity({ user, href, isCurrent }) {
         <Link href={href} className="truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
           {user.username}
         </Link>
+        {user.role === "admin" ? <Badge size="sm" variant="secondary">Administrator</Badge> : null}
         {isCurrent ? <Badge size="sm" variant="outline">You</Badge> : null}
+        {user.isActive ? null : <Badge size="sm" variant="error">Suspended</Badge>}
         {user.mustChangePassword ? <Badge size="sm" variant="warning">Temporary password</Badge> : null}
       </span>
       <span className="block truncate text-sm text-muted-foreground" title={user.email}>{user.email}</span>
     </span>
   );
-}
-
-function Status({ user }) {
-  return user.isActive ? <Badge variant="success" dot>Active</Badge> : <Badge variant="error" dot>Suspended</Badge>;
 }
 
 function Balance({ user }) {
@@ -44,10 +42,13 @@ function Balance({ user }) {
   );
 }
 
-const roleLabel = (user) => (user.role === "admin" ? "Administrator" : "User");
 const lastSeen = (user) => (user.lastUsedAt ? getRelativeTime(user.lastUsedAt) : "Never");
 
-/** Accounts as a sortable table, and as stacked rows below `lg`. */
+/**
+ * Accounts as a sortable table, and as stacked rows when there is no room.
+ * Columns follow the width of the card, not the screen: the sidebar and the
+ * page's maximum width leave the card much narrower than the viewport.
+ */
 export default function AccountsTable({ users, currentUserId, busyId, selectedIds, onToggle, onToggleAll, sort, onSort, hrefFor, requestsHref, menuFor, onAdjust }) {
   const allSelected = users.length > 0 && users.every((user) => selectedIds.has(user.id));
   const head = (key, label, { numeric = false, className } = {}) => {
@@ -60,24 +61,22 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
   };
 
   return (
-    <>
-      <Table containerClassName="hidden lg:block">
+    <div className="@container">
+      <Table containerClassName="hidden @min-[52rem]:block">
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 pr-0">
               <Checkbox checked={allSelected} onCheckedChange={onToggleAll} aria-label={allSelected ? "Deselect all accounts" : "Select all accounts shown"} />
             </TableHead>
             {head("name", "Account")}
-            <TableHead>Role</TableHead>
-            <TableHead>Status</TableHead>
             {head("balance", "Balance", { numeric: true })}
             {head("spend", "Spend", { numeric: true })}
             {head("requests", "Requests", { numeric: true })}
-            {head("tokens", "Tokens", { numeric: true, className: "max-xl:hidden" })}
-            <TableHead className="max-2xl:hidden">Top model</TableHead>
-            <TableHead numeric className="max-xl:hidden">Keys</TableHead>
+            {head("tokens", "Tokens", { numeric: true, className: "@max-[64rem]:hidden" })}
+            <TableHead className="@max-[80rem]:hidden">Top model</TableHead>
+            <TableHead numeric className="@max-[64rem]:hidden">Keys</TableHead>
             {head("active", "Last request")}
-            {head("joined", "Joined", { className: "max-2xl:hidden" })}
+            {head("joined", "Joined", { className: "@max-[69rem]:hidden" })}
             <TableHead><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
@@ -87,9 +86,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
               <TableCell className="w-10 pr-0">
                 <Checkbox checked={selectedIds.has(user.id)} onCheckedChange={() => onToggle(user.id)} aria-label={`Select ${user.username}`} />
               </TableCell>
-              <TableCell className="max-w-[16rem]"><Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} /></TableCell>
-              <TableCell>{roleLabel(user)}</TableCell>
-              <TableCell><Status user={user} /></TableCell>
+              <TableCell className="w-full min-w-48 max-w-0"><Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} /></TableCell>
               <TableCell numeric><Balance user={user} /></TableCell>
               <TableCell numeric>{COST_FORMAT.format(user.costInPeriod || 0)}</TableCell>
               <TableCell numeric>
@@ -99,8 +96,8 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
                   </Link>
                 ) : "0"}
               </TableCell>
-              <TableCell numeric className="max-xl:hidden">{COMPACT_FORMAT.format(user.tokensInPeriod || 0)}</TableCell>
-              <TableCell className="max-w-[14rem] max-2xl:hidden">
+              <TableCell numeric className="@max-[64rem]:hidden">{COMPACT_FORMAT.format(user.tokensInPeriod || 0)}</TableCell>
+              <TableCell className="max-w-[11rem] @max-[80rem]:hidden">
                 {user.topModel ? (
                   <>
                     <span className="block truncate" title={user.topModel}>{user.topModel}</span>
@@ -110,16 +107,16 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
                   </>
                 ) : <span className="text-muted-foreground">—</span>}
               </TableCell>
-              <TableCell numeric className="max-xl:hidden">
+              <TableCell numeric className="@max-[64rem]:hidden">
                 {user.apiKeyCount}
                 {user.apiKeyCount !== user.activeApiKeyCount ? <span className="block text-xs text-muted-foreground">{`${user.activeApiKeyCount} active`}</span> : null}
               </TableCell>
               <TableCell title={formatDateTime(user.lastUsedAt)}>{lastSeen(user)}</TableCell>
-              <TableCell className="max-2xl:hidden">{formatDate(user.createdAt)}</TableCell>
+              <TableCell className="@max-[69rem]:hidden">{formatDate(user.createdAt)}</TableCell>
               <TableCell className="text-right">
                 <span className="inline-flex items-center gap-1">
-                  <Button variant="outline" size="sm" disabled={busyId === user.id} onClick={() => onAdjust(user)} aria-label={`Adjust balance of ${user.username}`}>
-                    Adjust balance
+                  <Button variant="outline" size="sm" disabled={busyId === user.id} onClick={() => onAdjust(user)} aria-label={`Adjust balance of ${user.username}`} title="Adjust balance">
+                    Adjust
                   </Button>
                   <ActionMenu items={menuFor(user)} label={`Actions for ${user.username}`} />
                 </span>
@@ -129,17 +126,13 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
         </TableBody>
       </Table>
 
-      <ul className="divide-y divide-border lg:hidden">
+      <ul className="divide-y divide-border @min-[52rem]:hidden">
         {users.map((user) => (
           <li key={user.id} className={cn("flex flex-col gap-3 px-4 py-4 sm:px-6", busyId === user.id && "opacity-60")}>
             <div className="flex items-start gap-3">
               <Checkbox checked={selectedIds.has(user.id)} onCheckedChange={() => onToggle(user.id)} aria-label={`Select ${user.username}`} className="mt-0.5 size-5" />
               <div className="min-w-0 flex-1">
                 <Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} />
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Status user={user} />
-                  <span className="text-sm text-muted-foreground">{roleLabel(user)}</span>
-                </div>
               </div>
               <ActionMenu items={menuFor(user)} label={`Actions for ${user.username}`} />
             </div>
@@ -171,7 +164,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 

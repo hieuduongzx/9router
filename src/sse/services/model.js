@@ -3,6 +3,7 @@ import { getModelAliases, getComboByName, getProviderNodes, getProviderConnectio
 import { comboRoutedModels } from "open-sse/services/comboMembers.js";
 import { parseModel as parseModelCore, resolveModelAliasFromMap, getModelInfoCore } from "open-sse/services/model.js";
 import REGISTRY from "open-sse/providers/registry/index.js";
+import { IMAGE_PROVIDER, imageModelId } from "@/shared/constants/imageModels.js";
 
 // Local provider alias overrides (HMR-friendly, applied on top of open-sse map)
 const LOCAL_PROVIDER_ALIASES = {
@@ -37,6 +38,10 @@ export async function resolveModelAlias(alias) {
  * Get full model info (parse or resolve)
  */
 export async function getModelInfo(modelStr) {
+  // Bare GPT Image 2.6 names must use the same identity as their cx/ spelling,
+  // including when the key allowlist is resolved.
+  const image = imageModelId(modelStr);
+  if (image) return { provider: IMAGE_PROVIDER, model: image };
   const parsed = parseModel(modelStr);
 
   if (!parsed.isAlias) {
@@ -98,7 +103,7 @@ export async function getComboModels(modelStr) {
  */
 export async function getComboRoute(modelStr) {
   // Only check if it's not in provider/model format
-  if (modelStr.includes("/")) return null;
+  if (modelStr.includes("/") || imageModelId(modelStr)) return null;
 
   const combo = await getComboByName(modelStr);
   if (!combo) return null;

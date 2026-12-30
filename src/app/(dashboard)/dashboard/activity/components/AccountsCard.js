@@ -25,9 +25,9 @@ export default function AccountsCard({ users, period }) {
               <TableHead className="w-full">Account</TableHead>
               <TableHead numeric className="max-sm:hidden">In flight</TableHead>
               <TableHead numeric>Requests</TableHead>
-              <TableHead numeric className="max-lg:hidden">Input</TableHead>
-              <TableHead numeric className="max-lg:hidden">Cached</TableHead>
-              <TableHead numeric className="max-lg:hidden">Output</TableHead>
+              <TableHead numeric className="@max-[58rem]:hidden">Input</TableHead>
+              <TableHead numeric className="@max-[58rem]:hidden">Cached</TableHead>
+              <TableHead numeric className="@max-[58rem]:hidden">Output</TableHead>
               <TableHead numeric className="max-sm:hidden">Tokens</TableHead>
               <TableHead numeric className="max-md:hidden">Share</TableHead>
               <TableHead numeric className="max-md:pr-5">Cost</TableHead>
@@ -49,9 +49,9 @@ export default function AccountsCard({ users, period }) {
                   ) : <span className="text-muted-foreground">0</span>}
                 </TableCell>
                 <TableCell numeric>{formatCount(user.requests)}</TableCell>
-                <TableCell numeric className="text-muted-foreground max-lg:hidden">{formatCompact(user.promptTokens)}</TableCell>
-                <TableCell numeric className="text-muted-foreground max-lg:hidden" title={user.cacheCreationTokens ? `${formatCompact(user.cacheCreationTokens)} written to cache` : undefined}>{formatCompact(user.cachedTokens)}</TableCell>
-                <TableCell numeric className="text-muted-foreground max-lg:hidden">{formatCompact(user.completionTokens)}</TableCell>
+                <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden">{formatCompact(user.promptTokens)}</TableCell>
+                <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden" title={user.cacheCreationTokens ? `${formatCompact(user.cacheCreationTokens)} written to cache` : undefined}>{formatCompact(user.cachedTokens)}</TableCell>
+                <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden">{formatCompact(user.completionTokens)}</TableCell>
                 <TableCell numeric className="max-sm:hidden">{formatCompact(tokensOf(user))}</TableCell>
                 <TableCell numeric className="text-muted-foreground max-md:hidden">{formatPercent(tokensOf(user), total)}</TableCell>
                 <TableCell numeric className="font-semibold max-md:pr-5">{formatMoney(user.cost)}</TableCell>

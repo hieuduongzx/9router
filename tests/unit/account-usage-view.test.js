@@ -71,6 +71,29 @@ afterAll(() => {
 const HIDDEN = /owner-private|gemini-3-pro-preview|connectionId|"provider|secret|activeRequests|pending|someone-else/;
 
 describe("an account's own usage", () => {
+  it("scopes the hourly grid and flow to the same visible rows as the totals", async () => {
+    session.account = { id: customer.id, role: "user" };
+    const params = "period=7d&activityOffset=420";
+    const stats = await read("stats", params);
+    expect(stats.activity).toMatchObject({ weekly: true, minutes: 60, offset: 420 });
+    const { buckets } = stats.activity;
+    expect(buckets).toHaveLength(168);
+    expect(buckets.reduce((sum, cell) => sum + cell.requests, 0)).toBe(3);
+    expect(buckets.reduce((sum, cell) => sum + cell.failed, 0)).toBe(1);
+    expect(buckets.every((cell) => cell.images === 0)).toBe(true);
+    expect(Object.values(stats.byApiKey).map((item) => item.keyId)).toEqual([key.id, key.id]);
+    expect(JSON.stringify(stats)).not.toMatch(HIDDEN);
+    expect(JSON.stringify(stats)).not.toContain(key.key);
+    const blocked = await read("stats", params + "&scope=system");
+    expect(blocked.activity.buckets.every((cell) => !cell.requests)).toBe(true);
+    expect((await read("stats", "period=7d")).activity).toBeUndefined();
+    expect(await read("stats", "activityOffset=841")).toHaveProperty("error");
+    expect(await read("stats", "activityOffset=not-an-offset")).toHaveProperty("error");
+    session.account = { id: admin.id, role: "admin" };
+    const all = await read("stats", params + "&scope=system");
+    expect(all.activity.buckets.reduce((sum, cell) => sum + cell.requests, 0)).toBe(4);
+  });
+
   it("rounds in SQL exactly as the balance is debited", () => {
     for (const cost of [0, 0.0000001, 0.001, 0.01, 0.0100001, 0.019, 0.02, 0.29, 1.1, 1.234, 57.29]) {
       expect(adapter.get(`SELECT ${CHARGED_USD_SQL("cost")} AS charged FROM (SELECT ? AS cost)`, [cost]).charged).toBeCloseTo(chargedUsd(cost), 10);

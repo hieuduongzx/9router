@@ -1,5 +1,7 @@
 import { buildModelsList } from "../route.js";
 import { getKeyAccessContext, filterModelsListForKey } from "@/sse/services/keyAccess.js";
+import { imageModelId } from "@/shared/constants/imageModels.js";
+import { getPublishedImageEntries } from "@/lib/playgroundImages.js";
 
 // URL slug → service kind(s). `web` covers both webSearch and webFetch.
 const KIND_SLUG_MAP = {
@@ -45,6 +47,20 @@ export async function GET(request, { params }) {
     const identifier = path.filter(Boolean).join("/");
     const kindFilter = path.length === 1 ? KIND_SLUG_MAP[identifier] : null;
     const keyAccess = await getKeyAccessContext(request);
+
+    if (identifier === "image" || imageModelId(identifier)) {
+      if (keyAccess?.denied) return keyAccess.denied;
+      const images = await getPublishedImageEntries();
+      // Preserve discovery for other image providers. Replace the internal
+      // cx/ entries with just the two public ids the administrator enabled.
+      const other = identifier === "image"
+        ? (await buildModelsList(["image"])).filter(({ id }) => !imageModelId(id))
+        : [];
+      const data = await filterModelsListForKey(keyAccess, [...images, ...other]);
+      if (identifier === "image") return json({ object: "list", data });
+      const match = data.find(({ id }) => id === imageModelId(identifier));
+      return match ? json(match) : json({ error: { message: "This image model is not available.", code: "model_not_found" } }, { status: 404 });
+    }
 
     if (kindFilter) {
       const data = await filterModelsListForKey(keyAccess, await buildModelsList(kindFilter));

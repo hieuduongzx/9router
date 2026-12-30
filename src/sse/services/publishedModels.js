@@ -2,8 +2,8 @@ import { getCombos, getPublishedModels } from "@/lib/db/index.js";
 import { buildPublishedModelsCatalog } from "@/lib/publishedModelsCatalog";
 
 /**
- * Public model IDs an API client may request — exactly what Dashboard → Models
- * lists and what `/v1/models` returns: enabled (published) LLM model routes.
+ * Enabled LLM routes. Image models have their own publication check, even
+ * when called through the Chat Completions endpoint.
  * @returns {Promise<Set<string>>}
  */
 export async function getPublishedModelIds() {

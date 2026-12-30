@@ -31,6 +31,7 @@ import { isKeyExpired, keyLimitStatus, formatLimitAmount } from "@/shared/utils/
 import { getCombos } from "@/lib/db/repos/combosRepo.js";
 import { getModelInfo, getComboModels } from "./model.js";
 import { resolveProviderId } from "@/shared/constants/providers.js";
+import { imageModelId } from "@/shared/constants/imageModels.js";
 import {
   KEY_ACCESS_COMBO_OWNER,
   KEY_ACCESS_PROVIDER_AS_MODEL_KINDS,
@@ -129,7 +130,7 @@ async function getAllowSets(ctx) {
   const providers = new Set();
   for (const entry of ctx.allow) {
     const key = lower(entry);
-    if (comboNames.has(key)) {
+    if (comboNames.has(key) && !imageModelId(key)) {
       combos.add(key);
       continue;
     }

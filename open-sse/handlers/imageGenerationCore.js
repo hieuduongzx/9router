@@ -22,6 +22,7 @@ function serializeRequestBody(requestBody) {
  * @param {object} [options.log] - Logger
  * @param {boolean} [options.streamToClient] - Pipe SSE to client (codex)
  * @param {boolean} [options.binaryOutput] - Return raw image bytes
+ * @param {AbortSignal} [options.signal] - Stop pending HTTP work when the caller leaves
  * @param {function} [options.onCredentialsRefreshed]
  * @param {function} [options.onRequestSuccess]
  * @param {function} [options.onUsage] - Receives exact provider-reported usage when available
@@ -34,6 +35,7 @@ export async function handleImageGenerationCore({
   log,
   streamToClient = false,
   binaryOutput = false,
+  signal,
   onCredentialsRefreshed,
   onRequestSuccess,
   onUsage,
@@ -129,6 +131,7 @@ export async function handleImageGenerationCore({
       method: "POST",
       headers,
       body: serializeRequestBody(requestBody),
+      ...(signal && { signal }),
     });
   } catch (error) {
     const errMsg = formatProviderError(error, provider, model, HTTP_STATUS.BAD_GATEWAY);
@@ -163,6 +166,7 @@ export async function handleImageGenerationCore({
           method: "POST",
           headers: retryHeaders,
           body: serializeRequestBody(retryBody),
+          ...(signal && { signal }),
         });
       } catch {
         log?.warn?.("TOKEN", `${provider.toUpperCase()} | retry after refresh failed`);
@@ -184,6 +188,7 @@ export async function handleImageGenerationCore({
           method: "POST",
           headers: fallbackHeaders,
           body: serializeRequestBody(fallbackBody),
+          ...(signal && { signal }),
         });
         requestBody = fallbackBody;
         headers = fallbackHeaders;

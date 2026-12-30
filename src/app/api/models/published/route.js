@@ -6,6 +6,7 @@ import {
   getPublishedModels,
 } from "@/lib/localDb";
 import { comboRoutedModels } from "open-sse/services/comboMembers.js";
+import { imageModelId } from "@/shared/constants/imageModels";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export async function POST(request) {
     const combo = await getComboById(comboId);
     if (!combo || (combo.kind && combo.kind !== "llm")) {
       return NextResponse.json({ error: "LLM combo not found" }, { status: 404 });
+    }
+    if (imageModelId(combo.name) || comboRoutedModels(combo).some(imageModelId)) {
+      return NextResponse.json({ error: "Manage image models under Media providers → Text to image." }, { status: 400 });
     }
     if (!String(combo.modelProvider || "").trim()) {
       return NextResponse.json(

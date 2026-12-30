@@ -32,9 +32,9 @@ const DIMENSIONS = {
 
 const COLUMNS = [
   { field: "requests", label: "Requests", format: formatCount },
-  { field: "promptTokens", label: "Input", format: formatCompact, className: "max-lg:hidden text-muted-foreground" },
-  { field: "cachedTokens", label: "Cached", format: formatCompact, className: "max-lg:hidden text-muted-foreground" },
-  { field: "completionTokens", label: "Output", format: formatCompact, className: "max-lg:hidden text-muted-foreground" },
+  { field: "promptTokens", label: "Input", format: formatCompact, className: "@max-[52rem]:hidden text-muted-foreground" },
+  { field: "cachedTokens", label: "Cached", format: formatCompact, className: "@max-[52rem]:hidden text-muted-foreground" },
+  { field: "completionTokens", label: "Output", format: formatCompact, className: "@max-[52rem]:hidden text-muted-foreground" },
   { field: "totalTokens", label: "Tokens", format: formatCompact, className: "max-sm:hidden" },
   { field: "cost", label: "Cost", format: formatMoney, className: "font-semibold max-md:pr-5" },
   { field: "lastUsed", label: "Last request", format: formatAgo, className: "max-md:hidden text-muted-foreground" },

@@ -28,6 +28,7 @@ import { installCodeBuddyMetadataSource } from "open-sse/providers/codebuddyMeta
 import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { buildPublishedModelsCatalog } from "@/lib/publishedModelsCatalog";
+import { getPublishedImageEntries } from "@/lib/playgroundImages.js";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
 import { getAzureDeploymentPool } from "open-sse/providers/azureDeployment.js";
@@ -839,19 +840,16 @@ export async function buildDashboardModelsList() {
 }
 
 /**
- * GET /v1/models - OpenAI compatible models list (LLM/chat models only by default).
+ * GET /v1/models - published models callable via Chat Completions.
  * For other capabilities use /v1/models/{kind} (image, tts, stt, embedding, image-to-text, web).
  */
 export async function GET(request) {
   try {
-    // Router2k publishes only Model Routes (combos) here, then narrows to what
-    // the presented key may call. comboId is internal and stripped before return.
-    const data = (
-      await filterModelsListForKey(
-        await getKeyAccessContext(request),
-        await buildDashboardModelsList()
-      )
-    ).map(({ comboId, ...model }) => model);
+    const access = await getKeyAccessContext(request);
+    if (access?.denied) return access.denied;
+    const [routes, images] = await Promise.all([buildDashboardModelsList(), getPublishedImageEntries()]);
+    const allowed = await filterModelsListForKey(access, [...routes, ...images]);
+    const data = allowed.map(({ comboId, ...model }) => model);
     return Response.json({ object: "list", data }, {
       headers: { "Access-Control-Allow-Origin": "*" },
     });

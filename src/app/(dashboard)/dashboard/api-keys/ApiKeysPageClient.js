@@ -24,8 +24,8 @@ const SEARCH_FROM = 8;
 /** Table cell that becomes a labelled line when the row stacks on small screens. */
 function Cell({ label, className, children }) {
   return (
-    <TableCell className={cn("max-lg:block max-lg:whitespace-normal max-lg:p-0!", className)}>
-      {label ? <span className="mb-1 block text-xs text-muted-foreground lg:hidden">{label}</span> : null}
+    <TableCell className={cn("@max-[58rem]:block @max-[58rem]:whitespace-normal @max-[58rem]:p-0!", className)}>
+      {label ? <span className="mb-1 block text-xs text-muted-foreground @min-[58rem]:hidden">{label}</span> : null}
       {children}
     </TableCell>
   );
@@ -52,7 +52,7 @@ function KeyModels({ access }) {
   if (!access?.restricted) return <span className="text-muted-foreground">All models</span>;
   const { allow } = access;
   if (!allow.length) return <span>None</span>;
-  if (allow.length === 1) return <span className="block truncate lg:max-w-36" title={allow[0]}>{allow[0]}</span>;
+  if (allow.length === 1) return <span className="block truncate @min-[58rem]:max-w-36" title={allow[0]}>{allow[0]}</span>;
   return <span title={allow.join("\n")}>{allow.length} <span>models</span></span>;
 }
 KeyModels.propTypes = { access: PropTypes.object };
@@ -203,20 +203,20 @@ export default function ApiKeysPageClient() {
           {visible.length === 0 ? (
             <EmptyState compact title="No key matches" action={<Button variant="outline" size="sm" onClick={() => setQuery("")}>Clear search</Button>} />
           ) : (
-            <Table className="max-lg:block">
-              <TableHeader className="max-lg:hidden">
+            <Table className="@max-[58rem]:block">
+              <TableHeader className="@max-[58rem]:hidden">
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Key</TableHead>
                   <TableHead>Limit used</TableHead>
                   <TableHead>Models</TableHead>
                   <TableHead>Expires</TableHead>
-                  <TableHead>Last used</TableHead>
+                  <TableHead className="@max-[69rem]:hidden">Last used</TableHead>
                   <TableHead>On</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody className="max-lg:block">
+              <TableBody className="@max-[58rem]:block">
                 {visible.map((key) => {
                   const isActive = key.isActive !== false;
                   const isVisible = visibleKeys.has(key.id);
@@ -224,21 +224,21 @@ export default function ApiKeysPageClient() {
                   return (
                     <TableRow
                       key={key.id}
-                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] max-lg:gap-x-4 max-lg:gap-y-4 max-lg:p-5"
+                      className="@max-[58rem]:grid @max-[58rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @max-[58rem]:gap-x-4 @max-[58rem]:gap-y-4 @max-[58rem]:p-5"
                     >
-                      <Cell className="max-lg:col-span-2">
+                      <Cell className="@max-[58rem]:col-span-2 @min-[58rem]:w-full @min-[58rem]:min-w-28 @min-[58rem]:max-w-0">
                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className={cn("max-w-52 truncate font-semibold", !isActive && "text-muted-foreground")} title={key.name}>{key.name}</span>
+                          <span className={cn("min-w-0 truncate font-semibold", !isActive && "text-muted-foreground")} title={key.name}>{key.name}</span>
                           {state.id === "active" ? null : <KeyStateBadge state={state} />}
                         </span>
                         {key.note ? (
-                          <span className="mt-0.5 block truncate text-sm text-muted-foreground lg:max-w-52" title={key.note}>{key.note}</span>
+                          <span className="mt-0.5 block truncate text-sm text-muted-foreground" title={key.note}>{key.note}</span>
                         ) : null}
                       </Cell>
-                      <Cell className="max-lg:col-span-3 max-lg:row-start-2">
+                      <Cell className="@max-[58rem]:col-span-3 @max-[58rem]:row-start-2">
                         <span className="flex min-w-0 items-center">
                           <code
-                            className={cn("min-w-0 font-mono text-sm", isVisible ? "break-all whitespace-normal lg:w-52" : "truncate text-muted-foreground")}
+                            className={cn("min-w-0 font-mono text-sm", isVisible ? "break-all whitespace-normal @min-[58rem]:w-52" : "truncate text-muted-foreground")}
                             data-i18n-skip="true"
                           >
                             {isVisible ? key.key : maskKey(key.key)}
@@ -266,21 +266,21 @@ export default function ApiKeysPageClient() {
                           </Button>
                         </span>
                       </Cell>
-                      <Cell label="Limit used" className="max-lg:col-span-3">
+                      <Cell label="Limit used" className="@max-[58rem]:col-span-3">
                         {key.limitStatus?.limit ? (
-                          <KeyLimitMeter status={key.limitStatus} className="lg:w-52" />
+                          <KeyLimitMeter status={key.limitStatus} className="@min-[58rem]:w-44" />
                         ) : (
                           <span className="text-muted-foreground">No limit</span>
                         )}
                       </Cell>
                       <Cell label="Models"><KeyModels access={key.access} /></Cell>
                       <Cell label="Expires"><KeyExpiry apiKey={key} /></Cell>
-                      <Cell label="Last used" className="max-lg:min-w-16">
+                      <Cell label="Last used" className="@max-[58rem]:min-w-16 @min-[58rem]:@max-[69rem]:hidden">
                         <span className="text-muted-foreground" title={lastUsed?.[key.id] ? formatDateTime(lastUsed[key.id]) : undefined}>
                           {lastUsed === null ? "—" : lastUsed[key.id] ? formatAge(lastUsed[key.id]) : "Never"}
                         </span>
                       </Cell>
-                      <Cell className="max-lg:col-start-3 max-lg:row-start-1 max-lg:justify-self-end">
+                      <Cell className="@max-[58rem]:col-start-3 @max-[58rem]:row-start-1 @max-[58rem]:justify-self-end">
                         <Switch
                           checked={isActive}
                           onCheckedChange={(next) => (next ? setActive(key, true) : setConfirmState({ action: "pause", key }))}
@@ -288,11 +288,11 @@ export default function ApiKeysPageClient() {
                           title={isActive ? "Pause key" : "Turn key on"}
                         />
                       </Cell>
-                      <Cell className="max-lg:col-span-3">
-                        <span className="flex items-center gap-1 max-lg:gap-2 lg:justify-end">
+                      <Cell className="@max-[58rem]:col-span-3">
+                        <span className="flex items-center gap-1 @max-[58rem]:gap-2 @min-[58rem]:justify-end">
                           <Button variant="outline" size="sm" onClick={() => setEditing(key)} aria-label={`Edit ${key.name}`}>
                             <Pencil />
-                            Edit
+                            <span className="@min-[58rem]:@max-[69rem]:hidden">Edit</span>
                           </Button>
                           <Button
                             variant="ghost"

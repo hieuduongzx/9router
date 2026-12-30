@@ -1,6 +1,6 @@
 import BasicChatPageClient from "../basic-chat/BasicChatPageClient";
 
-/** The admin chat for every account: published models only, billed to the caller's own key. */
+/** Chat and image generation use the signed-in account's own key. */
 export default function PlaygroundPage() {
   return <BasicChatPageClient />;
 }

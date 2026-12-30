@@ -11,6 +11,8 @@ import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useAuthStatus } from "@/shared/hooks/useAuthStatus";
 import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
+import { useImageModels } from "@/shared/hooks/usePlaygroundData";
+import { imageModelId } from "@/shared/constants/imageModels";
 import { updateSelection } from "./keyAccessDraft";
 
 const SCOPES = [
@@ -25,15 +27,22 @@ const SEARCH_FROM = 8;
  * administrators can also allow provider models, whose APIs are admin-only.
  */
 export default function KeyAccessControls({ access, onChange }) {
-  const { models, loading, error } = usePublishedModels();
+  const chat = usePublishedModels();
+  const images = useImageModels();
+  const models = useMemo(() => [
+    ...images.models.map(({ id }) => ({ id, provider: "Text to image" })),
+    ...chat.models,
+  ], [images.models, chat.models]);
+  const loading = chat.loading || images.loading;
+  const error = chat.error || images.error;
   const { account } = useAuthStatus();
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [modelAliases, setModelAliases] = useState({});
 
-  const allowed = useMemo(() => new Set(access.allow.map((entry) => entry.toLowerCase())), [access.allow]);
+  const allowed = useMemo(() => new Set(access.allow.map((entry) => imageModelId(entry) || entry.toLowerCase())), [access.allow]);
   const published = useMemo(() => new Set(models.map((model) => model.id.toLowerCase())), [models]);
-  const others = access.allow.filter((entry) => !published.has(entry.toLowerCase()));
+  const others = access.allow.filter((entry) => !published.has(imageModelId(entry) || entry.toLowerCase()));
   const needle = query.trim().toLowerCase();
   const visible = models.filter((model) => !needle || `${model.id} ${model.provider}`.toLowerCase().includes(needle));
 
@@ -89,8 +98,8 @@ export default function KeyAccessControls({ access, onChange }) {
                     <li key={model.id}>
                       <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent">
                         <Checkbox checked={checked} onCheckedChange={(next) => select([{ value: model.id }], next === true)} />
-                        <span className="min-w-0 flex-1 truncate font-medium">{model.id}</span>
-                        <span className="shrink-0 text-sm text-muted-foreground">{model.provider}</span>
+                        <span className="min-w-0 flex-1 break-all font-medium">{model.id}</span>
+                        <span className="max-w-[40%] text-right text-xs text-muted-foreground">{model.provider}</span>
                       </label>
                     </li>
                   );
@@ -103,6 +112,7 @@ export default function KeyAccessControls({ access, onChange }) {
             </ul>
           </div>
 
+          {error && models.length ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {others.length && !loading ? (
             <ul className="flex flex-wrap gap-1.5" aria-label="Other allowed models">
               {others.map((entry) => (

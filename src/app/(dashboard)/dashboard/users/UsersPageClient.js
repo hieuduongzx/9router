@@ -298,10 +298,10 @@ export default function UsersPageClient() {
       ) : null}
 
       {users || !error ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="@container overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-6">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-              <label className="relative block xl:w-72">
+            <div className="flex flex-col gap-3 @min-[66rem]:flex-row @min-[66rem]:items-center">
+              <label className="relative block @min-[66rem]:w-72">
                 <span className="sr-only">Search accounts</span>
                 <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Username, email or ID" className="pl-9" />
@@ -318,7 +318,7 @@ export default function UsersPageClient() {
                     setSort({ key, direction });
                   }}
                   options={SORT_OPTIONS}
-                  className="col-span-2 sm:w-48 lg:hidden"
+                  className="col-span-2 sm:w-48 @min-[52rem]:hidden"
                 />
               </div>
             </div>

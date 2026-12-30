@@ -15,6 +15,7 @@ import { AI_PROVIDERS, MEDIA_PROVIDER_KINDS, OAUTH_PROVIDERS, isCustomEmbeddingP
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import { notify } from "@/store/notificationStore";
 import { ListingError, ListingSkeleton } from "../../components/ListingState";
+import PlaygroundImageSettings from "../../components/PlaygroundImageSettings";
 import { EmbeddingExampleCard } from "./components/EmbeddingExampleCard";
 import { KIND_EXAMPLE_CONFIG } from "./components/exampleShared";
 import { GenericExampleCard } from "./components/GenericExampleCard";
@@ -60,7 +61,8 @@ function ProviderDetail({ kind, id, provider, customNode }) {
   const shellPath = useShellPath();
   const kindConfig = MEDIA_PROVIDER_KINDS.find((item) => item.id === kind);
   const isCustom = Boolean(customNode);
-  const usesOAuth = kind === "stt" && Boolean(OAUTH_PROVIDERS[id]);
+  const usesImageOAuth = kind === "image" && id === "codex";
+  const usesOAuth = usesImageOAuth || (kind === "stt" && Boolean(OAUTH_PROVIDERS[id]));
   const info = isCustom ? null : infoConfig(provider, kind);
   const otherKinds = isCustom ? [] : (provider.serviceKinds ?? []).filter((item) => item !== kind && !provider.hiddenKinds?.includes(item));
   const notice = !isCustom && !provider.deprecated ? provider.notice?.text : "";
@@ -89,7 +91,7 @@ function ProviderDetail({ kind, id, provider, customNode }) {
           ) : usesOAuth ? (
             <Card>
               <h2 className="text-base font-semibold">Accounts</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Transcription uses the accounts you signed in with on the provider page.</p>
+              <p className="mt-1 text-sm text-muted-foreground">{usesImageOAuth ? "Image generation uses your Codex sign-in." : "Transcription uses the accounts you signed in with on the provider page."}</p>
               <Button asChild variant="outline" className="mt-4">
                 <Link href={shellPath(`/dashboard/providers/${id}`)}>Manage accounts</Link>
               </Button>
@@ -98,6 +100,7 @@ function ProviderDetail({ kind, id, provider, customNode }) {
             <ConnectionsCard providerId={id} isOAuth={false} loginProviderId={!isCustom && WEB_LOGIN_PROVIDERS.has(id) ? id : null} />
           )}
 
+          {usesImageOAuth ? <PlaygroundImageSettings /> : null}
           {KINDS_WITHOUT_MODELS.has(kind) ? null : (
             <ModelsCard providerId={id} kindFilter={kind} providerAliasOverride={isCustom ? customNode.prefix : undefined} />
           )}

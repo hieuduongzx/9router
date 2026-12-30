@@ -10,6 +10,10 @@ import { cn } from "@/shared/utils/cn";
  * every dashboard table needs one on a narrow viewport and forgetting it is how
  * a page ends up with a horizontally clipped row.
  *
+ * The container is also a size container: hide a column with `@max-[60rem]:hidden`
+ * on its head and cells. Screen breakpoints are wrong here, because the sidebar
+ * and the page's maximum width leave a table much narrower than the screen.
+ *
  * Density and header behaviour are table-level props so a call site never has
  * to repeat padding on every cell:
  *   `dense`        32px rows (`h-8` head, `py-1.5` cells) for telemetry lists
@@ -27,7 +31,7 @@ function Table({ className, containerClassName, dense = false, stickyHeader = fa
       <div
         data-slot="table-container"
         className={cn(
-          "relative w-full overflow-x-auto",
+          "@container relative w-full overflow-x-auto",
           stickyHeader && "overflow-y-auto",
           containerClassName,
         )}

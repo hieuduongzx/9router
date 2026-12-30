@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import PeriodDropdown from "@/shared/components/PeriodDropdown";
+import RequestActivity from "@/shared/components/RequestActivity";
+import TrafficFlow from "@/shared/components/TrafficFlow";
 import { PageActions } from "@/shared/components/shell/PageTitle";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
@@ -54,7 +56,7 @@ export default function AdminDashboardClient() {
     setRefreshing(true);
     const usage = `period=${period}&scope=system`;
     const [stats, chart, users, providers, keys, errors, limited] = await Promise.allSettled([
-      fetchJson(`/api/usage/stats?${usage}`, signal),
+      fetchJson(`/api/usage/stats?${usage}&activityOffset=${-new Date().getTimezoneOffset()}`, signal),
       fetchJson(`/api/usage/chart?${usage}`, signal),
       fetchJson("/api/users", signal),
       fetchJson("/api/providers", signal),
@@ -118,6 +120,10 @@ export default function AdminDashboardClient() {
             {data.stats ? (
               <>
                 <TrafficPanel stats={data.stats} points={data.points} periodLabel={periodLabel} />
+                <div className="grid min-w-0 gap-4">
+                  <RequestActivity stats={data.stats} system period={data.period} periodLabel={periodLabel} />
+                  <TrafficFlow stats={data.stats} system period={data.period} periodLabel={periodLabel} />
+                </div>
                 <TopLists stats={data.stats} period={data.period} periodLabel={periodLabel} />
               </>
             ) : null}

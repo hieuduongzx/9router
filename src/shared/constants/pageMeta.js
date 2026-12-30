@@ -21,7 +21,7 @@ const STATIC_ROUTES = {
   "/billing": { title: "Billing", description: "Your balance, top-ups and every change to it" },
   "/playground": { title: "Playground" },
   "/logs": { title: "Logs", description: "Every request on your keys, with its tokens, cost and latency" },
-  "/basic-chat": { title: "Chat", description: "Send a request through the gateway and inspect it" },
+  "/basic-chat": { title: "Playground" },
   "/cli-tools": { title: "CLI tools", description: "Point a coding CLI at this gateway" },
   "/combos": { title: "Model routes", description: "Names that clients call, and the models behind each one" },
   // Admin rail serves the same page from /admin/router.

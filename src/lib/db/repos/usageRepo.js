@@ -6,7 +6,9 @@ import { getCachedTokens, getCacheCreationTokens, getInputTokens } from "../../.
 import { providerLabel } from "../../../shared/utils/providerLabel.js";
 import { normalizeUsageStatus, statusBucketClause, toIsoOrNull } from "../helpers/statusBuckets.js";
 import { createRouteNamer } from "../helpers/routeNames.js";
+import { addActivity, createActivity } from "../helpers/requestActivity.js";
 import { CHARGED_USD_SQL, chargedUsd } from "../../../shared/utils/usageCharge.js";
+import { CHAT_COMPLETIONS_PATH, imageModelId } from "../../../shared/constants/imageModels.js";
 
 export { USAGE_STATUS_BUCKETS } from "../helpers/statusBuckets.js";
 
@@ -54,7 +56,11 @@ const PENDING_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const ERROR_HIGHLIGHT_MS = 10 * 1000;
 const RING_CAP = 50;
 const RECENT_REQUEST_LIMIT = 20;
-const IMAGE_GENERATION_ENDPOINT = /^\/(?:api\/)?v1\/images\/generations\/?$/;
+function isImageRequest({ endpoint, model }) {
+  return /^\/(?:api\/)?v1\/(?:v1\/)?images\/generations\/?$/.test(endpoint)
+    || (CHAT_COMPLETIONS_PATH.test(endpoint) && Boolean(imageModelId(model)));
+}
+
 const CONN_CACHE_TTL_MS = 30 * 1000;
 const PERIOD_MS = {
   "5m": 300000,
@@ -366,7 +372,7 @@ function buildRecentRequests(rows, { every = false } = {}) {
     const completionTokens = tokens.completion_tokens || tokens.output_tokens || 0;
 
     // Distinct image requests often have identical or missing token counts.
-    if (!every && !IMAGE_GENERATION_ENDPOINT.test(row.endpoint)) {
+    if (!every && !isImageRequest(row)) {
       if (promptTokens === 0 && completionTokens === 0) continue;
       const minute = timestamp ? timestamp.slice(0, 16) : "";
       const key = `${model}|${provider}|${promptTokens}|${completionTokens}|${minute}`;
@@ -414,7 +420,7 @@ export async function saveRequestUsage(entry) {
     // better-sqlite3 is sync → no JS yield mid-transaction → no race in same process.
     db.transaction(() => {
       // Each image completion is already reported once, even when two finish in the same millisecond.
-      const existing = !IMAGE_GENERATION_ENDPOINT.test(entry.endpoint) && db.get(
+      const existing = !isImageRequest(entry) && db.get(
         `SELECT id, endpoint FROM usageHistory
          WHERE timestamp = ?
            AND COALESCE(provider, '') = COALESCE(?, '')
@@ -991,6 +997,7 @@ function toAccountStats(stats) {
     totalCachedTokens: stats.totalCachedTokens,
     totalCost: stats.totalCost,
     byStatus: stats.byStatus,
+    ...(stats.activity && { activity: stats.activity }),
     byModel: withoutProvider(stats.byModel),
     byApiKey: withoutProvider(stats.byApiKey),
     byEndpoint: withoutProvider(stats.byEndpoint),
@@ -1252,12 +1259,14 @@ export async function getUsageStats(period = "all", options = {}) {
       params.push(...historyAk.params);
     }
     const where = conds.length ? ` WHERE ${conds.join(" AND ")}` : "";
+    if (Number.isInteger(options?.activityOffset)) stats.activity = createActivity(period, options.activityOffset, cutoff);
     const filtered = db.all(
-      `SELECT timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, tokens${accountView ? ", meta" : ""} FROM usageHistory${where}`,
+      `SELECT timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, tokens${stats.activity ? ", status" : ""}${accountView ? ", meta" : ""} FROM usageHistory${where}`,
       params
     );
 
     for (const r of view(filtered)) {
+      const generated = stats.activity && addActivity(stats.activity, r, isImageRequest(r));
       const tokens = parseJson(r.tokens, {}) || {};
       const promptTokens = tokens.prompt_tokens || tokens.input_tokens || r.promptTokens || 0;
       const completionTokens = tokens.completion_tokens || tokens.output_tokens || r.completionTokens || 0;
@@ -1282,9 +1291,14 @@ export async function getUsageStats(period = "all", options = {}) {
 
       const modelKey = r.provider ? `${r.model} (${r.provider})` : r.model;
       if (!stats.byModel[modelKey]) {
-        stats.byModel[modelKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model, provider: providerDisplayName, lastUsed: r.timestamp };
+        stats.byModel[modelKey] = {
+          requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model,
+          provider: providerDisplayName, lastUsed: r.timestamp,
+          ...(stats.activity && !accountView && r.provider && { providerId: r.provider }),
+        };
       }
       stats.byModel[modelKey].requests++;
+      if (generated) stats.byModel[modelKey].images = (stats.byModel[modelKey].images || 0) + 1;
       stats.byModel[modelKey].promptTokens += promptTokens;
       stats.byModel[modelKey].completionTokens += completionTokens;
       stats.byModel[modelKey].cachedTokens += cachedTokens;
@@ -1313,9 +1327,14 @@ export async function getUsageStats(period = "all", options = {}) {
         // Filtered reports use the public ID. Preserve legacy buckets otherwise.
         const akKey = apiKeyBucketId(r.apiKey, r.model, r.provider);
         if (!stats.byApiKey[akKey]) {
-          stats.byApiKey[akKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model, provider: providerDisplayName, apiKeyMasked, keyName, apiKeyKey: apiKeyMasked, lastUsed: r.timestamp };
+          stats.byApiKey[akKey] = {
+            requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model,
+            provider: providerDisplayName, apiKeyMasked, keyName, apiKeyKey: apiKeyMasked, lastUsed: r.timestamp,
+            ...(stats.activity && accountView && keyInfo?.id && { keyId: keyInfo.id }),
+          };
         }
         const ake = stats.byApiKey[akKey];
+        if (generated) ake.images = (ake.images || 0) + 1;
         ake.requests++; ake.promptTokens += promptTokens; ake.completionTokens += completionTokens; ake.cachedTokens += cachedTokens; ake.cost += entryCost;
         if (new Date(r.timestamp) > new Date(ake.lastUsed)) ake.lastUsed = r.timestamp;
       } else {

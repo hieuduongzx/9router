@@ -20,7 +20,7 @@ import { providerLabel } from "@/shared/utils/providerLabel";
 import { cn } from "@/shared/utils/cn";
 import { notify } from "@/store/notificationStore";
 
-const NARROW_HIDDEN = { input: "max-sm:hidden", output: "max-sm:hidden", cached: "max-lg:hidden", reasoning: "max-lg:hidden", cache_creation: "max-lg:hidden" };
+const NARROW_HIDDEN = { input: "max-sm:hidden", output: "max-sm:hidden", cached: "@max-[60rem]:hidden", reasoning: "@max-[60rem]:hidden", cache_creation: "@max-[60rem]:hidden" };
 
 /** One row per priced model, compared with the rates that ship with the app. */
 function buildRows(pricing) {

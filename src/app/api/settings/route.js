@@ -6,6 +6,7 @@ import { getDashboardAuthSession } from "@/lib/auth/dashboardSession";
 import { getUserById, hasSecureAdminAccount, updateUserPassword, verifyUserPassword } from "@/lib/db/repos/usersRepo";
 import { resetComboRotation } from "open-sse/services/combo.js";
 import { normalizePromptConfig, validatePromptConfig } from "@/lib/tokenSaver/promptConfig";
+import { IMAGE_MODELS } from "@/shared/constants/imageModels";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -49,6 +50,11 @@ export async function GET() {
 export async function PATCH(request) {
   try {
     const body = await request.json();
+    const imageIds = body.playgroundImageModels;
+    if (imageIds !== undefined && (!Array.isArray(imageIds) || imageIds.length > IMAGE_MODELS.length
+      || new Set(imageIds).size !== imageIds.length || imageIds.some((id) => !IMAGE_MODELS.some((model) => model.id === id)))) {
+      return NextResponse.json({ error: "Invalid image model selection" }, { status: 400 });
+    }
     if (body.customPromptConfig !== undefined) {
       const error = validatePromptConfig(body.customPromptConfig);
       if (error) return NextResponse.json({ error }, { status: 400 });

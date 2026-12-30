@@ -20,7 +20,7 @@ import {
   useTryIt,
 } from "./exampleShared";
 import ExtraField, { ImageField } from "./ExtraFields";
-import { readImageStream } from "./readImageStream";
+import { readImageStream } from "@/shared/utils/readImageStream";
 
 const SAMPLE_IMAGE = "https://pub-1fb693cb11cc46b2b2f656f51e015a2c.r2.dev/dog.png";
 const SAMPLE_MASK = "https://pub-1fb693cb11cc46b2b2f656f51e015a2c.r2.dev/dog-mask.png";
@@ -57,6 +57,7 @@ function mediaPreview(kind, result) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
       {kind === "image" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- ephemeral data/blob URL
         <img src={src} alt="Generated result" decoding="async" className="max-w-full rounded-lg border border-border" />
       ) : (
         <video controls src={src} className="max-w-full rounded-lg border border-border" />
@@ -221,6 +222,7 @@ export function GenericExampleCard({ providerId, kind }) {
         </p>
       ) : null}
       {partial?.b64_json && !result ? (
+        // eslint-disable-next-line @next/next/no-img-element -- transient base64 frame
         <img src={imageSrc(partial)} alt="Preview of the image so far" className="max-w-full rounded-lg border border-border opacity-80" />
       ) : null}
 

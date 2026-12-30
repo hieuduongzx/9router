@@ -27,6 +27,8 @@ import {
 } from "open-sse/services/capacityAdapter.js";
 import { handleBypassRequest } from "open-sse/utils/bypassHandler.js";
 import { isModelPublished } from "../services/publishedModels.js";
+import { CHAT_COMPLETIONS_PATH, imageModelId } from "@/shared/constants/imageModels.js";
+import { handlePublishedImage } from "./imageGeneration.js";
 import { hasValidCliToken } from "@/dashboardGuard";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import { detectFormatByEndpoint } from "open-sse/translator/formats.js";
@@ -114,12 +116,6 @@ export async function handleChat(request, clientRawRequest = null) {
     return errorResponse(auth.status, auth.message);
   }
 
-  // Token-saver preferences are per-account: each account's own settings apply
-  // to requests made with its API key, instead of one global admin config.
-  const accountTokenSaver = auth?.owner?.id
-    ? await getUserTokenSaverSettings(auth.owner.id)
-    : null;
-
   if (!originalModel) {
     log.warn("CHAT", "Missing model");
     return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing model");
@@ -129,6 +125,15 @@ export async function handleChat(request, clientRawRequest = null) {
   const keyAccess = await getKeyAccessContext(request);
   const keyAccessDenied = await enforceKeyAccess(keyAccess, originalModel);
   if (keyAccessDenied) return keyAccessDenied;
+  const imageId = imageModelId(originalModel);
+  if (imageId) {
+    // Other protocols also use handleChat. Only Chat Completions accepts this
+    // response format. Image publication is independent of text model routes.
+    if (!CHAT_COMPLETIONS_PATH.test(new URL(request.url).pathname)) {
+      return errorResponse(HTTP_STATUS.BAD_REQUEST, "Use /v1/chat/completions or /v1/images/generations for this image model.");
+    }
+    return handlePublishedImage({ request, body, imageId, settings, apiKey, chat: true });
+  }
 
   const { model: modelStr, contextMarker } = compactModel
     ? stripModelContextMarker(compactModel)
@@ -170,6 +175,10 @@ export async function handleChat(request, clientRawRequest = null) {
     }
   }
 
+  // Only text requests use the account's token-saver preferences.
+  const accountTokenSaver = auth?.owner?.id
+    ? await getUserTokenSaverSettings(auth.owner.id)
+    : null;
   const context = {
     clientRawRequest, request, apiKey, settings, keyAccess, sessionId,
     accountTokenSaver, ownerRole: auth.owner?.role, modelThinking: "auto",
@@ -294,6 +303,9 @@ async function handleSingleModelChat(body, modelStr, context, requestedModel = n
     return handleChatCombo(body, modelStr, comboLookup[modelStr], context);
   }
   const modelInfo = await getModelInfo(modelStr);
+  if (imageModelId(modelInfo?.model)) {
+    return errorResponse(HTTP_STATUS.BAD_REQUEST, "Request the image model directly using its published name.");
+  }
   if (!modelInfo.provider) {
     const comboModels = await getComboModels(modelStr);
     if (comboModels) return handleChatCombo(body, modelStr, comboModels, context);
