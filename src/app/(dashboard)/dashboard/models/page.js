@@ -110,6 +110,7 @@ function ImageCatalog({ models, copied, onCopy, admin }) {
         <h2 id="image-catalog" className="text-base font-semibold">Image models</h2>
         <div className="flex flex-wrap gap-x-4 gap-y-1 break-all text-xs text-muted-foreground">
           <code>POST /v1/images/generations</code>
+          <code>POST /v1/images/edits</code>
           <code>POST /v1/chat/completions</code>
         </div>
       </div>
@@ -137,7 +138,7 @@ function ImageCatalog({ models, copied, onCopy, admin }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm text-muted-foreground">Chat Completions uses the last user message as the prompt and returns a Markdown image. Streaming is supported.</p>
+      <p className="mt-3 text-sm text-muted-foreground">Upload up to 4 images in Playground or send image files to Images Edits. In Chat Completions, include the instructions and inline images in the last user message.</p>
       <p className="mt-1 text-sm text-muted-foreground">Rates are in US dollars per million tokens. You need a key with access to the selected image model.</p>
     </section>
   );

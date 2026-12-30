@@ -1,38 +1,35 @@
 import { nowSec, readImageUsage } from "open-sse/handlers/imageProviders/_base.js";
 import { buildErrorBody } from "open-sse/utils/error.js";
+import { imageOptions, validateInlineImages } from "./imageEdits.js";
 
 // A new turn is a new generation. Never replay earlier images, system
 // instructions, tool calls or unrelated chat parameters to the image provider.
 export function parseImageChat(body, model) {
   const message = Array.isArray(body.messages) && body.messages.findLast((item) => item?.role === "user");
   let prompt = message?.content;
+  const images = [];
   if (Array.isArray(prompt)) {
-    if (prompt.some((part) => !["text", "input_text"].includes(part?.type) || typeof part.text !== "string")) {
-      return { error: "Use only text in the last user message for text-to-image generation." };
+    const text = [];
+    for (const part of prompt) {
+      if (["text", "input_text"].includes(part?.type) && typeof part.text === "string") {
+        text.push(part.text.trim());
+      } else if (["image_url", "input_image"].includes(part?.type)) {
+        images.push(part.image_url?.url ?? part.image_url);
+      } else {
+        return { error: "Use text or image_url in the last user message." };
+      }
     }
-    prompt = prompt.map((part) => part.text.trim()).filter(Boolean).join("\n");
+    prompt = text.filter(Boolean).join("\n");
   }
   if (typeof prompt !== "string" || !prompt.trim()) {
     return { error: "Provide a non-empty user message in messages." };
   }
-  if (body.n != null && body.n !== 1) return { error: "Image chat supports one image per request (n = 1)." };
   if (body.stream != null && typeof body.stream !== "boolean") return { error: "stream must be a boolean." };
-  const image = { model, prompt: prompt.trim(), n: 1 };
-  if (body.size != null) {
-    if (typeof body.size !== "string" || !/^(auto|[1-9]\d{1,4}x[1-9]\d{1,4})$/.test(body.size)) {
-      return { error: "Use auto or a size such as 1024x1024." };
-    }
-    image.size = body.size;
-  }
-  if (body.quality != null) {
-    if (!["auto", "low", "medium", "high"].includes(body.quality)) return { error: "Invalid image quality." };
-    image.quality = body.quality;
-  }
-  if (body.output_format != null) {
-    if (!["png", "jpeg", "webp"].includes(body.output_format)) return { error: "Use png, jpeg or webp for output_format." };
-    image.output_format = body.output_format;
-  }
-  return { image };
+  const options = imageOptions(body, model, prompt.trim());
+  if (options.error || !images.length) return options;
+  const refs = validateInlineImages(images);
+  if (refs.error) return refs;
+  return { image: { ...options.image, images: refs.images } };
 }
 
 function imageSource(item, format) {

@@ -44,6 +44,12 @@
   administrator's user id)
 
 ## Features
+- **Playground image editing** accepts up to four PNG, JPEG or WebP references
+  by upload, paste or drag and drop. Edit a previous result, preview references
+  and copy working examples for Images Edits and Chat Completions. Keys,
+  pricing and image usage follow the same rules as generation.
+- **Pixel animation** fills a landscape during generation and editing.
+  Reduced motion displays a still frame. The timer shows elapsed seconds.
 - **Playground code examples** follow the selected chat or image model and
   prompt. Copy or download Python, JavaScript and cURL examples. For image
   models, choose Images or Chat Completions. The examples read the API key

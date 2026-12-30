@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, Download, ExternalLink, LoaderCircle, Maximize2, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, LoaderCircle, Maximize2, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/utils/cn";
 import { notify } from "@/store/notificationStore";
+import PixelFill from "./PixelFill";
 
 const dots = { backgroundImage: "radial-gradient(var(--border) 1px, transparent 1px)", backgroundSize: "16px 16px" };
 
@@ -27,24 +28,26 @@ function FramingGuide({ size, job }) {
       >
         {["-top-px -left-px border-l border-t", "-top-px -right-px border-r border-t", "-bottom-px -left-px border-l border-b", "-bottom-px -right-px border-r border-b"].map((position) =>
           <span key={position} className={cn("absolute size-4 border-chart-2", position)} aria-hidden />)}
-        <svg viewBox="0 0 240 160" className="w-[72%] max-w-[16rem] text-chart-2" aria-hidden fill="none" stroke="currentColor">
-          <circle cx="162" cy="60" r="28" className="stroke-chart-4" />
-          {Array.from({ length: 13 }, (_, i) => (
-            <path key={i} strokeWidth="1.1" d={`M12 ${124 - i * 3} C59 ${122 - i * 4} 69 ${106 - i * 8} 113 ${115 - i * 4} S179 ${122 - i * 3} 228 ${87 - i * 1.6}`} />
-          ))}
-        </svg>
-        {size !== "auto" ? <span className="absolute right-3 bottom-2 font-mono text-xs text-muted-foreground">{width} × {height}</span> : null}
+        {job ? <PixelFill ratio={ratio} /> : (
+          <svg viewBox="0 0 240 160" className="w-[72%] max-w-[16rem] text-chart-2" aria-hidden fill="none" stroke="currentColor">
+            <circle cx="162" cy="60" r="28" className="stroke-chart-4" />
+            {Array.from({ length: 13 }, (_, i) => (
+              <path key={i} strokeWidth="1.1" d={`M12 ${124 - i * 3} C59 ${122 - i * 4} 69 ${106 - i * 8} 113 ${115 - i * 4} S179 ${122 - i * 3} 228 ${87 - i * 1.6}`} />
+            ))}
+          </svg>
+        )}
+        {size !== "auto" && !job ? <span className="absolute right-3 bottom-2 font-mono text-xs text-muted-foreground">{width} × {height}</span> : null}
       </div>
       <div role="status" className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
         {job ? (
-          <><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /><span>Generating image</span><span aria-live="off" className="font-mono">{seconds}s</span></>
+          <><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /><span>{job.editing ? "Editing image" : "Generating image"}</span><span aria-live="off" className="font-mono">{seconds}s</span></>
         ) : <span>Your image will appear here</span>}
       </div>
     </div>
   );
 }
 
-function Preview({ item, onReuse, onRemove }) {
+function Preview({ item, onReuse, onRemove, onEdit }) {
   const [dimensions, setDimensions] = useState("");
   const [failed, setFailed] = useState(false);
   const { src, input, extension, usage } = item;
@@ -74,7 +77,7 @@ function Preview({ item, onReuse, onRemove }) {
           <Dialog>
             <DialogTrigger className="group absolute inset-3 cursor-zoom-in rounded outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="View full image">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={input.prompt} referrerPolicy="no-referrer" className="size-full object-contain"
+              <img src={src} alt={input.prompt} referrerPolicy="no-referrer" className="size-full object-contain motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
                 onError={() => setFailed(true)}
                 onLoad={({ currentTarget }) => setDimensions(`${currentTarget.naturalWidth} × ${currentTarget.naturalHeight}`)} />
               <span className="absolute top-1 right-1 rounded-md border bg-control p-2 shadow-lift transition-colors group-hover:bg-accent"><Maximize2 className="size-4" /></span>
@@ -91,12 +94,17 @@ function Preview({ item, onReuse, onRemove }) {
       <div className="grid min-w-0 gap-3 border-t bg-background px-4 py-4">
         <p data-i18n-skip="true" className="max-h-20 overflow-y-auto text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{input.prompt}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" title="Use settings" aria-label="Use settings" onClick={() => onReuse(input)}><RotateCcw /><span className="max-[365px]:hidden">Use settings</span></Button>
+          {item.blob && !failed && (
+            <Button type="button" title="Edit this image" aria-label="Edit this image" onClick={() => onEdit(item)} disabled={!onEdit}>
+              <Pencil /><span>Edit image</span>
+            </Button>
+          )}
+          <Button variant="outline" title="Use settings" aria-label="Use settings" onClick={() => onReuse(input)}><RotateCcw /><span className="@max-[60rem]:hidden">Use settings</span></Button>
           <Button variant="ghost" size="icon" aria-label="Copy prompt" title="Copy prompt" onClick={copyPrompt}><Copy /></Button>
           <Button variant="ghost" size="icon" aria-label="Remove image" title="Remove image" onClick={() => onRemove(item.created)}><Trash2 /></Button>
           {extension ? (
             <Button asChild className="ml-auto" variant="outline">
-              <a href={src} download={`${input.model}-${item.created}.${extension}`}><Download />Download</a>
+              <a href={src} download={`${input.model}-${item.created}.${extension}`} title="Download" aria-label="Download"><Download /><span className="@max-[60rem]:hidden">Download</span></a>
             </Button>
           ) : (
             <Button asChild className="ml-auto" variant="outline">
@@ -109,16 +117,27 @@ function Preview({ item, onReuse, onRemove }) {
   );
 }
 
-export default function ImageResults({ size, job, results, selected, onSelect, onReuse, onRemove }) {
+export default function ImageResults({ size, job, results, selected, reference, onSelect, onReuse, onRemove, onEdit }) {
   const item = results.find((entry) => entry.created === selected) || results[0];
   return (
     <>
-      {job || !item ? (
+      {reference && !job ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-background px-4 py-3 text-xs">
+            <span className="font-medium">Reference image</span>
+            <span className="min-w-0 truncate text-muted-foreground" data-i18n-skip="true">{reference.file.name}</span>
+          </div>
+          <div className="relative min-h-60 flex-1 overflow-hidden max-md:h-[38dvh] max-md:flex-none" style={dots}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={reference.src} className="absolute inset-0 size-full object-contain p-4" alt="Reference image" />
+          </div>
+        </>
+      ) : job || !item ? (
         <div className="grid min-h-56 flex-1 place-items-center overflow-hidden" style={dots}>
           <FramingGuide key={job?.started || "empty"} size={job?.input.size || size} job={job} />
         </div>
       ) : (
-        <Preview key={item.created} item={item} onReuse={onReuse} onRemove={onRemove} />
+        <Preview key={item.created} item={item} onReuse={onReuse} onRemove={onRemove} onEdit={onEdit} />
       )}
       {results.length ? (
         <div className="flex flex-col gap-2 border-t bg-background px-4 py-3">
@@ -126,7 +145,7 @@ export default function ImageResults({ size, job, results, selected, onSelect, o
             {results.map((entry, index) => (
               <button type="button" key={entry.created} onClick={() => onSelect(entry.created)} disabled={Boolean(job)}
                 className="size-12 shrink-0 overflow-hidden rounded-md border-2 border-transparent outline-none aria-pressed:border-live focus-visible:border-foreground"
-                aria-pressed={entry === item && !job} aria-label={`#${results.length - index} · ${entry.input.model}`}>
+                aria-pressed={entry === item && !job && !reference} aria-label={`#${results.length - index} · ${entry.input.model}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={entry.src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
               </button>

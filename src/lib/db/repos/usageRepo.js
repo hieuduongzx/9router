@@ -57,7 +57,7 @@ const ERROR_HIGHLIGHT_MS = 10 * 1000;
 const RING_CAP = 50;
 const RECENT_REQUEST_LIMIT = 20;
 function isImageRequest({ endpoint, model }) {
-  return /^\/(?:api\/)?v1\/(?:v1\/)?images\/generations\/?$/.test(endpoint)
+  return /^\/(?:api\/)?v1\/(?:v1\/)?images\/(?:generations|edits)\/?$/.test(endpoint)
     || (CHAT_COMPLETIONS_PATH.test(endpoint) && Boolean(imageModelId(model)));
 }
 

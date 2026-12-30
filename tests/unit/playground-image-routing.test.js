@@ -13,7 +13,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "router2k-playground-"));
 const original = process.env.DATA_DIR;
 const endpoint = "http://localhost/v1/images/generations";
 const mockImage = { data: [{ b64_json: "aW1hZ2U=" }], usage: { input_tokens: 100, output_tokens: 200 } };
-let db, adapter, account, key, api, catalog, describeImageModels, modelsApi, chatApi, listApi;
+let db, adapter, account, key, api, catalog, describeImageModels, modelsApi, chatApi, listApi, editApi;
 
 beforeAll(async () => {
   process.env.DATA_DIR = dir;
@@ -33,6 +33,7 @@ beforeAll(async () => {
   ({ GET: modelsApi } = await import("@/app/api/v1/models/[...model]/route.js"));
   ({ GET: listApi } = await import("@/app/api/v1/models/route.js"));
   ({ POST: chatApi } = await import("@/app/api/v1/chat/completions/route.js"));
+  ({ POST: editApi } = await import("@/app/api/v1/images/edits/route.js"));
 });
 
 beforeEach(async () => {
@@ -104,6 +105,113 @@ describe("Playground image catalog", () => {
     expect((await (await list("?manage=1")).json()).models[0]).toMatchObject({ enabled: true, connected: true, available: true });
     session.account = null;
     expect((await list()).status).toBe(403);
+  });
+});
+
+describe("Published image edits", () => {
+  const path = "/v1/images/edits";
+  const mime = "image/png";
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5o0AAAAASUVORK5CYII=", "base64");
+  const png = "data:image/png;base64," + bytes.toString("base64");
+  const webp = "data:image/webp;base64," + Buffer.from("RIFF1234WEBP").toString("base64");
+  const upload = (model = flare, name = "image") => {
+    const form = new FormData();
+    form.append("model", model);
+    form.append("prompt", "  private edit instructions  ");
+    form.append("quality", "high");
+    form.append("n", "1");
+    form.append(name, new Blob([bytes], { type: mime }), "personal.png");
+    return form;
+  };
+  const edit = (body, headers = {}) => editApi(new Request("http://localhost" + path, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key.key, ...headers },
+    body,
+  }));
+
+  it.each([[flare, "image"], [sunburst, "image[]"]])("uploads files to %s once, in order, with one charge", async (model, field) => {
+    const form = upload(model, field);
+    form.append(field, new Blob(["RIFF1234WEBP"], { type: "application/octet-stream" }), "personal.webp");
+    const response = await edit(form);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual(mockImage.data);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toMatch(/images\/edits$/);
+    expect(JSON.parse(options.body)).toEqual({
+      model, prompt: "private edit instructions", n: 1, size: "auto", quality: "high", background: "auto",
+      images: [{ image_url: png }, { image_url: webp }],
+    });
+    const rows = adapter.all("SELECT * FROM usageHistory WHERE apiKey = ?", [key.key]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ endpoint: path, model, cost: 0.021 });
+    const stats = await db.getUsageStats("24h", { accountView: true, apiKeyFilter: [key.key], activityOffset: 420 });
+    expect(stats.byModel[model].images).toBe(1);
+    await vi.waitFor(async () => {
+      const log = adapter.get("SELECT data FROM requestDetails WHERE id = ?", [JSON.parse(rows[0].meta).detailId]);
+      expect(log.data).not.toMatch(/private|personal|base64|iVBOR|aW1hZ2U=/);
+      expect((await db.getUserById(account.id)).creditCents).toBe(497);
+    });
+  });
+
+  it("supports inline JSON edits and image streaming", async () => {
+    const r = await edit(JSON.stringify({ model: flare, prompt: "crop", images: [{ image_url: png }] }),
+      { "Content-Type": "application/json", Accept: "text/event-stream" });
+    expect(r.headers.get("Content-Type")).toContain("text/event-stream");
+    expect(await r.text()).toContain("aW1hZ2U=");
+    expect(JSON.parse(fetch.mock.calls[0][1].body).images).toEqual([{ image_url: png }]);
+  });
+
+  it.each([flare, sunburst])("takes only the last user turn's inline references for %s", async (model) => {
+    const response = await chat(model, { messages: [
+      { role: "user", content: [{ type: "image_url", image_url: { url: "data:old" } }] },
+      { role: "user", content: [
+        { type: "text", text: "New sky" },
+        { type: "image_url", image_url: { url: png } },
+        { type: "input_image", image_url: webp },
+      ] },
+    ], stream: true });
+    expect(await response.text()).toContain("data:image/png;base64,aW1hZ2U=");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toMatch(/images\/edits$/);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).images).toEqual([{ image_url: png }, { image_url: webp }]);
+    expect((await (await discovery()).json()).data.find((m) => m.id === model)).toMatchObject({
+      endpoints: expect.arrayContaining([path]), capabilities: expect.arrayContaining(["edit", "multiImage"]),
+    });
+  });
+
+  it("refuses invalid or absent references instead of turning an edit into a paid generation", async () => {
+    for (const url of ["https://example.test/image.jpg", "data:image/png;base64,abcd", png.replace("png", "jpeg"), png + "=", null]) {
+      const content = [{ type: "text", text: "edit" }, { type: "image_url", image_url: { url } }];
+      expect((await chat(flare, { messages: [{ role: "user", content }] })).status).toBe(400);
+    }
+    const missing = upload();
+    missing.delete("image");
+    expect((await edit(missing)).status).toBe(400);
+    const bad = upload();
+    bad.set("image", new Blob(["<svg/>"], { type: mime }), "fake.png");
+    expect((await edit(bad)).status).toBe(415);
+    expect((await edit(upload("not-an-image-model"))).status).toBe(400);
+    const mask = upload();
+    mask.append("mask", new Blob([bytes], { type: mime }), "mask.png");
+    expect((await edit(mask)).status).toBe(400);
+    const tooMany = upload();
+    for (let i = 0; i < 4; ++i) tooMany.append("image[]", new Blob([bytes], { type: mime }), "repeat.png");
+    expect((await edit(tooMany)).status).toBe(413);
+    expect((await edit(upload(), { "Content-Length": "32000000" })).status).toBe(413);
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await db.getUserById(account.id)).creditCents).toBe(500);
+  });
+
+  it("requires a published, allowed model and a funded key before editing", async () => {
+    expect((await edit(upload(), { Authorization: "Bearer invalid" })).status).toBe(401);
+    await db.updateSettings({ playgroundImageModels: [flare] });
+    expect((await edit(upload(sunburst))).status).toBe(404);
+    await db.updateApiKey(key.id, { access: { restricted: true, allow: [sunburst] } });
+    expect((await edit(upload(flare))).status).toBe(403);
+    adapter.run("UPDATE users SET creditCents = 0 WHERE id = ?", [account.id]);
+    expect((await edit(upload(flare))).status).toBe(402);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

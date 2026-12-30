@@ -94,6 +94,9 @@ Import primitives from `@/shared/components/ui/*`. The wrappers in `@/shared/com
   Keep View code next to the key picker in both modes. The example shares
   the form's model and options. Use a near-black code surface, soft wrapping
   on small screens and line numbers that stay out of copied text.
+  With references attached, show the source and change the prompt and submit
+  action to editing. Use a pixel landscape while the request is pending.
+  Respect reduced motion and show elapsed time without estimating completion.
 - Traffic charts use the same time range as their request links. Keep values
   available on tap and keyboard focus. The account diagram starts with keys
   and the system diagram starts with providers.

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { referenceLimitError, referenceMime, referenceName } from "@/shared/utils/imageReferences.js";
 import { imageError, requestImage } from "@/app/(dashboard)/dashboard/playground/imageRequest.js";
 import { readImageStream } from "@/shared/utils/readImageStream.js";
 import { streamImageResult } from "@/sse/services/streamImageResult.js";
@@ -16,6 +17,35 @@ afterEach(() => {
 });
 
 describe("Playground image requests", () => {
+  it("switches to multipart edits without encoding user filenames, copies of the input or extra fields", async () => {
+    const files = [
+      new File(["abc"], "private.png", { type: "image/png" }),
+      new File(["abcd"], "secret.jpg", { type: "image/jpeg" }),
+    ];
+    reply(Response.json(payload("\xff\xd8\xff")));
+    await requestImage({ ...input, files, extra: "ignored" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [path, { headers, body }] = fetch.mock.calls[0];
+    expect(path).toBe("/v1/images/edits");
+    expect(headers.Authorization).toBe("Bearer " + input.apiKey);
+    expect(headers["Content-Type"]).toBeUndefined();
+    expect(body.getAll("image[]").map((file) => file.name)).toEqual(["image-1.png", "image-2.jpg"]);
+    expect(body.get("prompt")).toBe("Hội An");
+    expect(body.get("n")).toBe("1");
+    expect(body.get("extra")).toBeNull();
+    expect(body.get("files")).toBeNull();
+  });
+
+  it("checks file count, individual and total size, and raster headers", () => {
+    const max = 10 * 1024 * 1024;
+    expect(referenceLimitError([{ size: max }, { size: max }])).toBeNull();
+    expect(referenceLimitError([{ size: max + 1 }])).toContain("10 MB");
+    expect(referenceLimitError([{ size: max }, { size: max }, { size: 1 }])).toContain("20 MB");
+    expect(referenceLimitError(Array(5).fill({ size: 1 }))).toContain("4 images");
+    expect(referenceMime(Buffer.from("<svg/>"))).toBeNull();
+    expect(referenceMime(Buffer.from("RIFF1234WEBP"))).toBe("image/webp");
+    expect(referenceName(0, "javascript:invalid")).toBe("image-1.png");
+  });
   it.each([["png", "\x89PNG\r\n\x1a\n"], ["webp", "RIFF1234WEBP"], ["jpeg", "\xff\xd8\xff"]])(
     "uses the returned %s bytes for the download, even if the format requested differs", async (type, bytes) => {
       reply(Response.json(payload(bytes)));

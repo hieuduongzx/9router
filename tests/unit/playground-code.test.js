@@ -53,6 +53,27 @@ describe.each(languages)("Playground code samples for %s", (language) => {
     expect(render({ prompt: " " }).code).toContain("Explain why");
     expect(render({ model: IMAGE_MODELS[0].id, image, prompt: "" }).code).toContain("paper boat");
   });
+
+  it.each([false, true])("reads edit inputs locally and excludes filenames and image data (viaChat=%s)", (viaChat) => {
+    const references = ["image/png", "image/jpeg", "image/webp"].map((type) => ({
+      file: { name: "private-photo.png", type }, src: "blob:private-url",
+    }));
+    const sample = render({ model: IMAGE_MODELS[1].id, image: { ...image, references }, viaChat, streaming: true });
+    expect(sample.inputs).toEqual(["image-1.png", "image-2.jpg", "image-3.webp"]);
+    for (const name of sample.inputs) expect(sample.code).toContain(name);
+    expect(sample.code).not.toMatch(/private-|blob:|base64,AAAA/);
+    expect(sample.filename).toMatch(/^edit-image\.(py|mjs|sh)$/);
+    if (viaChat) {
+      expect(sample.endpoint).toBe("/v1/chat/completions");
+      expect(sample.code).toContain("image_url");
+      expect(sample.code).toContain("base64,");
+      expect(sample.code).toMatch(/stream=True|"stream":true|"stream": true/);
+    } else {
+      expect(sample.endpoint).toBe("/v1/images/edits" + (language === "curl" ? "?response_format=binary" : ""));
+      expect(sample.code).toContain(language === "curl" ? "--form-string" : "images.edit(");
+      expect(sample.code).not.toContain("images.generate(");
+    }
+  });
 });
 
 it("puts all cURL data in a quoted here document so shell substitutions and newlines stay literal", () => {

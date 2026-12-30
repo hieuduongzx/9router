@@ -138,6 +138,12 @@ export default function CodePreview({ model, prompt, image }) {
               <code className="min-w-0 break-words text-xs text-foreground" data-i18n-skip="true">{example.setup}</code>
               {language !== "curl" && <CopyButton key={language} command value={example.setup} />}
             </div>
+            {example.inputs.length > 0 && (
+              <p className="mt-1 text-xs">
+                <span>Save the reference images next to the script as</span>{" "}
+                <code className="text-foreground" data-i18n-skip="true">{example.inputs.join(", ")}</code>
+              </p>
+            )}
             <p className="mt-1">Set ROUTER2K_API_KEY in your environment. Your key is never included in the example.</p>
             {!image && <p>Only the latest text is included. Chat history and attachments stay out of the example.</p>}
           </div>

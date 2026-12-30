@@ -21,6 +21,7 @@ import { getImageModels } from "@/lib/playgroundImages.js";
 import { IMAGE_PROVIDER, imageModelId } from "@/shared/constants/imageModels.js";
 import { streamImageResult } from "../services/streamImageResult.js";
 import { parseImageChat, imageChatCompletion, imageChatEvents } from "../services/imageChat.js";
+import { readImageEdit } from "../services/imageEdits.js";
 
 // Providers that don't require credentials (noAuth)
 const NO_AUTH_PROVIDERS = new Set(["sdwebui", "comfyui", "veoaifree-web"]);
@@ -58,7 +59,7 @@ export async function handlePublishedImage({ request, body, imageId, settings, a
     return errorResponse(HTTP_STATUS.NOT_FOUND, "This image model is not available.");
   }
   const input = chat ? parseImageChat(body, imageId) : { image: body };
-  if (input.error) return errorResponse(HTTP_STATUS.BAD_REQUEST, input.error);
+  if (input.error) return errorResponse(input.status || HTTP_STATUS.BAD_REQUEST, input.error);
   const report = { model: imageId, apiKey, endpoint: url.pathname, started: Date.now(), stream };
   const generate = async (signal) => {
     let usage;
@@ -88,34 +89,37 @@ export async function handlePublishedImage({ request, body, imageId, settings, a
 }
 
 /** Handle image generation requests from the Images API. */
-export async function handleImageGeneration(request) {
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse(HTTP_STATUS.BAD_REQUEST, "Invalid JSON body");
-  }
+export async function handleImageGeneration(request, { edit = false } = {}) {
+  const apiKey = extractApiKey(request);
+  if (!apiKey) return errorResponse(HTTP_STATUS.UNAUTHORIZED, "Missing API key");
+  const auth = await authorizeBillableApiKey(apiKey);
+  if (!auth.ok) return errorResponse(auth.status, auth.message);
 
-  // Accept the ChatGPT `media_gen` body shape (args_preview / action / image_urls).
-  body = normalizeMediaGenBody(body);
+  let body;
+  if (edit) {
+    const parsed = await readImageEdit(request);
+    if (parsed.error) return errorResponse(parsed.status, parsed.error);
+    body = parsed.image;
+  } else {
+    try {
+      body = normalizeMediaGenBody(await request.json());
+    } catch {
+      return errorResponse(HTTP_STATUS.BAD_REQUEST, "Invalid JSON body");
+    }
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return errorResponse(HTTP_STATUS.BAD_REQUEST, "Invalid image request");
   }
 
   const settings = await getSettings();
   // Bare media_gen bodies may omit `model` — fall back to the mediaGenModel setting.
-  if (!body.model && settings.mediaGenModel) body.model = settings.mediaGenModel;
+  if (!edit && !body.model && settings.mediaGenModel) body.model = settings.mediaGenModel;
 
   const url = new URL(request.url);
   const preferredConnectionId = request.headers.get("x-connection-id") || null;
   const wantsStream = (request.headers.get("accept") || "").includes("text/event-stream");
   const binaryOutput = url.searchParams.get("response_format") === "binary";
   const modelStr = body.model;
-
-  const apiKey = extractApiKey(request);
-  if (!apiKey) return errorResponse(HTTP_STATUS.UNAUTHORIZED, "Missing API key");
-  const auth = await authorizeBillableApiKey(apiKey);
-  if (!auth.ok) return errorResponse(auth.status, auth.message);
 
   if (typeof modelStr !== "string" || !modelStr.trim()) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing model");
   if (typeof body.prompt !== "string" || !body.prompt.trim()) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing required field: prompt");
@@ -125,10 +129,11 @@ export async function handleImageGeneration(request) {
   if (keyAccessDenied) return keyAccessDenied;
 
   const imageId = imageModelId(modelStr);
+  if (edit && !imageId) return errorResponse(HTTP_STATUS.BAD_REQUEST, "Select a published image model for editing.");
   const admin = auth.owner?.role === "admin";
   // Admin provider tests use the qualified name before publication. Account
   // keys must meet the same publication check even when using cx/ or codex/.
-  if (imageId && !(admin && modelStr.includes("/"))) {
+  if (imageId && (edit || !(admin && modelStr.includes("/")))) {
     return handlePublishedImage({ request, body, imageId, settings, apiKey });
   }
 

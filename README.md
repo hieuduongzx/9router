@@ -1538,9 +1538,9 @@ curl "$BASE_URL/v1/chat/completions" \
   }'
 ```
 
-The last user message supplies the prompt. It may contain a string or an
-array of text parts. Each request generates one new image. Earlier turns
-and attachments are not used as references. Optional fields include
+The last user message supplies the prompt. Send a string for a new image
+or a content array with text and inline image parts for an edit. Each
+request returns one image. Earlier turns are ignored. Optional fields include
 `size`, `quality` and `output_format` (`png`, `jpeg` or `webp`).
 
 Read `choices[0].message.content` as Markdown, for example
@@ -1552,6 +1552,48 @@ until `[DONE]` before rendering. Set `stream_options.include_usage` to
 For clients that need raw bytes or cannot render inline Markdown images,
 send `model` and `prompt` to `POST /v1/images/generations`. Add
 `?response_format=binary` to download the image directly.
+
+### Edit images with Flare or Sunburst
+
+In **Playground → Create images**, choose, drop or paste up to four PNG,
+JPEG or WebP files (10 MB each, 20 MB combined). Select a thumbnail to
+inspect it. Describe the change and select **Apply edits**. Use **Edit image**
+on a result held in memory to make it the next reference. Removing all
+references restores text-to-image generation. **View code** uses placeholder
+filenames and never inserts the original files or their data into the script.
+
+For `POST /v1/images/edits`, submit multipart form data with a model, prompt
+and one `image` field or repeated `image[]` fields. Add `?response_format=binary`
+to receive the image directly. The API also accepts JSON with an `images`
+array of inline data URLs. The editor supports prompt-based changes only.
+
+```bash
+curl -fsS "$BASE_URL/v1/images/edits?response_format=binary" \
+  -H "Authorization: Bearer $API_KEY" \
+  --form-string "model=gpt-image-2.6-flare" \
+  --form-string "prompt=Keep the subject and change the background to a pine forest." \
+  -F "image[]=@image-1.png" \
+  --output edited.png
+```
+
+To edit with `POST /v1/chat/completions`, send the last user message with
+both a text part and an `image_url` part per file. Replace `BASE64_BYTES`
+with the encoded file contents. External URLs and masks are unsupported.
+Both APIs share the model's publication settings, API key restrictions,
+account balance and token pricing.
+
+```json
+{
+  "model": "gpt-image-2.6-sunburst",
+  "messages": [{
+    "role": "user",
+    "content": [
+      {"type": "text", "text": "Keep the framing and add soft sunset lighting."},
+      {"type": "image_url", "image_url": {"url": "data:image/png;base64,BASE64_BYTES"}}
+    ]
+  }]
+}
+```
 
 ### List Models
 

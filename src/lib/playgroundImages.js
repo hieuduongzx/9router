@@ -37,7 +37,7 @@ export async function getImageModels(settings) {
 // key restrictions before returning these entries.
 export async function getPublishedImageEntries() {
   return (await getImageModels()).filter(({ available }) => available).map(({ id }) => ({
-    id, object: "model", owned_by: "OpenAI", kind: "image", capabilities: ["text2img"],
-    endpoints: ["/v1/images/generations", "/v1/chat/completions"],
+    id, object: "model", owned_by: "OpenAI", kind: "image", capabilities: ["text2img", "edit", "multiImage"],
+    endpoints: ["/v1/images/generations", "/v1/images/edits", "/v1/chat/completions"],
   }));
 }

@@ -46,7 +46,7 @@ export function usePlaygroundKeys() {
 // The form and the code preview must refer to the same selection, including
 // when a change of key makes the previously selected model unavailable.
 export function useImageForm(catalog, apiKey, initialModel) {
-  const [draft, setDraft] = useState({ prompt: "", size: "auto", quality: "auto", format: "png" });
+  const [draft, setDraft] = useState({ prompt: "", size: "auto", quality: "auto", format: "png", references: [] });
   const [chosen, setChosen] = useState(() => imageModelId(initialModel));
   // An account without a key can still read examples for published models.
   // Once a key is selected, its grants also govern the preview.

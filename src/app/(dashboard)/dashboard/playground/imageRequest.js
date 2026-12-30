@@ -1,4 +1,5 @@
 import { readImageStream } from "@/shared/utils/readImageStream.js";
+import { referenceLimitError, referenceMime, referenceName } from "@/shared/utils/imageReferences.js";
 
 export const MAX_PROMPT = 4000;
 export const IMAGE_SIZES = [
@@ -23,6 +24,8 @@ export function imageError(status) {
     case 402: return "Top up your balance to create images.";
     case 403: return "This key cannot use that image model.";
     case 404: return "This image model is no longer available.";
+    case 413: return "The uploaded images are too large.";
+    case 415: return "Use a valid PNG, JPEG or WebP image.";
     case 429: return "The key or model reached a limit. Check Usage or try again later.";
     case 503: return "Image generation is busy. Try again later.";
     default: return "No image came back. Check the request in Logs before trying again.";
@@ -40,27 +43,33 @@ function decodePhoto(encoded) {
     bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   }
-  const header = String.fromCharCode(...bytes.subarray(0, 12));
-  const type = header.startsWith("\x89PNG\r\n\x1a\n") ? "png"
-    : header.startsWith("\xff\xd8\xff") ? "jpeg"
-    : header.startsWith("RIFF") && header.slice(8) === "WEBP" ? "webp" : null;
+  const type = referenceMime(bytes);
   if (!type) throw new Error("No image");
-  return new Blob([bytes], { type: "image/" + type });
+  return new Blob([bytes], { type });
 }
 
 export function imagePayload({ model, prompt, size, quality, format }) {
   return { model, prompt: prompt.trim(), size, quality, output_format: format, n: 1 };
 }
 
-export async function requestImage({ apiKey, signal, ...input }) {
+export async function requestImage({ apiKey, signal, files = [], ...input }) {
   const start = performance.now();
   const elapsed = () => performance.now() - start;
-  const response = await fetch("/v1/images/generations", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify(imagePayload(input)),
-    signal,
-  });
+  const headers = { Authorization: `Bearer ${apiKey}`, Accept: "text/event-stream" };
+  const payload = imagePayload(input);
+  let body;
+  if (files.length) {
+    const error = referenceLimitError(files);
+    if (error) throw Object.assign(new Error(error), { status: 413 });
+    body = new FormData();
+    for (const [key, value] of Object.entries(payload)) body.append(key, String(value));
+    files.forEach((file, index) => body.append("image[]", file, referenceName(index, file.type)));
+  } else {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(payload);
+  }
+  const path = files.length ? "/v1/images/edits" : "/v1/images/generations";
+  const response = await fetch(path, { method: "POST", headers, body, signal });
   if (!response.ok) throw Object.assign(new Error("Image request failed"), { status: response.status });
   const type = response.headers.get("Content-Type") || "";
   if (/^image\/(png|jpeg|webp)\b/i.test(type)) return { blob: await response.blob(), elapsed: elapsed() };
