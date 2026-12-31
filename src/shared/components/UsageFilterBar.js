@@ -36,10 +36,22 @@ const DATE_CLASS = cn(
 /** Every filter that narrows rows, as opposed to the time window. */
 const NARROWING_KEYS = ["model", "provider", "status", "userId", "apiKeyId"];
 
-/** "2026-10-01" (a date input value) → ISO at the start or end of that local day. */
+/** A range bound is a local day ("2026-10-01") or, when linked from a chart bar, an exact moment. */
+const isMoment = (value) => /^\d{4}-\d{2}-\d{2}T/.test(value || "");
+
+/** The local calendar day in the shape a date input takes. `toISOString` would give the UTC day. */
+function localDay(time = Date.now()) {
+  const date = new Date(time);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Where a custom range starts from: the last seven days, today included. */
+export const lastWeekRange = () => ({ startDate: localDay(Date.now() - 6 * 86400000), endDate: localDay() });
+
+/** A range bound → ISO. A day covers its first or last moment. */
 function dayToIso(day, endOfDay) {
   if (!day) return "";
-  const date = new Date(`${day}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
+  const date = new Date(isMoment(day) ? day : `${day}T${endOfDay ? "23:59:59.999" : "00:00:00"}`);
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
@@ -69,6 +81,18 @@ export function usageFiltersToParams(filters, { periodParam = true } = {}) {
     if (filters[key]) params[key] = filters[key];
   }
   return params;
+}
+
+/** "Dec 31, 08:00 – 09:00", with both dates when the range crosses midnight. */
+function formatMoments(startDate, endDate) {
+  const time = { hour: "2-digit", minute: "2-digit", hour12: false };
+  const full = { month: "short", day: "numeric", ...time };
+  const start = new Date(dayToIso(startDate, false) || NaN);
+  // Bars end a millisecond before the next one starts; print the round time.
+  const end = new Date(new Date(dayToIso(endDate, true) || NaN).getTime() + 1);
+  const sameDay = localDay(start) === localDay(end.getTime() - 1);
+  const print = (date, format) => (Number.isNaN(date.getTime()) ? "…" : date.toLocaleString([], format));
+  return `${print(start, full)} – ${print(end, sameDay ? time : full)}`;
 }
 
 /** How many non-period filters are narrowing the result. */
@@ -155,6 +179,8 @@ export default function UsageFilterBar({
   const show = (field) => fields.includes(field);
   const set = (patch) => onChange({ ...value, ...patch });
   const isCustom = value.period === CUSTOM_PERIOD;
+  // An hour picked on a chart does not fit two date inputs, so it shows as a filter to remove.
+  const isMoments = isCustom && (isMoment(value.startDate) || isMoment(value.endDate));
 
   const providerLabels = useMemo(() => labelMap(facets?.providers), [facets]);
 
@@ -163,7 +189,7 @@ export default function UsageFilterBar({
   const activeCount = countActiveUsageFilters(value);
 
   const clearAll = () => set({ model: "", provider: "", status: "", userId: "", apiKeyId: "" });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
@@ -177,8 +203,7 @@ export default function UsageFilterBar({
                 const period = event.target.value;
                 // Opening a custom range starts from the last week so both inputs have a value.
                 if (period === CUSTOM_PERIOD && !value.startDate) {
-                  const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
-                  set({ period, startDate: weekAgo, endDate: today });
+                  set({ period, ...lastWeekRange() });
                 } else {
                   set({ period });
                 }
@@ -193,7 +218,15 @@ export default function UsageFilterBar({
             <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           </label>
         )}
-        {show("period") && isCustom && (
+        {isMoments ? (
+          <FilterChip
+            label="Time"
+            value={formatMoments(value.startDate, value.endDate)}
+            onRemove={() => set({ period: "24h", startDate: "", endDate: "" })}
+            className="max-sm:col-span-2"
+          />
+        ) : null}
+        {(show("period") || show("range")) && isCustom && !isMoments && (
           <div className="flex min-w-0 items-center gap-2 max-sm:col-span-2">
             <input
               type="date"
@@ -237,16 +270,7 @@ export default function UsageFilterBar({
           />
         )}
         {strayProvider ? (
-          <button
-            type="button"
-            onClick={() => set({ provider: "" })}
-            aria-label={`Remove filter Provider: ${providerLabels[strayProvider] || strayProvider}`}
-            className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-secondary pl-3 pr-2.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 sm:max-w-[240px]"
-          >
-            <span className="shrink-0 text-muted-foreground">Provider</span>
-            <span className="truncate font-semibold">{providerLabels[strayProvider] || strayProvider}</span>
-            <X aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground" />
-          </button>
+          <FilterChip label="Provider" value={providerLabels[strayProvider] || strayProvider} onRemove={() => set({ provider: "" })} className="sm:max-w-[240px]" />
         ) : null}
         {activeCount > 0 ? (
           <Button variant="ghost" onClick={clearAll} className="max-sm:justify-self-start">Clear filters</Button>
@@ -256,6 +280,29 @@ export default function UsageFilterBar({
     </div>
   );
 }
+
+/** A filter that has no control of its own here: visible, and removable. */
+function FilterChip({ label, value, onRemove, className }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove filter ${label}: ${value}`}
+      className={cn("inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-secondary pl-3 pr-2.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 max-md:h-9", className)}
+    >
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="truncate font-semibold">{value}</span>
+      <X aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground" />
+    </button>
+  );
+}
+
+FilterChip.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string.isRequired,
+  onRemove: PropTypes.func.isRequired,
+  className: PropTypes.string,
+};
 
 function labelMap(options) {
   return Object.fromEntries((options || []).map((option) => [option.value, option.label]));
@@ -274,7 +321,7 @@ UsageFilterBar.propTypes = {
   }).isRequired,
   onChange: PropTypes.func.isRequired,
   facets: PropTypes.shape({ models: PropTypes.array, providers: PropTypes.array, statuses: PropTypes.array }),
-  fields: PropTypes.arrayOf(PropTypes.oneOf(["period", "model", "provider", "status", "user", "apiKey"])),
+  fields: PropTypes.arrayOf(PropTypes.oneOf(["period", "range", "model", "provider", "status", "user", "apiKey"])),
   users: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.string, label: PropTypes.string })),
   apiKeys: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.string, label: PropTypes.string })),
   periodOptions: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.string, label: PropTypes.string })),
@@ -285,6 +332,9 @@ UsageFilterBar.propTypes = {
 
 /** Human label for a filter's time window, for headings and empty states. */
 export function describeUsageWindow(filters) {
-  if (filters.period === CUSTOM_PERIOD) return `${filters.startDate || "start"} to ${filters.endDate || "today"}`;
+  if (filters.period === CUSTOM_PERIOD) {
+    if (isMoment(filters.startDate) || isMoment(filters.endDate)) return formatMoments(filters.startDate, filters.endDate);
+    return `${filters.startDate || "start"} to ${filters.endDate || "today"}`;
+  }
   return getUsagePeriodLabel(filters.period);
 }

@@ -24,8 +24,11 @@ function Toggle({ on }) {
 }
 Toggle.propTypes = { on: PropTypes.bool };
 
-/** Which models, at which price: the published list turning past, each switched on for a key. */
-export default function ModelReel({ models, loading }) {
+/**
+ * Which models, at which price: the published list turning past, each switched
+ * on for a key. `fallback` takes its place while no price is published.
+ */
+export default function ModelReel({ models, loading, fallback = null }) {
   const cards = useMemo(() => {
     const priced = models.filter((model) => model.pricing?.input != null).slice(0, MAX_CARDS);
     if (!priced.length) return [];
@@ -53,7 +56,7 @@ export default function ModelReel({ models, loading }) {
     };
   }, [active, cards.length, held]);
 
-  if (!loading && !cards.length) return null;
+  if (!loading && !cards.length) return fallback;
   const count = cards.length;
 
   return (
@@ -102,4 +105,4 @@ export default function ModelReel({ models, loading }) {
   );
 }
 
-ModelReel.propTypes = { models: PropTypes.array.isRequired, loading: PropTypes.bool };
+ModelReel.propTypes = { models: PropTypes.array.isRequired, loading: PropTypes.bool, fallback: PropTypes.node };

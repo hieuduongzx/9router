@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import PropTypes from "prop-types";
+import { ChevronRight } from "lucide-react";
 
 import AsideSection from "@/shared/components/AsideSection";
 import { cn } from "@/shared/utils/cn";
@@ -85,9 +86,10 @@ export function BalancesSection({ users }) {
               const cents = Number(user.creditCents) || 0;
               return (
                 <li key={user.id}>
-                  <Link href={`/admin/users/${user.id}`} className="-mx-1.5 flex items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60">
-                    <span className="min-w-0 truncate" data-i18n-skip="true">{user.username}</span>
+                  <Link href={`/admin/users/${user.id}`} className="group -mx-1.5 flex items-center gap-1.5 rounded-md px-1.5 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60">
+                    <span className="min-w-0 flex-1 truncate" data-i18n-skip="true">{user.username}</span>
                     <span className={cn("shrink-0 tabular-nums", cents <= 0 ? "text-destructive" : "text-muted-foreground")}>{formatCurrency(cents / 100)}</span>
+                    <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-snappy group-hover:translate-x-0.5" />
                   </Link>
                 </li>
               );

@@ -17,6 +17,16 @@ const CHIP_COLORS = {
   muted: "bg-muted-foreground",
 };
 
+/** A light patch behind the tile, in the hue its metric has in the charts. */
+const TINTS = {
+  blue: "bg-tint-blue",
+  orange: "bg-tint-orange",
+  violet: "bg-tint-violet",
+  teal: "bg-tint-teal",
+  pink: "bg-tint-pink",
+  green: "bg-tint-green",
+};
+
 /**
  * Period-over-period movement, printed beside the figure. The tone is
  * passed in rather than derived from the sign because "up" is not universally
@@ -56,6 +66,7 @@ Delta.propTypes = {
  */
 export default function StatTile({
   chip = "muted",
+  tint,
   icon,
   label,
   value,
@@ -108,7 +119,7 @@ export default function StatTile({
     </>
   );
 
-  const base = cn("relative flex min-w-0 flex-col p-4 sm:px-5", icon && "max-[360px]:px-3", className);
+  const base = cn("relative flex min-w-0 flex-col p-4 sm:px-5", icon && "max-[360px]:px-3", TINTS[tint], className);
 
   if (interactive) {
     return (
@@ -116,7 +127,8 @@ export default function StatTile({
         href={href}
         className={cn(
           base,
-          "group outline-none transition-colors duration-150 hover:bg-accent",
+          "group outline-none transition-[background-color,box-shadow] duration-150",
+          tint ? "hover:shadow-[inset_0_-2px_0_var(--input)]" : "hover:bg-accent",
           "focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60",
         )}
       >
@@ -129,6 +141,7 @@ export default function StatTile({
 
 StatTile.propTypes = {
   chip: PropTypes.string,
+  tint: PropTypes.oneOf(Object.keys(TINTS)),
   icon: PropTypes.node,
   label: PropTypes.node,
   value: PropTypes.node,

@@ -69,6 +69,8 @@ export function useRouteData() {
   const [brands, setBrands] = useState([]);
   const [settings, setSettings] = useState({});
   const [canEditPricing, setCanEditPricing] = useState(false);
+  // Requests per route name over the last 24 hours; null until they are in.
+  const [usage, setUsage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -99,6 +101,20 @@ export function useRouteData() {
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
+
+  // Only the shorter windows count by the name a client called; from 7 days on the ranking
+  // groups by the model behind it, which would credit one route with another one's traffic.
+  useEffect(() => {
+    let cancelled = false;
+    request("/api/ranking/models?period=24h&limit=100", {}, "Usage could not be loaded")
+      .then(({ models }) => {
+        if (!cancelled) setUsage(new Map((models || []).map((entry) => [entry.model, entry])));
+      })
+      .catch(() => {}); // the routes work without figures
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const strategies = useMemo(() => settings.comboStrategies || {}, [settings]);
   const defaultStrategy = settings.comboStrategy || "fallback";
@@ -268,6 +284,7 @@ export function useRouteData() {
     strategies,
     defaultStrategy,
     canEditPricing,
+    usage,
     loading,
     error,
     refresh,

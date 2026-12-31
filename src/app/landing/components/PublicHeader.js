@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Globe, Menu, X } from "lucide-react";
@@ -11,6 +11,8 @@ import BrandMark from "@/shared/components/BrandMark";
 import LanguageSwitcher from "@/shared/components/LanguageSwitcher";
 import { Button } from "@/shared/components/ui/button";
 import { PUBLIC_BUTTON } from "./Section";
+import StartButton from "./StartButton";
+import { usePublicSession } from "./usePublicSession";
 
 const LINKS = [
   { href: "/models", label: "Models" },
@@ -24,16 +26,7 @@ export default function PublicHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [signedIn, setSignedIn] = useState(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth/status", { cache: "no-store", signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => setSignedIn(data?.authenticated === true))
-      .catch((reason) => reason?.name !== "AbortError" && setSignedIn(false));
-    return () => controller.abort();
-  }, []);
+  const { ready, signedIn, registrationEnabled } = usePublicSession();
 
   const links = LINKS.map((link) => (
     <Link
@@ -68,20 +61,14 @@ export default function PublicHeader() {
           <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => setLanguageOpen(true)} aria-label="Language" title="Language">
             <Globe />
           </Button>
-          {signedIn ? (
-            <Button asChild size="sm" className={PUBLIC_BUTTON}>
-              <Link href="/dashboard">Dashboard</Link>
-            </Button>
-          ) : (
-            <div className={cn("flex items-center gap-1", signedIn === null && "invisible")}>
+          <div className={cn("flex items-center gap-1", !ready && "invisible")}>
+            {signedIn || !registrationEnabled ? null : (
               <Button asChild size="sm" variant="ghost" className={cn(PUBLIC_BUTTON, "text-muted-foreground max-sm:hidden")}>
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild size="sm" className={PUBLIC_BUTTON}>
-                <Link href="/login?mode=register">Get started</Link>
-              </Button>
-            </div>
-          )}
+            )}
+            <StartButton size="sm" />
+          </div>
           <Button
             variant="ghost"
             size="icon"

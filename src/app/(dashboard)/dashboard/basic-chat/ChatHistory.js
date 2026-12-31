@@ -15,7 +15,7 @@ function relativeTime(value) {
   return hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
 
-export default function ChatHistory({ sessions, activeId, onOpen, onNew, onDelete }) {
+export default function ChatHistory({ sessions, activeId, onOpen, onNew, onDelete, onDeleteAll }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="p-3">
@@ -49,6 +49,14 @@ export default function ChatHistory({ sessions, activeId, onOpen, onNew, onDelet
       ) : (
         <p className="px-5 py-3 text-sm text-muted-foreground">Your chats are kept in this browser only.</p>
       )}
+      {sessions.length > 1 ? (
+        <div className="border-t p-2">
+          <Button type="button" variant="ghost" className="w-full justify-start text-muted-foreground" onClick={onDeleteAll}>
+            <Trash2 aria-hidden />
+            <span>Delete all chats</span>
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

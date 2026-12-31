@@ -54,6 +54,18 @@ it("leaves navigation icons neutral in both panels and command search", () => {
   }
 });
 
+it("keeps light patches pale enough for ink text", () => {
+  for (const [dark, low, high] of [[false, 0.95, 1], [true, 0.2, 0.3]]) {
+    const color = palette(dark);
+    for (const hue of ["blue", "orange", "violet", "teal", "pink", "green", "red"]) {
+      const [lightness, chroma] = color(`var(--tint-${hue})`).slice(6, -1).split(" ").map(Number);
+      expect(lightness).toBeGreaterThan(low);
+      expect(lightness).toBeLessThan(high);
+      expect(chroma).toBeLessThan(0.05);
+    }
+  }
+});
+
 it("softens large fills on white and keeps the pastel series bright in dark mode", () => {
   const light = palette(false);
   const dark = palette(true);

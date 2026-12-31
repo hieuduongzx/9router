@@ -4,6 +4,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/shared/utils/cn";
+import { useReturnFocus } from "./useReturnFocus";
 
 function Sheet(props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -36,7 +37,8 @@ function SheetOverlay({ className, ...props }) {
   );
 }
 
-function SheetContent({ className, children, side = "right", showCloseButton = true, ...props }) {
+function SheetContent({ className, children, side = "right", showCloseButton = true, onOpenAutoFocus, onCloseAutoFocus, ...props }) {
+  const focusProps = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -56,6 +58,7 @@ function SheetContent({ className, children, side = "right", showCloseButton = t
             "inset-x-0 bottom-0 h-auto rounded-t-xl data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className,
         )}
+        {...focusProps}
         {...props}
       >
         {children}

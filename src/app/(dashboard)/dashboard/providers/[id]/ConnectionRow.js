@@ -17,6 +17,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { formatCompact, formatMoney } from "@/shared/components/usageFormat";
 import { getRelativeTime } from "@/shared/utils";
 import { cn } from "@/shared/utils/cn";
 import { authTypeLabel, connectionName, connectionSubtitle, describeError, getActiveLocks, getConnectionState } from "../connectionHealth";
@@ -76,9 +77,22 @@ function TestResult({ result }) {
 
 TestResult.propTypes = { result: PropTypes.object };
 
+/** What the connection carried in the last 7 days. */
+function Used({ used, className }) {
+  if (!used) return null;
+  if (used.requests === 0) return <p className={cn("text-sm text-muted-foreground", className)}>Not used in 7 days</p>;
+  return (
+    <p className={cn("text-sm tabular-nums text-muted-foreground", className)} title={used.lastUsed ? `Last request ${getRelativeTime(used.lastUsed)}` : undefined}>
+      <span className="font-medium text-foreground">{formatCompact(used.requests)}</span> <span>requests in 7 days</span>, <span>{formatMoney(used.cost)}</span>
+    </p>
+  );
+}
+
+Used.propTypes = { used: PropTypes.object, className: PropTypes.string };
+
 /** One connection: its place in the order, who it is, how it is doing, and what you can do. */
 export default function ConnectionRow({
-  connection, index, count, now, isOAuth, proxyPools, selected, testResult, testsBusy, autoPing,
+  connection, index, count, now, isOAuth, proxyPools, selected, used, testResult, testsBusy, autoPing,
   onSelect, onMove, onToggle, onTest, onEdit, onDelete, onAssignProxy, onClearCooldown,
 }) {
   const name = connectionName(connection, isOAuth);
@@ -135,8 +149,10 @@ export default function ConnectionRow({
           </p>
         ) : null}
         <TestResult result={testResult} />
+        <Used used={used} className="sm:hidden" />
       </div>
 
+      <Used used={used} className="hidden shrink-0 text-right leading-8 sm:block" />
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <Toggle size="sm" checked={!isOff} onChange={(next) => onToggle(connection.id, next)} ariaLabel={isOff ? `Turn ${name} on` : `Turn ${name} off`} />
         <Button type="button" variant="ghost" size="icon" className="hidden sm:inline-flex" onClick={() => onEdit(connection)} aria-label={`Edit ${name}`}>
@@ -194,6 +210,7 @@ ConnectionRow.propTypes = {
   isOAuth: PropTypes.bool,
   proxyPools: PropTypes.array.isRequired,
   selected: PropTypes.bool,
+  used: PropTypes.shape({ requests: PropTypes.number, cost: PropTypes.number, lastUsed: PropTypes.string }),
   testResult: PropTypes.shape({ state: PropTypes.string, error: PropTypes.string }),
   testsBusy: PropTypes.bool,
   autoPing: PropTypes.shape({ summary: PropTypes.string, onConfigure: PropTypes.func }),

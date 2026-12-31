@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { Plus } from "lucide-react";
 
-import { Button } from "@/shared/components/ui/button";
-import Section, { PUBLIC_BUTTON, SectionHeading } from "./Section";
+import Section, { SectionHeading } from "./Section";
+import StartButton from "./StartButton";
 
 const QUESTIONS = [
   ["What happens when my balance runs out?", "New calls are refused until you add credit. You never owe anything, and your keys and history stay as they are."],
@@ -33,7 +32,7 @@ export default function ClosingSection() {
         <div aria-hidden className="dot-field pointer-events-none absolute inset-0 opacity-30" />
         <div className="relative flex flex-col items-center gap-7">
           <h2 className="font-headline text-[1.75rem] leading-9 sm:text-[2.125rem] sm:leading-[2.625rem]">Your first key takes a minute</h2>
-          <Button asChild size="lg" className={PUBLIC_BUTTON}><Link href="/login?mode=register">Create an account</Link></Button>
+          <StartButton>Create an account</StartButton>
         </div>
       </Section>
     </>

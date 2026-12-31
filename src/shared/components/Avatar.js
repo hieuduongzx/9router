@@ -11,6 +11,15 @@ const SIZES = {
   xl: "size-16 text-lg",
 };
 
+const TINTS = ["bg-tint-blue", "bg-tint-orange", "bg-tint-violet", "bg-tint-teal", "bg-tint-pink", "bg-tint-green"];
+
+/** The same name always gets the same colour, so a person is easy to spot again in a list. */
+function tintFor(name) {
+  let sum = 0;
+  for (const char of name || "") sum = (sum * 31 + char.codePointAt(0)) % 9973;
+  return TINTS[sum % TINTS.length];
+}
+
 function getInitials(name) {
   if (!name) return "?";
   const parts = name.trim().split(/\s+/);
@@ -22,7 +31,7 @@ export default function Avatar({ src, alt = "Avatar", name, size = "md", classNa
   return (
     <UIAvatar className={cn(SIZES[size] || SIZES.md, className)}>
       {src ? <AvatarImage src={src} alt={alt} /> : null}
-      <AvatarFallback className="font-medium uppercase">{getInitials(name)}</AvatarFallback>
+      <AvatarFallback className={cn("font-medium uppercase text-foreground", tintFor(name))}>{getInitials(name)}</AvatarFallback>
     </UIAvatar>
   );
 }

@@ -93,6 +93,14 @@ export default function useProviderConnections(providerId) {
     }
   };
 
+  const setManyActive = async (ids, isActive) => {
+    const results = await Promise.allSettled(ids.map((id) => requestJson(`/api/providers/${id}`, { method: "PUT", body: { isActive } })));
+    const failed = results.filter((result) => result.status === "rejected").length;
+    if (failed > 0) notify.error(`${failed} of ${ids.length} connections could not be updated`);
+    else notify.success(`${isActive ? "Turned on" : "Turned off"} ${ids.length === 1 ? "1 connection" : `${ids.length} connections`}`);
+    await reload();
+  };
+
   /** Rejects on failure so a dialog can stay open and show why. */
   const update = async (id, changes) => {
     await requestJson(`/api/providers/${id}`, { method: "PUT", body: changes }, "Could not save the connection");
@@ -225,6 +233,7 @@ export default function useProviderConnections(providerId) {
     loadError,
     reload,
     setActive,
+    setManyActive,
     update,
     create,
     remove,

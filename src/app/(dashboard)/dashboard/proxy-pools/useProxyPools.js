@@ -127,6 +127,15 @@ export function useProxyPools() {
     }
   };
 
+  /** Takes accounts off their pool, so they connect from this server again. */
+  const releaseAccounts = async (connectionIds) => {
+    const results = await Promise.all(connectionIds.map((id) => sendJson(`/api/providers/${id}`, "PUT", { proxyPoolId: null }).catch(() => null)));
+    const failed = results.filter((response) => !response?.ok).length;
+    await reload();
+    if (failed) notify.warning(`${failed} of ${connectionIds.length} accounts could not be changed`);
+    else notify.success("The accounts connect directly now");
+  };
+
   /** The server turns a pool on when its test passes and off when it fails. */
   const test = async (targets) => {
     if (!targets.length || progress) return;
@@ -177,5 +186,5 @@ export function useProxyPools() {
     else notify.success(summary);
   };
 
-  return { pools, loading, loadError, reload, save, deploy, importEntries, setActive, setManyActive, removeMany, test, testing, progress, busy };
+  return { pools, loading, loadError, reload, save, deploy, importEntries, setActive, setManyActive, removeMany, releaseAccounts, test, testing, progress, busy };
 }

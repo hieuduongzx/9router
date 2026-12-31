@@ -159,7 +159,7 @@ function Rail({ groups, inAdmin, isAdmin, collapsed = false, onCollapse, onNavig
   const errorText = errors > 0 ? `${errors} connection${errors === 1 ? "" : "s"} in error` : "";
 
   return (
-    <div className="flex h-full flex-col bg-canvas text-black dark:text-foreground">
+    <div className="flex h-full flex-col bg-canvas text-foreground">
       <div className="flex h-12 shrink-0 items-center gap-1 px-2">
         <div className="min-w-0 flex-1">
           <Workspace inAdmin={inAdmin} isAdmin={isAdmin} collapsed={collapsed} onNavigate={onNavigate} />
@@ -401,7 +401,7 @@ export default function AppShell({ children, variant = "user", fullBleed = false
       {inAdmin ? null : (
         <nav
           aria-label="Dashboard sections"
-          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] text-black md:hidden dark:text-foreground"
+          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background pb-[env(safe-area-inset-bottom)] text-foreground md:hidden"
         >
           <div className="grid h-15 grid-cols-5">
             {tabs.map((item) => {

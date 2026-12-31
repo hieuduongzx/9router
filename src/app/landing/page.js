@@ -2,6 +2,8 @@ import LandingClient from "./components/LandingClient";
 import PublicFooter from "./components/PublicFooter";
 import PublicHeader from "./components/PublicHeader";
 
+export { publicViewport as viewport } from "./viewport";
+
 export const metadata = {
   title: "Router2k: prepaid access to AI models",
   description:

@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { useShellPath } from "@/shared/hooks/useShellPath";
+import ProviderUsage from "../components/ProviderUsage";
 import { getProviderTraits } from "../providerInfo";
 import AddConnection from "./AddConnection";
 import ConnectionsSection from "./ConnectionsSection";
@@ -103,6 +104,7 @@ export default function ProviderDetailClient({ providerId, embedded = false, onC
   const hasSettings = !traits.isNoAuth || headers || models.thinkingLevels.length > 0;
   const overview = (
     <div className="flex flex-col gap-6">
+      {embedded ? null : <ProviderUsage providerId={providerId} />}
       {traits.isNoAuth ? (
         <NoAuthProxyCard providerId={providerId} />
       ) : (

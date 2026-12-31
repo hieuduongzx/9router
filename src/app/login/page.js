@@ -2,14 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Globe } from "lucide-react";
 
+import GatewayDrawing from "@/app/landing/components/GatewayDrawing";
 import ModelReel from "@/app/landing/components/ModelReel";
+import { useWeekRanking } from "@/app/landing/components/useWeekRanking";
 import BrandMark from "@/shared/components/BrandMark";
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
+import LanguageSwitcher from "@/shared/components/LanguageSwitcher";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
+import { Button as BareButton } from "@/shared/components/ui/button";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { APP_CONFIG } from "@/shared/constants/config";
@@ -39,6 +43,42 @@ function persistRememberedLogin(remember, username) {
   } catch {}
 }
 
+/**
+ * Where to go after signing in: the console page named by `?next=`, or home.
+ * Only this origin's own console paths, so a crafted link cannot send a person
+ * who just typed a password to another site.
+ */
+function destination() {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  try {
+    const url = new URL(next, window.location.origin);
+    if (url.origin === window.location.origin && /^\/(dashboard|admin)(\/|$)/.test(url.pathname)) return `${url.pathname}${url.search}${url.hash}`;
+  } catch {}
+  return "/dashboard";
+}
+
+const enter = () => window.location.assign(destination());
+
+/** A password field with a word that shows what was typed. */
+function PasswordField({ shown, onToggle, ...props }) {
+  return (
+    <div className="relative">
+      <Input {...props} type={shown ? "text" : "password"} autoCapitalize="none" spellCheck={false} />
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={shown}
+          aria-label="Show password"
+          className="absolute -right-1.5 -top-1.5 rounded-xs p-1.5 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {shown ? "Hide" : "Show"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function RememberMe({ id, checked, onChange }) {
   return (
     <label htmlFor={id} className="flex cursor-pointer select-none items-center gap-2.5 text-sm font-medium">
@@ -59,6 +99,9 @@ function FormError({ children }) {
 
 export default function LoginPage() {
   const { models, loading: loadingModels } = usePublishedModels();
+  const week = useWeekRanking();
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
@@ -67,7 +110,7 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState("");
-  const [resetHint, setResetHint] = useState("");
+  const [locked, setLocked] = useState(false);
   const [retryAfter, setRetryAfter] = useState(0);
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState("password");
@@ -78,6 +121,8 @@ export default function LoginPage() {
   const [samlConfigured, setSamlConfigured] = useState(false);
   const [samlLoginLabel, setSamlLoginLabel] = useState("Sign in with SAML SSO");
   const [mustChange, setMustChange] = useState(false);
+  // Known when the person has just signed in with it, asked for after a reload.
+  const [temporaryPassword, setTemporaryPassword] = useState(null);
   const [rememberMe, setRememberMe] = useState(true);
 
   /* eslint-disable react-hooks/set-state-in-effect -- Initialize client-only URL and localStorage state after hydration. */
@@ -107,7 +152,12 @@ export default function LoginPage() {
         // Not on `requireLogin === false`: an administrator still has to sign in
         // here to reach /admin, where that setting is turned back on.
         if (data.authenticated === true) {
-          window.location.assign("/dashboard");
+          // The guard sends this session back here until the password changes,
+          // so going to the dashboard would only loop.
+          if (data.user?.mustChangePassword) {
+            setMustChange(true);
+            setReady(true);
+          } else enter();
           return;
         }
         setAuthMode(data.authMode || "password");
@@ -133,7 +183,7 @@ export default function LoginPage() {
 
   const clearFeedback = () => {
     setError("");
-    setResetHint("");
+    setLocked(false);
   };
 
   const switchMode = (nextMode) => {
@@ -156,16 +206,17 @@ export default function LoginPage() {
 
       if (!response.ok) {
         setError(data.error || "Unable to sign in.");
-        if (data.resetHint) setResetHint(data.resetHint);
+        if (data.resetHint) setLocked(true);
         if (data.retryAfter) setRetryAfter(Number(data.retryAfter));
         return;
       }
       persistRememberedLogin(rememberMe, username);
       if (data.mustChangePassword) {
+        setTemporaryPassword(password);
         setMustChange(true);
         return;
       }
-      window.location.assign("/dashboard");
+      enter();
     } catch {
       setError("Unable to reach Router2k. Try again.");
     } finally {
@@ -194,7 +245,7 @@ export default function LoginPage() {
         return;
       }
       persistRememberedLogin(rememberMe, username);
-      window.location.assign("/dashboard");
+      enter();
     } catch {
       setError("Unable to reach Router2k. Try again.");
     } finally {
@@ -216,19 +267,25 @@ export default function LoginPage() {
       const response = await fetch("/api/account/password", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword: password, newPassword }),
+        body: JSON.stringify({ currentPassword: temporaryPassword ?? password, newPassword }),
       });
       const data = await response.json();
       if (!response.ok) {
         setError(data.error || "Unable to update password.");
         return;
       }
-      window.location.assign("/dashboard");
+      enter();
     } catch {
       setError("Unable to reach Router2k. Try again.");
     } finally {
       setLoading(false);
     }
+  };
+
+  // The temporary password may be the one thing this person no longer has.
+  const leave = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.reload();
   };
 
   const isSsoEnabled = ["sso", "oidc", "saml", "both"].includes(authMode);
@@ -245,7 +302,7 @@ export default function LoginPage() {
   let intro = "Use your username or email.";
   if (mustChange) {
     title = "Set a new password";
-    intro = "The default password must be replaced before you continue.";
+    intro = "Your current password is temporary. Choose your own to continue.";
   } else if (registering) {
     title = "Create an account";
     intro = "You get your own keys, balance and usage history.";
@@ -253,6 +310,8 @@ export default function LoginPage() {
     intro = accountAvailable ? "Use your organization or an account on this gateway." : "Continue with your organization.";
   }
 
+  const mismatch = confirmPassword !== "" && !password.startsWith(confirmPassword);
+  const reveal = { shown: showPassword, onToggle: () => setShowPassword((value) => !value) };
   const passwordRules = { minLength: 8, maxLength: 128, autoComplete: "new-password", required: true };
 
   return (
@@ -262,13 +321,19 @@ export default function LoginPage() {
           <BrandMark className="size-5" />
           <span className="font-mono text-sm font-semibold">{APP_CONFIG.name}</span>
         </Link>
-        <Link
-          href="/"
-          className="flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          Back to home
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            Back to home
+          </Link>
+          <BareButton variant="ghost" size="icon" onClick={() => setLanguageOpen(true)} aria-label="Language" title="Language">
+            <Globe />
+          </BareButton>
+        </div>
+        <LanguageSwitcher isOpen={languageOpen} onClose={() => setLanguageOpen(false)} />
       </header>
       <main className="flex flex-1 px-3 sm:px-6">
         <div className="mx-auto grid w-full max-w-[1080px] border-x border-grid-line lg:grid-cols-2">
@@ -288,9 +353,13 @@ export default function LoginPage() {
 
               {mustChange ? (
                 <form onSubmit={handleSetNewPassword} className="mt-8 grid gap-5">
-                  <Input id="new-password" label="New password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} hint="At least 8 characters." autoFocus {...passwordRules} />
+                  {temporaryPassword === null ? (
+                    <PasswordField id="temporary-password" label="Temporary password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required autoFocus shown={showPassword} />
+                  ) : null}
+                  <PasswordField {...reveal} id="new-password" label="New password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} hint="At least 8 characters." autoFocus={temporaryPassword !== null} {...passwordRules} />
                   <FormError>{error}</FormError>
                   <Button type="submit" size="lg" fullWidth loading={loading}>Save password and continue</Button>
+                  <Button type="button" variant="ghost" fullWidth onClick={leave}>Use another account</Button>
                 </form>
               ) : (
                 <>
@@ -312,8 +381,8 @@ export default function LoginPage() {
                     <form onSubmit={handleRegister} className="mt-6 grid gap-5">
                       <Input id="register-username" label="Username" value={username} onChange={(event) => setUsername(event.target.value)} minLength={3} maxLength={32} autoComplete="username" required autoFocus />
                       <Input id="register-email" label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" required />
-                      <Input id="register-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} hint="At least 8 characters." {...passwordRules} />
-                      <Input id="confirm-password" label="Repeat password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} {...passwordRules} />
+                      <PasswordField {...reveal} id="register-password" label="Password" value={password} onChange={(event) => setPassword(event.target.value)} hint="At least 8 characters." {...passwordRules} />
+                      <PasswordField shown={showPassword} id="confirm-password" label="Repeat password" error={mismatch ? "Passwords do not match." : undefined} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} {...passwordRules} />
                       <RememberMe id="register-remember" checked={rememberMe} onChange={setRememberMe} />
                       <FormError>{error}</FormError>
                       <Button type="submit" size="lg" fullWidth loading={loading}>Create account</Button>
@@ -352,17 +421,19 @@ export default function LoginPage() {
                       {accountAvailable ? (
                         <form onSubmit={handleLogin} className="grid gap-5">
                           <Input id="login-username" label="Username or email" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required autoFocus={!ssoAvailable} />
-                          <Input id="login-password" label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
+                          <PasswordField {...reveal} id="login-password" label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
                           <RememberMe id="login-remember" checked={rememberMe} onChange={setRememberMe} />
                           <FormError>{error}</FormError>
-                          {resetHint ? (
-                            <p className="text-sm text-muted-foreground">
-                              Forgot the admin password? On the server, run <code className="font-mono text-foreground">9router</code> and choose Settings, then Reset Admin Account.
-                            </p>
-                          ) : null}
                           <Button type="submit" size="lg" fullWidth loading={loading} disabled={retryAfter > 0}>
                             {retryAfter > 0 ? `Try again in ${retryAfter}s` : "Sign in"}
                           </Button>
+                          <details key={locked ? "locked" : "idle"} open={locked} className="text-sm text-muted-foreground">
+                            <summary className="w-fit cursor-pointer rounded-xs font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">Forgot your password?</summary>
+                            <p className="mt-2 text-pretty">Ask the administrator of this gateway. They can give you a temporary password, and your keys and balance stay as they are.</p>
+                            <p className="mt-2 text-pretty">
+                              Forgot the admin password? On the server, run <code className="font-mono text-foreground">9router</code> and choose Settings, then Reset Admin Account.
+                            </p>
+                          </details>
                         </form>
                       ) : (
                         <FormError>{error}</FormError>
@@ -377,7 +448,9 @@ export default function LoginPage() {
           </div>
           <div className="relative hidden flex-col justify-center overflow-hidden border-l border-grid-line px-12 lg:flex">
             <div aria-hidden className="dot-field pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-30" />
-            <ModelReel models={models} loading={loadingModels} />
+            <div className="relative">
+              <ModelReel models={models} loading={loadingModels} fallback={<GatewayDrawing week={week} />} />
+            </div>
             <p className="relative mx-auto mt-10 max-w-[36ch] text-pretty text-center text-sm text-muted-foreground">One balance and one key for every published model.</p>
           </div>
         </div>

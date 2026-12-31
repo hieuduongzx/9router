@@ -16,7 +16,9 @@ import { useShellPath } from "@/shared/hooks/useShellPath";
 import { providerLabel } from "@/shared/utils/providerLabel";
 import { cn } from "@/shared/utils/cn";
 import ActivityState from "./ActivityState";
-import { accountRows, CONNECTION_STATES, providerRows } from "./activityData";
+import RequestCount from "./RequestCount";
+import StatisticsButton from "./StatisticsButton";
+import { accountRows, CONNECTION_STATES, providerRows, requestsHref } from "./activityData";
 
 const ProviderTopology = dynamic(() => import("./ProviderTopology"), {
   ssr: false,
@@ -28,7 +30,10 @@ const providerIcon = (id, name) => (
   <ProviderIcon providerId={id} alt="" size={24} className="size-6 shrink-0 rounded-sm object-contain" fallbackText={String(name || "?").slice(0, 2).toUpperCase()} />
 );
 
-function TrafficCard({ live, recent, nodeNames }) {
+const ROW_LINK = "flex min-w-0 items-center gap-3 px-5 py-2.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60 sm:px-6";
+
+function TrafficCard({ live, recent, nodeNames, period }) {
+  const requests = (item) => requestsHref(period, { model: item.model, provider: item.provider });
   return (
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
       <h2 className="px-5 pb-2 pt-5 text-base font-semibold sm:px-6">In flight</h2>
@@ -52,12 +57,14 @@ function TrafficCard({ live, recent, nodeNames }) {
       {recent.length ? (
         <ul className="divide-y divide-border">
           {recent.slice(0, RECENT_ROWS).map((item, index) => (
-            <li key={`${item.timestamp}-${index}`} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{item.model}</span>
-                <span className="block truncate text-sm text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {formatAgo(item.timestamp)}</span>
-              </span>
-              <StatusPill status={item.status} />
+            <li key={`${item.timestamp}-${index}`}>
+              <Link href={requests(item)} className={ROW_LINK}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{item.model}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{providerLabel(item.provider, nodeNames)} · {formatAgo(item.timestamp)}</span>
+                </span>
+                <StatusPill status={item.status} />
+              </Link>
             </li>
           ))}
         </ul>
@@ -68,10 +75,10 @@ function TrafficCard({ live, recent, nodeNames }) {
   );
 }
 
-TrafficCard.propTypes = { live: PropTypes.object.isRequired, recent: PropTypes.array.isRequired, nodeNames: PropTypes.object.isRequired };
+TrafficCard.propTypes = { live: PropTypes.object.isRequired, recent: PropTypes.array.isRequired, nodeNames: PropTypes.object.isRequired, period: PropTypes.string.isRequired };
 
-function ProvidersCard({ rows }) {
-  const shellPath = useShellPath();
+/** Ranked by traffic, so a name opens that provider's statistics. Settings are one card up. */
+function ProvidersCard({ rows, period }) {
   const totals = rows.reduce((sum, row) => ({ requests: sum.requests + row.requests, cost: sum.cost + row.cost }), { requests: 0, cost: 0 });
   const max = Math.max(1, ...rows.map((row) => row.requests));
   return (
@@ -93,11 +100,15 @@ function ProvidersCard({ rows }) {
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="w-full max-w-0">
-                  <Link href={shellPath(`/dashboard/providers/${row.id}`)} className="flex min-w-0 items-center gap-3 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
+                  <StatisticsButton
+                    entity={{ type: "provider", id: row.id === "null" ? "" : row.id, name: row.name }}
+                    period={period}
+                    className="flex min-w-0 items-center gap-3"
+                  >
                     {providerIcon(row.id, row.name)}
                     <span className="truncate font-medium">{row.name}</span>
                     {row.failing ? <span className="shrink-0 text-sm text-destructive max-sm:hidden"><span>{row.failing}</span>{" "}<span>failing</span></span> : null}
-                  </Link>
+                  </StatisticsButton>
                 </TableCell>
                 <TableCell className="max-md:hidden">
                   <span className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -107,7 +118,7 @@ function ProvidersCard({ rows }) {
                     <span className="w-10 text-right tabular-nums">{formatPercent(row.requests, totals.requests)}</span>
                   </span>
                 </TableCell>
-                <TableCell numeric>{formatCount(row.requests)}</TableCell>
+                <TableCell numeric><RequestCount value={row.requests} href={requestsHref(period, { provider: row.id })} /></TableCell>
                 <TableCell numeric className="text-muted-foreground max-sm:hidden">{formatCompact(row.tokens)}</TableCell>
                 <TableCell numeric className="font-semibold max-md:pr-5">{formatMoney(row.cost)}</TableCell>
                 <TableCell numeric className="text-muted-foreground max-md:hidden">{formatAgo(row.lastUsed)}</TableCell>
@@ -122,7 +133,7 @@ function ProvidersCard({ rows }) {
   );
 }
 
-ProvidersCard.propTypes = { rows: PropTypes.array.isRequired };
+ProvidersCard.propTypes = { rows: PropTypes.array.isRequired, period: PropTypes.string.isRequired };
 
 function ProviderAccountsCard({ rows }) {
   const shellPath = useShellPath();
@@ -235,10 +246,10 @@ function Providers({ data, live }) {
             <p className="px-5 pb-8 pt-3 text-sm text-muted-foreground sm:px-6">Connect a provider to see where requests go.</p>
           )}
         </Card>
-        <TrafficCard live={live} recent={recent} nodeNames={nodeNames} />
+        <TrafficCard live={live} recent={recent} nodeNames={nodeNames} period={data.period} />
       </div>
       <ProviderAccountsCard rows={accounts} />
-      <ProvidersCard rows={providers} />
+      <ProvidersCard rows={providers} period={data.period} />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { requestListUrl } from "@/shared/utils/requestLinks";
 import { providerLabel } from "@/shared/utils/providerLabel";
 
 const FAILING = new Set(["error", "expired", "unavailable"]);
@@ -92,38 +93,42 @@ export function providerRows(byProvider, accounts, nodeNames) {
 /** Request logs name the owner; the account filter needs the id. */
 const OWNER_SENTINELS = { "Local / system": "__local__", "Unassigned key": "__unassigned__" };
 
-/** Failed requests grouped by model or by account, largest group first. */
+/**
+ * Failed requests grouped by model or by account, largest group first. Errors and
+ * rate limits stay apart: a row opens exactly the requests it counted.
+ */
 export function failureClusters(logs, groupBy, users = []) {
   const userIds = new Map(users.map((user) => [user.username, user.id]));
   const clusters = new Map();
   for (const log of logs) {
     const byModel = groupBy === "model";
-    const key = byModel ? `${log.model}|${log.provider}` : log.username;
+    const status = log.rateLimited ? "rate_limited" : "error";
+    const key = `${status}|${byModel ? `${log.model}|${log.provider}` : log.username}`;
     let cluster = clusters.get(key);
     if (!cluster) {
       cluster = {
         key,
         title: byModel ? log.model : log.username,
         detail: byModel ? log.providerName : log.email,
-        params: byModel
-          ? { model: log.model, provider: log.provider }
-          : { userId: OWNER_SENTINELS[log.username] || userIds.get(log.username) || "" },
-        failed: 0,
-        rateLimited: 0,
+        params: {
+          status,
+          ...(byModel
+            ? { model: log.model, provider: log.provider }
+            : { userId: OWNER_SENTINELS[log.username] || userIds.get(log.username) || "" }),
+        },
+        rateLimited: Boolean(log.rateLimited),
+        count: 0,
         last: null,
       };
       clusters.set(key, cluster);
     }
-    if (log.rateLimited) cluster.rateLimited += 1;
-    else cluster.failed += 1;
+    cluster.count += 1;
     cluster.last = laterOf(cluster.last, log.timestamp);
   }
-  return [...clusters.values()].sort((a, b) => b.failed + b.rateLimited - (a.failed + a.rateLimited));
+  return [...clusters.values()].sort((a, b) => b.count - a.count);
 }
 
-/** A link into the Requests tab with its filters filled in. */
-export function requestsHref(base, period, params) {
-  const query = new URLSearchParams({ tab: "requests", period });
-  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
-  return `${base}?${query}`;
+/** A link to the requests behind a figure; filters without a value are left out. */
+export function requestsHref(period, params) {
+  return requestListUrl(true, period, Object.fromEntries(Object.entries(params).filter(([, value]) => value)));
 }

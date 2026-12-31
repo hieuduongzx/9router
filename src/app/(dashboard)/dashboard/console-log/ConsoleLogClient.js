@@ -1,9 +1,9 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Check, Copy, Pause, Play, Search, Trash2 } from "lucide-react";
+import { ArrowDown, Check, Copy, Download, Pause, Play, Search, Trash2 } from "lucide-react";
 
-import { EmptyState, SegmentedControl } from "@/shared/components";
+import { ConfirmModal, EmptyState, SegmentedControl } from "@/shared/components";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -21,6 +21,16 @@ const LEVELS = [
 
 // Only the level word is coloured; a wall of coloured lines hides the errors in it.
 const LEVEL_CLASS = { warn: "font-semibold text-warning", error: "font-semibold text-destructive" };
+
+/** Saves the lines on screen, so a problem can be sent to somebody. */
+function downloadLines(entries) {
+  const url = URL.createObjectURL(new Blob([entries.map((entry) => `${entry.level}\t${entry.line}`).join("\n")], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `router2k-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.txt`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 // "[12:30:45] ▶ [CONTEXT] message" — every part but the message is optional.
 const LINE_RE = /^(?:\[(\d{1,2}:\d{2}:\d{2})\]\s*)?(?:([^\w[\]]*)(\[[A-Za-z][^\]\n]*\]))?([\s\S]*)$/;
@@ -62,6 +72,7 @@ export default function ConsoleLogClient() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [following, setFollowing] = useState(true);
+  const [confirmClear, setConfirmClear] = useState(false);
   const scrollRef = useRef(null);
   const { copied, copy } = useCopyToClipboard(1500);
 
@@ -98,6 +109,12 @@ export default function ConsoleLogClient() {
       && (!needle || entry.line.toLowerCase().includes(needle)));
   }, [shown, level, query]);
 
+  // Errors scroll away fast, so the switch says how many there are before anyone looks.
+  const levels = useMemo(() => LEVELS.map((option) => {
+    const count = option.value === "all" ? 0 : shown.filter((entry) => entry.level === option.value).length;
+    return count ? { ...option, label: <><span>{option.label}</span><span className="tabular-nums">{count}</span></> } : option;
+  }), [shown]);
+
   useEffect(() => {
     if (following && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [visible, following]);
@@ -108,6 +125,7 @@ export default function ConsoleLogClient() {
   };
 
   const handleClear = async () => {
+    setConfirmClear(false);
     setError("");
     try {
       // The stream answers with "clear", which empties every open viewer.
@@ -130,7 +148,7 @@ export default function ConsoleLogClient() {
           <span role="status" className={cn("text-sm font-normal text-muted-foreground", connection === "lost" && !paused && "text-destructive")}>{status}</span>
         </h1>
         <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
-          <SegmentedControl options={LEVELS} value={level} onChange={setLevel} size="lg" ariaLabel="Level" />
+          <SegmentedControl options={levels} value={level} onChange={setLevel} size="lg" ariaLabel="Level" />
           <div className="relative min-w-40 flex-1 lg:w-60 lg:flex-none">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter lines" aria-label="Filter lines" className="pl-9" />
@@ -151,7 +169,10 @@ export default function ConsoleLogClient() {
             >
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
             </Button>
-            <Button type="button" variant="outline" size="icon" onClick={handleClear} disabled={!logs.length} aria-label="Clear the log" title="Clear the log">
+            <Button type="button" variant="outline" size="icon" onClick={() => downloadLines(visible)} disabled={!visible.length} aria-label="Download the lines shown" title="Download the lines shown">
+              <Download aria-hidden />
+            </Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => setConfirmClear(true)} disabled={!logs.length} aria-label="Clear the log" title="Clear the log">
               <Trash2 aria-hidden />
             </Button>
           </div>
@@ -169,8 +190,11 @@ export default function ConsoleLogClient() {
           ) : connection === "connecting" ? null : (
             <EmptyState
               className="h-full"
-              title={shown.length ? "No line matches" : "Nothing logged yet"}
+              title={!shown.length ? "Nothing logged yet"
+                : query.trim() || level === "all" ? "No line matches"
+                  : level === "error" ? "No errors in the log" : "No warnings in the log"}
               description={shown.length ? "Change the filter to see other lines." : "Lines appear here as the server writes them."}
+              action={shown.length ? <Button type="button" variant="outline" onClick={() => { setLevel("all"); setQuery(""); }}>Show all lines</Button> : null}
             />
           )}
         </div>
@@ -185,6 +209,15 @@ export default function ConsoleLogClient() {
           </Button>
         ) : null}
       </div>
+
+      <ConfirmModal
+        isOpen={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={handleClear}
+        title="Clear the log?"
+        message="Every open console log is emptied, and the lines can't be brought back. Download them first if you still need them."
+        confirmText="Clear the log"
+      />
     </div>
   );
 }

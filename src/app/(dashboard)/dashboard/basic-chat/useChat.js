@@ -65,6 +65,12 @@ export function useChat({ groups, index, apiKey }) {
     if (sessionId === activeId) setActiveId("");
   };
 
+  const removeAll = () => {
+    abortRef.current?.abort();
+    setSessions([]);
+    setActiveId("");
+  };
+
   /** Answers `messages`, whose last entry is the user's turn, into a new assistant message. */
   const answer = async (sessionId, messages, replyModel) => {
     const reply = { id: createId(), role: "assistant", content: "", modelName: replyModel.name, createdAt: new Date().toISOString(), status: "streaming" };
@@ -147,6 +153,7 @@ export function useChat({ groups, index, apiKey }) {
     startNew,
     openSession: setActiveId,
     removeSession,
+    removeAll,
     chooseModel,
     send,
     retry,

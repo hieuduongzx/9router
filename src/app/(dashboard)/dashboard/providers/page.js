@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, LoaderCircle, Plus } from "lucide-react";
-import { PageActions } from "@/shared/components";
+import { ConfirmModal, PageActions } from "@/shared/components";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -24,7 +24,11 @@ import { getProviderStats, hasLocks } from "./connectionHealth";
 import { nodeInfo } from "./providerInfo";
 import { requestJson } from "./request";
 import useNow from "./useNow";
+import { useTraffic } from "./useProviderTraffic";
 import { sortProviderCards } from "./utils";
+
+/** A longer list in the remove dialog would push its warning out of view. */
+const NAMES_SHOWN = 8;
 
 const TEST_GROUPS = [
   { mode: "all", label: "Every connection" },
@@ -64,6 +68,9 @@ export default function ProvidersPage() {
   const [testResults, setTestResults] = useState(null);
   const [opened, setOpened] = useState(null);
   const [customDialect, setCustomDialect] = useState(null);
+  const [deleting, setDeleting] = useState(null); // the cards about to be removed
+  const [busy, setBusy] = useState(false);
+  const traffic = useTraffic();
   const searchRef = useRef(null);
   const now = useNow(connections.some(hasLocks), 5000);
 
@@ -101,30 +108,71 @@ export default function ProvidersPage() {
   const cards = buildCards(connections, nodes, now);
   const providerName = (id) => cards.find((card) => card.id === id)?.info.name || AI_PROVIDERS[id]?.name || id;
 
-  const toggleProvider = async (card, isActive) => {
+  /** Returns the notice about routes, or null after a failure that was already reported. */
+  const setProviderActive = async (card, isActive) => {
     const own = connections.filter((connection) => connection.provider === card.id);
     setConnections((previous) => previous.map((entry) => (entry.provider === card.id ? { ...entry, isActive } : entry)));
     const results = await Promise.allSettled(own.map(({ id }) => requestJson(`/api/providers/${id}`, { method: "PUT", body: { isActive } })));
     if (results.some((result) => result.status === "rejected")) {
       notify.error(`Some connections of ${card.info.name} could not be updated`);
       await load();
-      return;
+      return null;
     }
     // Model routes follow the switch; the server leaves routes alone while another connection is on.
     try {
       const { updated } = await syncRouterMembers(card.id, isActive);
-      const notice = routerSyncNotice(isActive, updated);
-      if (notice) notify.success(notice);
+      return routerSyncNotice(isActive, updated);
     } catch (error) {
       notify.error(error.message || "The provider was updated, but its model routes were not");
+      return null;
     }
   };
 
-  const runTest = async (mode, providerId = null) => {
+  const toggleProvider = async (card, isActive) => {
+    const notice = await setProviderActive(card, isActive);
+    if (notice) notify.success(notice);
+  };
+
+  const toggleMany = async (targets, isActive) => {
+    setBusy(true);
+    let done = 0;
+    // One at a time: every switch also rewrites the model routes.
+    for (const card of targets) {
+      if (await setProviderActive(card, isActive) !== null) done += 1;
+    }
+    if (done > 0) notify.success(`${isActive ? "Turned on" : "Turned off"} ${done === 1 ? "1 provider" : `${done} providers`}`);
+    setBusy(false);
+  };
+
+  const confirmDelete = async () => {
+    setBusy(true);
+    let failed = 0;
+    for (const card of deleting) {
+      const urls = card.node
+        ? [`/api/provider-nodes/${card.id}`] // takes its connections along
+        : connections.filter((connection) => connection.provider === card.id).map(({ id }) => `/api/providers/${id}`);
+      const results = await Promise.allSettled(urls.map((url) => requestJson(url, { method: "DELETE" })));
+      if (results.some((result) => result.status === "rejected")) failed += 1;
+    }
+    const removed = deleting.length - failed;
+    if (removed > 0) notify.success(removed === 1 ? "Provider removed" : `${removed} providers removed`);
+    if (failed > 0) notify.error(failed === 1 ? "1 provider could not be removed" : `${failed} providers could not be removed`);
+    await load();
+    setDeleting(null);
+    setBusy(false);
+  };
+
+  /** `providerIds` narrows a "provider" test; the results come back as one list. */
+  const runTest = async (mode, providerIds = [null]) => {
     if (testing) return;
-    setTesting(providerId || mode);
+    setTesting(providerIds.length === 1 && providerIds[0] ? providerIds[0] : mode);
     try {
-      setTestResults(await requestJson("/api/providers/test-batch", { method: "POST", body: { mode, providerId } }, "Could not run the test"));
+      const results = [];
+      for (const providerId of providerIds) {
+        const batch = await requestJson("/api/providers/test-batch", { method: "POST", body: { mode, providerId } }, "Could not run the test");
+        results.push(...(batch.results || []));
+      }
+      setTestResults({ results, summary: { total: results.length, passed: results.filter((result) => result.valid).length } });
       await load();
     } catch (error) {
       notify.error(error.message);
@@ -175,7 +223,18 @@ export default function ProvidersPage() {
           </div>
         </div>
       ) : loadError && cards.length === 0 ? null : (
-        <ConnectedProviders cards={cards} testingId={testing} testsBusy={Boolean(testing)} onToggle={toggleProvider} onTest={runTest} onAdd={goToCatalogue} />
+        <ConnectedProviders
+          cards={cards}
+          traffic={traffic}
+          testingId={testing}
+          testsBusy={Boolean(testing)}
+          busy={busy}
+          onToggle={toggleProvider}
+          onToggleMany={toggleMany}
+          onTest={(ids) => runTest("provider", ids)}
+          onDelete={setDeleting}
+          onAdd={goToCatalogue}
+        />
       )}
 
       {loading ? null : (
@@ -198,6 +257,27 @@ export default function ProvidersPage() {
             await load();
           }}
           onClose={() => setCustomDialect(null)}
+        />
+      ) : null}
+      {deleting ? (
+        <ConfirmModal
+          isOpen
+          onClose={() => !busy && setDeleting(null)}
+          onConfirm={confirmDelete}
+          loading={busy}
+          title={deleting.length === 1 ? `Remove ${deleting[0].info.name}?` : `Remove ${deleting.length} providers?`}
+          message={
+            <>
+              {deleting.length > 1 ? (
+                <span className="mb-3 block break-words">
+                  <span data-i18n-skip="true" className="font-semibold text-foreground">{deleting.slice(0, NAMES_SHOWN).map((card) => card.info.name).join(", ")}</span>
+                  {deleting.length > NAMES_SHOWN ? <> <span>{`and ${deleting.length - NAMES_SHOWN} more`}</span></> : null}
+                </span>
+              ) : null}
+              <span>Their connections and stored keys are deleted, and model routes stop using them. Past usage stays in Activity. You can&apos;t undo this.</span>
+            </>
+          }
+          confirmText="Remove"
         />
       ) : null}
       <TestResultsModal results={testResults} providerName={providerName} onClose={() => setTestResults(null)} />

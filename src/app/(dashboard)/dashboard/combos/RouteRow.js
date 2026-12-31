@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
 import { Switch } from "@/shared/components/ui/switch";
+import { formatCompact, formatMoney } from "@/shared/components/usageFormat";
 import { TableCell, TableRow } from "@/shared/components/ui/table";
 import { cn } from "@/shared/utils/cn";
 import { MODEL_CAPABILITIES, getEffectiveComboCapabilities, thinkingModeMeta } from "@/shared/utils/comboModelConfig";
@@ -176,6 +177,7 @@ export default function RouteRow({
   brand,
   context,
   saved = {},
+  used,
   defaultStrategy,
   published,
   publishing,
@@ -222,6 +224,7 @@ export default function RouteRow({
           <span>{strategyMeta(strategy).label}</span>
           <span aria-hidden>, </span>
           <RateValue route={route} />
+          {used?.requests > 0 ? <><span aria-hidden>, </span><span>{formatCompact(used.requests)}</span> <span>requests in 24h</span></> : null}
         </p>
       </TableCell>
       <TableCell className="max-w-0 max-md:hidden md:w-full 2xl:w-[30%]">
@@ -241,7 +244,7 @@ export default function RouteRow({
           onThinkingChange={onThinkingChange}
         />
       </TableCell>
-      <TableCell className="max-[1400px]:hidden">
+      <TableCell className="@max-[74rem]:hidden">
         <button type="button" onClick={() => onEdit("behaviour")} title={capabilities.join(", ")} aria-label={`Edit capabilities of ${route.name}`} className={cn(cellButton, "text-sm text-muted-foreground", dim)}>
           {capabilities.length > 0 ? (
             <>
@@ -252,6 +255,11 @@ export default function RouteRow({
             <span>None</span>
           )}
         </button>
+      </TableCell>
+      <TableCell numeric className="text-sm max-md:hidden @max-[56rem]:hidden">
+        <span className={cn(dim, !used?.requests && "text-muted-foreground")} title={used?.requests ? `${formatMoney(used.cost)} in the last 24 hours` : undefined}>
+          {used ? formatCompact(used.requests) : "—"}
+        </span>
       </TableCell>
       <TableCell numeric className="text-sm max-md:hidden">
         {canPrice ? (
@@ -301,6 +309,7 @@ RouteRow.propTypes = {
   brand: PropTypes.object,
   context: PropTypes.object.isRequired,
   saved: PropTypes.object,
+  used: PropTypes.shape({ requests: PropTypes.number, cost: PropTypes.number }),
   defaultStrategy: PropTypes.string,
   published: PropTypes.bool,
   publishing: PropTypes.bool,

@@ -101,6 +101,7 @@ export {
   getUsageByOwner, getUsageFacets, getModelRanking, pruneUsageHistory, USAGE_STATUS_BUCKETS,
   appendRequestLog, getRecentLogs, getRequestLogsPage,
 } from "./repos/usageRepo.js";
+export { getUsageBreakdown } from "./repos/usageBreakdownRepo.js";
 
 // Request details
 export {

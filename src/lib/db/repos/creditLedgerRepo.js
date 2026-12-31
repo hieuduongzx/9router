@@ -18,7 +18,25 @@ function rowToEntry(row) {
   };
 }
 
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+
+/**
+ * The entry id of a change that must happen at most once. It is the primary key, so
+ * SQLite itself refuses a second entry, even from another process.
+ */
+export function creditEntryId(userId, idempotencyKey) {
+  if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    throw new Error("The idempotency key must be 16 to 64 letters, digits, dashes or underscores.");
+  }
+  return `once:${userId}:${idempotencyKey}`;
+}
+
+export function findCreditLedgerEntry(db, id) {
+  return rowToEntry(db.get("SELECT * FROM creditLedger WHERE id = ?", [id]));
+}
+
 export function insertCreditLedgerEntry(db, {
+  id = randomUUID(),
   userId,
   amountCents,
   balanceAfterCents,
@@ -37,7 +55,6 @@ export function insertCreditLedgerEntry(db, {
     throw new Error("balanceAfterCents must be a non-negative integer.");
   }
 
-  const id = randomUUID();
   db.run(
     `INSERT INTO creditLedger(
       id, userId, amountCents, balanceAfterCents, type, source, note, actorUserId, meta, createdAt

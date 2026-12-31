@@ -1,3 +1,5 @@
+import { THEME_LIGHT } from "./landing/viewport";
+
 export default function manifest() {
   return {
     name: "Router2k - Universal AI Gateway",
@@ -5,8 +7,8 @@ export default function manifest() {
     description: "One endpoint for all your AI providers. Manage keys, monitor usage, and scale effortlessly.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    background_color: THEME_LIGHT,
+    theme_color: THEME_LIGHT,
     orientation: "portrait-primary",
     icons: [
       {

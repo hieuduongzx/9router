@@ -248,6 +248,33 @@ describe("dashboard guard public product home", () => {
     expect(response.status).toBe(307);
     expect(response.url.pathname).toBe("/login");
   });
+
+  it.each([
+    ["an account page", "/dashboard/logs?period=7d&status=error", "/dashboard/logs?period=7d&status=error"],
+    ["an administrator page under the user prefix", "/dashboard/providers/anthropic", "/dashboard/providers/anthropic"],
+    ["an admin page", "/admin/users?balance=low", "/admin/users?balance=low"],
+    ["in-app navigation, without Next's marker", "/admin/activity?tab=requests&_rsc=1abc", "/admin/activity?tab=requests"],
+  ])("remembers where a signed-out visitor was going: %s", async (_label, asked, next) => {
+    for (const token of [null, "expired-token"]) {
+      const { url } = await proxy(request(asked, {}, token));
+      expect(url.origin).toBe("http://localhost");
+      expect(url.pathname).toBe("/login");
+      expect([...url.searchParams]).toEqual([["next", next]]);
+    }
+  });
+
+  it("keeps a crafted path inside the next parameter", async () => {
+    const { url } = await proxy(request("/dashboard/logs?next=//evil.example&x=1#y"));
+    expect(url.origin + url.pathname).toBe("http://localhost/login");
+    expect(new URL(url.searchParams.get("next"), "http://localhost").origin).toBe("http://localhost");
+    expect([...url.searchParams.keys()]).toEqual(["next"]);
+  });
+
+  it("sends an account with a temporary password to change it, without a next page", async () => {
+    mocks.getDashboardAccount.mockResolvedValue({ id: "user-1", role: "user", isActive: true, mustChangePassword: true });
+    const { url } = await proxy(request("/dashboard/logs?period=7d", {}, "user-token"));
+    expect(url.pathname + url.search).toBe("/login?mustChange=1");
+  });
 });
 
 describe("dashboard guard local-only access", () => {

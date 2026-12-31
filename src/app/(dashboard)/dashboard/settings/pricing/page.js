@@ -16,6 +16,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortButton, ariaSort } from "@/shared/components/ui/table";
+import { getProviderAlias } from "@/shared/constants/providers";
 import { providerLabel } from "@/shared/utils/providerLabel";
 import { cn } from "@/shared/utils/cn";
 import { notify } from "@/store/notificationStore";
@@ -85,6 +86,7 @@ export default function PricingSettingsPage() {
   const [showAll, setShowAll] = useState(false);
   const [pricing, setPricing] = useState(null);
   const [error, setError] = useState("");
+  const [connected, setConnected] = useState(null); // provider ids with a connection that is on
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("");
   const [scope, setScope] = useState("all");
@@ -108,6 +110,21 @@ export default function PricingSettingsPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    let cancelled = false;
+    requestPricing("/api/providers")
+      .then(({ connections }) => {
+        if (cancelled) return;
+        // Rates are stored under the short alias of a provider or its id.
+        const ids = (connections || []).filter((item) => item.isActive !== false).flatMap(({ provider: id }) => [id, getProviderAlias(id)]);
+        setConnected(new Set(ids));
+      })
+      .catch(() => {}); // only the filter needs it
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const rows = useMemo(() => buildRows(pricing), [pricing]);
   const overrides = useMemo(() => rows.filter((row) => row.override).length, [rows]);
   const providers = useMemo(() => {
@@ -121,7 +138,8 @@ export default function PricingSettingsPage() {
     return rows
       .filter((row) =>
         (!provider || row.provider === provider)
-        && (scope === "all" || row.override)
+        && (scope !== "override" || row.override)
+        && (scope !== "connected" || connected?.has(row.provider))
         && (!needle || `${row.model} ${row.provider} ${row.providerName}`.toLowerCase().includes(needle)))
       .sort((a, b) => {
         const byName = a.model.localeCompare(b.model) || a.providerName.localeCompare(b.providerName);
@@ -132,7 +150,7 @@ export default function PricingSettingsPage() {
         if (left === undefined || right === undefined) return Number(left === undefined) - Number(right === undefined) || byName;
         return sign * (left - right) || byName;
       });
-  }, [rows, provider, scope, needle, sort]);
+  }, [rows, provider, scope, connected, needle, sort]);
 
   const saveRates = async (providerId, model, rates) => {
     // Only this model is sent: a PATCH of the whole table would turn every default into an override.
@@ -227,7 +245,7 @@ export default function PricingSettingsPage() {
                 value={scope}
                 onChange={setScope}
                 size="lg"
-                options={[{ value: "all", label: "All" }, { value: "override", label: "Overrides" }]}
+                options={[{ value: "all", label: "All" }, ...(connected?.size ? [{ value: "connected", label: "Connected" }] : []), { value: "override", label: "Overrides" }]}
               />
             </div>
             <p className="text-sm text-muted-foreground lg:ml-auto" aria-live="polite">

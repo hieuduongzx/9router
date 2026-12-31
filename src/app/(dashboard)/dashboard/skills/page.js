@@ -4,6 +4,7 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 
 import { PageActions, TerminalBlock } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
+import { Icon } from "@/shared/components/ui/icon";
 import {
   SKILLS,
   SKILLS_REPO_URL,
@@ -14,10 +15,13 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 
 const ENTRY = SKILLS.find((skill) => skill.isEntry) || SKILLS[0];
 const CAPABILITIES = SKILLS.filter((skill) => skill !== ENTRY);
+/** One block an agent can read: which link covers what. */
+const ALL_LINKS = CAPABILITIES.map((skill) => `${skill.name}: ${getSkillRawUrl(skill.id)}`).join("\n");
 
 function SkillRow({ skill, copied, onCopy }) {
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
+    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5 sm:px-6">
+      {skill.icon ? <Icon name={skill.icon} aria-hidden className="size-5 shrink-0 text-icon-teal max-sm:hidden" /> : null}
       <div className="min-w-0 flex-1">
         <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-sm font-semibold">{skill.name}</span>
@@ -64,8 +68,16 @@ export default function SkillsPage() {
       </section>
 
       <section aria-labelledby="skills-list-title">
-        <h2 id="skills-list-title" className="text-lg font-semibold">One capability at a time</h2>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">Give the agent only the link it needs.</p>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div>
+            <h2 id="skills-list-title" className="text-lg font-semibold">One capability at a time</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Give the agent only the link it needs.</p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => copy(ALL_LINKS, "all")}>
+            {copied === "all" ? <Check aria-hidden /> : <Copy aria-hidden />}
+            <span>{copied === "all" ? "Copied" : "Copy all links"}</span>
+          </Button>
+        </div>
         <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {CAPABILITIES.map((skill) => (
             <SkillRow key={skill.id} skill={skill} copied={copied === skill.id} onCopy={copy} />

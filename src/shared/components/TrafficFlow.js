@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { CHART_OTHER, CHART_RAMP } from "@/shared/utils/chartTheme";
 import { providerLabel } from "@/shared/utils/providerLabel";
+import { requestListUrl, timeRangeUrl } from "@/shared/utils/requestLinks";
 import { buildTrafficFlow, flowLayout } from "@/shared/utils/trafficFlow";
 
 const METRICS = [
@@ -21,10 +22,8 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 const format = (value, metric) => metric === "cost" ? money.format(value) : value >= 100000 ? compact.format(value) : count.format(value);
 
-export function requestListUrl(system, period, filters) {
-  const params = new URLSearchParams({ tab: system ? "requests" : "details", period, ...filters });
-  return `${system ? "/admin/activity" : "/dashboard/usage"}?${params}`;
-}
+// Pages that show this diagram link to the same lists.
+export { requestListUrl, timeRangeUrl };
 
 function FlowDiagram({ flow, metric, system, period }) {
   const [selected, setSelected] = useState(null);

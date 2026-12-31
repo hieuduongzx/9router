@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { FlaskConical, Network, Trash2, X } from "lucide-react";
+import { FlaskConical, Network, X } from "lucide-react";
 import { ConfirmModal, EditConnectionModal, EmptyState } from "@/shared/components";
+import SelectionBar from "@/shared/components/SelectionBar";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Checkbox } from "@/shared/components/ui/checkbox";
@@ -11,6 +12,7 @@ import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 import { hasLocks } from "../connectionHealth";
 import { AUTO_PING_SETTINGS_KEYS } from "../providerInfo";
 import useNow from "../useNow";
+import { useTraffic } from "../useProviderTraffic";
 import AutoPingScheduleModal from "./AutoPingScheduleModal";
 import BulkProxyModal from "./BulkProxyModal";
 import ConnectionRow from "./ConnectionRow";
@@ -45,12 +47,16 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
   const [deleting, setDeleting] = useState(null);
   const [assigningProxy, setAssigningProxy] = useState(false);
   const [pinging, setPinging] = useState(null);
+  const listRef = useRef(null);
   const tests = useConnectionTests({ onFinished: provider.reload });
   const now = useNow(connections.some(hasLocks));
+  const traffic = useTraffic();
 
   const count = connections.length;
   const selected = connections.filter((connection) => selection.includes(connection.id));
   const canSelect = count > 1;
+  const selectedOn = selected.filter((connection) => connection.isActive !== false).map(({ id }) => id);
+  const selectedOff = selected.filter((connection) => connection.isActive === false).map(({ id }) => id);
   const { autoPing } = settings;
 
   const toggleSelected = (id) =>
@@ -73,7 +79,8 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
   };
 
   return (
-    <section aria-labelledby={`connections-${providerId}`} className="rounded-lg border bg-card">
+    <div className="flex min-w-0 flex-col gap-4">
+    <section ref={listRef} aria-labelledby={`connections-${providerId}`} className="rounded-lg border bg-card">
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 id={`connections-${providerId}`} className="text-base font-semibold">Connections</h2>
@@ -101,24 +108,22 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
             <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-2 sm:px-5">
               <label className="flex cursor-pointer items-center gap-3 text-sm text-muted-foreground">
                 <Checkbox
+                  data-select-all
                   checked={selected.length === count ? true : selected.length > 0 ? "indeterminate" : false}
                   onCheckedChange={() => setSelection(selected.length === count ? [] : connections.map((connection) => connection.id))}
                 />
-                <span>{selected.length > 0 ? `${selected.length} selected` : "Select all"}</span>
+                <span>Select all</span>
               </label>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                {selected.length > 0 ? (
-                  <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleting(selected.map(({ id }) => id))}>
-                    <Trash2 />Delete
+              {selected.length === 0 ? (
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {proxyPools.length > 0 ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setAssigningProxy(true)}><Network />Assign proxy</Button>
+                  ) : null}
+                  <Button type="button" size="sm" variant="ghost" onClick={() => tests.start(connections)} disabled={tests.run?.running}>
+                    <FlaskConical />Test all
                   </Button>
-                ) : null}
-                {proxyPools.length > 0 ? (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setAssigningProxy(true)}><Network />Assign proxy</Button>
-                ) : null}
-                <Button type="button" size="sm" variant="ghost" onClick={() => tests.start(selected.length > 0 ? selected : connections)} disabled={tests.run?.running}>
-                  <FlaskConical />{selected.length > 0 ? "Test selected" : "Test all"}
-                </Button>
-              </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
           <ul className="divide-y border-t">
@@ -132,6 +137,7 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
                 isOAuth={isOAuth}
                 proxyPools={proxyPools}
                 selected={selection.includes(connection.id)}
+                used={traffic ? traffic.byConnection[connection.id] || { requests: 0, cost: 0 } : null}
                 testResult={tests.results[connection.id]}
                 testsBusy={tests.run?.running}
                 autoPing={autoPingFor(connection)}
@@ -189,6 +195,16 @@ export default function ConnectionsSection({ provider, isOAuth, addActions, empt
         confirmText="Delete"
       />
     </section>
+    {selected.length > 0 ? (
+      <SelectionBar count={selected.length} label="Selected connections" listRef={listRef} onClear={() => setSelection([])}>
+        <Button type="button" variant="outline" disabled={tests.run?.running} onClick={() => tests.start(selected)}>Test</Button>
+        {selectedOff.length > 0 ? <Button type="button" variant="outline" onClick={() => provider.setManyActive(selectedOff, true)}>Turn on</Button> : null}
+        {selectedOn.length > 0 ? <Button type="button" variant="outline" onClick={() => provider.setManyActive(selectedOn, false)}>Turn off</Button> : null}
+        {proxyPools.length > 0 ? <Button type="button" variant="outline" onClick={() => setAssigningProxy(true)}>Assign proxy</Button> : null}
+        <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeleting(selected.map(({ id }) => id))}>Delete</Button>
+      </SelectionBar>
+    ) : null}
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleX, TriangleAlert } from "lucide-react";
 import CursorPagination from "./CursorPagination";
@@ -10,11 +11,12 @@ import RequestDetailDrawer, { useRequestDetailDrawer } from "./RequestDetailDraw
 import RequestTableColumnSettings, { useRequestTableColumns } from "./RequestTableColumnSettings";
 import RequestTable from "./RequestTable";
 import Toggle from "./Toggle";
-import UsageFilterBar, { countActiveUsageFilters, useUsageFacets } from "./UsageFilterBar";
+import UsageFilterBar, { countActiveUsageFilters, CUSTOM_PERIOD, usageFiltersToParams, useUsageFacets } from "./UsageFilterBar";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { formatCount } from "./usageFormat";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 
 function toRow(log) {
   return {
@@ -38,7 +40,9 @@ function toRow(log) {
 }
 
 /** Filters the log keeps in the URL, so a filtered view can be linked and reloaded. */
-const URL_FILTER_KEYS = ["userId", "model", "provider", "status"];
+const URL_FILTER_KEYS = ["userId", "apiKeyId", "model", "provider", "status"];
+const URL_RANGE_KEYS = ["startDate", "endDate"];
+const STATUSES = new Set(["success", "error", "rate_limited"]);
 
 /** Keyless rows have no owner; these sentinels let the account filter reach them. */
 const SYSTEM_ACCOUNT_OPTIONS = [
@@ -65,7 +69,34 @@ function useAccountOptions() {
   return options;
 }
 
-export default function RequestLogger({ period = "all", expanded = false, onToggleExpanded }) {
+const readJson = (path, signal) => fetch(path, { cache: "no-store", signal }).then((response) => (response.ok ? response.json() : null));
+
+/**
+ * Usage is counted for every request, but the request itself is only kept while
+ * recording is on and until newer ones push it out. Null until known, and for
+ * custom dates, which have no count.
+ */
+function useRecordedShare(period) {
+  const [share, setShare] = useState(null);
+  useEffect(() => {
+    if (!period) return undefined;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ period });
+    Promise.all([
+      readJson(`/api/usage/system?${query}`, controller.signal),
+      readJson(`/api/usage/request-logs?${query}&pageSize=10`, controller.signal),
+    ])
+      .then(([usage, logs]) => {
+        if (!usage?.summary || !logs?.pagination) return;
+        setShare({ period, counted: Number(usage.summary.requests) || 0, recorded: Number(logs.pagination.totalItems) || 0 });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [period]);
+  return share?.period === period ? share : null;
+}
+
+export default function RequestLogger({ period = "all", startDate = "", endDate = "", expanded = false, onToggleExpanded }) {
   const { columns, visibility } = useRequestTableColumns("activity");
   const visibleColumns = columns.filter((column) => visibility[column.id] !== false);
   const router = useRouter();
@@ -73,12 +104,15 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
   const searchParams = useSearchParams();
   const facets = useUsageFacets({ scope: "system" });
   const accountOptions = useAccountOptions();
+  const shellPath = useShellPath();
+  const hasRange = Boolean(startDate || endDate);
   const filters = useMemo(() => {
-    const next = { period };
+    const next = { period: hasRange ? CUSTOM_PERIOD : period, startDate, endDate };
     for (const key of URL_FILTER_KEYS) next[key] = searchParams.get(key) || "";
+    if (!STATUSES.has(next.status)) next.status = "";
     return next;
-  }, [period, searchParams]);
-  const filterKey = URL_FILTER_KEYS.map((key) => filters[key]).join("|");
+  }, [period, hasRange, startDate, endDate, searchParams]);
+  const filterKey = [...URL_RANGE_KEYS, ...URL_FILTER_KEYS].map((key) => filters[key]).join("|");
   const activeFilterCount = countActiveUsageFilters(filters);
   const [logs, setLogs] = useState([]);
   const [error, setError] = useState("");
@@ -115,7 +149,7 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
 
   const setFilters = useCallback((next) => {
     const params = new URLSearchParams(searchParams.toString());
-    for (const key of URL_FILTER_KEYS) {
+    for (const key of [...URL_RANGE_KEYS, ...URL_FILTER_KEYS]) {
       if (next[key]) params.set(key, next[key]);
       else params.delete(key);
     }
@@ -126,13 +160,10 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
     if (showLoading) setLoading(true);
     try {
       const params = new URLSearchParams({
-        period,
+        ...usageFiltersToParams(filters),
         page: String(page),
         pageSize: String(pageSize),
       });
-      for (const key of URL_FILTER_KEYS) {
-        if (filters[key]) params.set(key, filters[key]);
-      }
       const response = await fetch(`/api/usage/request-logs?${params}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Unable to load request logs");
@@ -150,7 +181,7 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [page, pageSize, period, filters, setPage]);
+  }, [page, pageSize, filters, setPage]);
 
   useEffect(() => {
     const id = setTimeout(fetchLogs, 0);
@@ -177,6 +208,35 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
   }, [autoRefresh, fetchLogs]);
 
   const rows = useMemo(() => logs.map(toRow), [logs]);
+  const share = useRecordedShare(hasRange ? "" : period);
+  // The two are read a moment apart, so a small difference means nothing.
+  const partlyRecorded = share && share.recorded > 0 && share.recorded < share.counted * 0.95;
+  // A key arrives by link only; its name comes with the rows it filters.
+  const keyOptions = useMemo(
+    () => (filters.apiKeyId && logs[0]?.apiKeyName ? [{ value: filters.apiKeyId, label: logs[0].apiKeyName }] : []),
+    [filters.apiKeyId, logs],
+  );
+  const clearFilters = () => setFilters({ startDate, endDate });
+
+  let empty;
+  if (share?.counted && !share.recorded) {
+    empty = {
+      title: "These requests were counted, but not kept",
+      description: "Usage and cost cover every request. The model, account and answer of each one can only be opened while request details are recorded.",
+      action: <Button asChild><Link href={shellPath("/dashboard/settings?section=data")}>Open settings</Link></Button>,
+    };
+  } else if (activeFilterCount) {
+    empty = {
+      title: "No request matches these filters",
+      description: "Clear the filters or pick a longer time range.",
+      action: <Button variant="outline" onClick={clearFilters}>Clear filters</Button>,
+    };
+  } else {
+    empty = {
+      title: "No requests in this period",
+      description: "New requests appear here by themselves. Pick a longer time range to see earlier ones.",
+    };
+  }
 
   return (
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
@@ -201,7 +261,8 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
           onChange={setFilters}
           facets={facets}
           users={accountOptions}
-          fields={["user", "model", "provider", "status"]}
+          apiKeys={keyOptions}
+          fields={["range", "user", ...(filters.apiKeyId ? ["apiKey"] : []), "model", "provider", "status"]}
         />
       </div>
 
@@ -227,13 +288,7 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
           action={<Button variant="outline" onClick={() => fetchLogs()}>Try again</Button>}
         />
       ) : !loading && logs.length === 0 ? (
-        <EmptyState
-          title={activeFilterCount ? "No request matches these filters" : "No requests in this period"}
-          description={activeFilterCount
-            ? "Clear the filters or pick a longer time range."
-            : "Requests appear here as they come in, as long as request logging is on in Settings."}
-          action={activeFilterCount ? <Button variant="outline" onClick={() => setFilters({})}>Clear filters</Button> : null}
-        />
+        <EmptyState {...empty} />
       ) : (
         <RequestTable
           rows={rows}
@@ -245,6 +300,14 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
         />
       )}
 
+      {logs.length > 0 && partlyRecorded ? (
+        <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground sm:px-6">
+          <span>Details are kept for</span>{" "}
+          <span className="font-medium text-foreground">{formatCount(share.recorded)} / {formatCount(share.counted)}</span>{" "}
+          <span>requests in this period, newest first.</span>{" "}
+          <Link href={shellPath("/dashboard/settings?section=data")} className="font-medium text-foreground underline underline-offset-4">Keep more</Link>
+        </p>
+      ) : null}
       {logs.length > 0 ? (
         <CursorPagination
           count={logs.length}
@@ -277,6 +340,8 @@ export default function RequestLogger({ period = "all", expanded = false, onTogg
 
 RequestLogger.propTypes = {
   period: PropTypes.string,
+  startDate: PropTypes.string,
+  endDate: PropTypes.string,
   expanded: PropTypes.bool,
   onToggleExpanded: PropTypes.func,
 };

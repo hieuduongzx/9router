@@ -1,19 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import PropTypes from "prop-types";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { ChevronDown, Coins, Hourglass, RefreshCw, TrendingUp } from "lucide-react";
 
 import Button from "@/shared/components/Button";
 import EmptyState from "@/shared/components/EmptyState";
+import StatTile from "@/shared/components/StatTile";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Badge } from "@/shared/components/ui/badge";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
+import { useShellPath } from "@/shared/hooks/useShellPath";
 import { cn } from "@/shared/utils/cn";
+import { buildMonthSpend } from "@/shared/utils/monthSpend";
+import { normalizeUsageChartPoints } from "@/shared/utils/usageChart";
 import { notify } from "@/store/notificationStore";
 import BalancePanel from "../components/BalancePanel";
-import { DAY_MS, fetchJson, formatCents, formatDateTime } from "../components/format";
+import { DAY_MS, fetchJson, formatCents, formatDateTime, formatUsd } from "../components/format";
 import TopUpPanel, { formatVnd } from "./TopUpPanel";
 
 const PAGE_SIZE = 50;
@@ -81,7 +86,46 @@ function TopupRow({ topup, state, onPay }) {
 }
 TopupRow.propTypes = { topup: PropTypes.object.isRequired, state: PropTypes.string.isRequired, onPay: PropTypes.func };
 
+/** The first of this month as a date-input value, in local time. */
+function monthStart() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+/** Where the balance goes and how long it holds out. `month` comes from `buildMonthSpend`. */
+function SpendStrip({ month, balanceCents, usageHref }) {
+  const days = balanceCents > 0 && month.perDay > 0 ? Math.floor(balanceCents / 100 / month.perDay) : null;
+  let left = "—";
+  if (days > 365) left = "Over a year";
+  else if (days >= 1) left = <>{days} <span>{days === 1 ? "day" : "days"}</span></>;
+  else if (days === 0) left = "Under a day";
+  return (
+    <div className="tile-grid sm:grid-cols-3">
+      <StatTile
+        tint="orange"
+        icon={<Coins aria-hidden className="size-4 shrink-0 text-chip-cost" />}
+        label="Spent this month"
+        value={formatUsd(month.spent)}
+        sub="See the calls behind it"
+        href={`${usageHref}?period=custom&startDate=${monthStart()}`}
+      />
+      <StatTile icon={<TrendingUp aria-hidden className="size-4 shrink-0 text-chart-4" />} label="Daily average" value={formatUsd(month.perDay)} sub="Over the last 7 full days" />
+      <StatTile
+        icon={<Hourglass aria-hidden className="size-4 shrink-0 text-icon-gold" />}
+        label="Balance lasts"
+        value={left}
+        sub={days !== null ? "At that daily average" : balanceCents > 0 ? "No spend in the last week" : "There is no balance to spend"}
+      />
+    </div>
+  );
+}
+SpendStrip.propTypes = { month: PropTypes.object.isRequired, balanceCents: PropTypes.number.isRequired, usageHref: PropTypes.string.isRequired };
+
+const TEXT_LINK = "rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60";
+
 export default function WalletTab({ isAdmin }) {
+  const usageHref = useShellPath()("/dashboard/usage");
+  const [month, setMonth] = useState(null);
   const [wallet, setWallet] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -114,6 +158,15 @@ export default function WalletTab({ isAdmin }) {
     Promise.resolve().then(() => load(controller.signal));
     return () => controller.abort();
   }, [load]);
+
+  // What the balance is being spent on is a help, not the point of the page: it can fail quietly.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJson("/api/usage/chart?period=60d", { signal: controller.signal })
+      .then((chart) => setMonth(buildMonthSpend(normalizeUsageChartPoints(chart))))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   const loadMore = async () => {
     setBusy(true);
@@ -171,6 +224,8 @@ export default function WalletTab({ isAdmin }) {
         <TopUpPanel sepay={wallet.sepay} payment={payment} onPaymentChange={setPayment} onSettled={load} isAdmin={isAdmin} />
       </div>
 
+      {month ? <SpendStrip month={month} balanceCents={wallet.balanceCents} usageHref={usageHref} /> : null}
+
       {open.length ? (
         <section aria-labelledby="open-topups" className="rounded-lg border bg-card px-5 py-4 sm:px-6">
           <h2 id="open-topups" className="text-base font-semibold">Unfinished top-ups</h2>
@@ -207,7 +262,7 @@ export default function WalletTab({ isAdmin }) {
         <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-4 sm:px-6">
           <div>
             <h2 id="wallet-history" className="text-base font-semibold">History</h2>
-            <p className="text-sm text-muted-foreground">Credit added or removed. What your calls cost is under Usage.</p>
+            <p className="text-sm text-muted-foreground"><span>Credit added or removed.</span> <Link href={usageHref} className={TEXT_LINK}>See what your calls cost</Link></p>
           </div>
           <Button variant="ghost" size="icon" onClick={() => load()} disabled={busy} aria-label="Refresh" title="Refresh">
             <RefreshCw className={busy ? "animate-spin" : undefined} />
@@ -254,7 +309,7 @@ export default function WalletTab({ isAdmin }) {
             ) : null}
           </>
         ) : (
-          <EmptyState compact title="No history yet" description="Top-ups and adjustments by the administrator are listed here." />
+          <EmptyState icon="receipt_long" title="No history yet" description="Top-ups and adjustments by the administrator are listed here." className="pt-8" />
         )}
       </section>
     </div>

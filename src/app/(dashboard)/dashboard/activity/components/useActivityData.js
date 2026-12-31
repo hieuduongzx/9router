@@ -19,7 +19,7 @@ async function load(period, signal) {
   const failures = (status) => getJson(`/api/usage/request-logs?${range}&status=${status}&pageSize=${FAILURE_SAMPLE}`, signal);
   const [system, stats, chart, providers, nodes, errors, limited] = await Promise.all([
     getJson(`/api/usage/system?${range}`, signal),
-    getJson(`/api/usage/stats?${range}&scope=system`, signal),
+    getJson(`/api/usage/stats?${range}&scope=system&activityOffset=${-new Date().getTimezoneOffset()}`, signal),
     getJson(`/api/usage/chart?${range}&scope=system`, signal),
     getJson("/api/providers", signal),
     // Only names custom providers; the page is still useful without them.

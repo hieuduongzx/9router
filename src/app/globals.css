@@ -7,15 +7,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
-   Router2k design tokens: black, white and the greys between
+   Router2k design tokens: black, white and light patches of colour
    ------------------------------------------------------------
    Depth comes from four neutral steps, not from colour:
      canvas  the app frame behind the panel
      background  the page panel
      card  a raised or grouped area on the page
      popover  what floats above
-   The rail uses the canvas. Navigation labels and icons are black in light
-   mode and neutral in dark mode. Reserve soft accents for data and content.
+   The rail uses the canvas. Neutrals have no hue, so the page never
+   looks yellow or blue. Colour comes from the data and from the light `tint-*`
+   patches behind figures and content icons. Navigation stays monochrome.
    `live` marks enabled controls, `forecast` marks projections.
 
    Contrast (checked, both modes): foreground, muted-foreground, primary and
@@ -25,10 +26,10 @@
 :root {
   --radius: 0.5rem;
 
-  --canvas: oklch(0.975 0 0);
+  --canvas: oklch(0.985 0 0);
   --background: oklch(1 0 0);
   --foreground: oklch(0.19 0 0);
-  --card: oklch(0.988 0 0);
+  --card: oklch(1 0 0);
   --card-foreground: oklch(0.19 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0 0);
@@ -64,11 +65,11 @@
   --grid-line: oklch(0.9 0 0);
 
   /* Keep fine strokes legible on white. Larger fills use a lighter tint. */
-  --chart-1: oklch(0.618 0.128 253);
-  --chart-2: oklch(0.592 0.1 177);
-  --chart-3: oklch(0.635 0.134 298);
-  --chart-4: oklch(0.635 0.125 48);
-  --chart-5: oklch(0.635 0.133 350);
+  --chart-1: oklch(0.6 0.155 256);
+  --chart-2: oklch(0.67 0.155 48);
+  --chart-3: oklch(0.56 0.155 298);
+  --chart-4: oklch(0.6 0.103 180);
+  --chart-5: oklch(0.74 0.14 88);
   --chart-fill-strength: 64%;
   --chart-success: oklch(0.59 0.115 149);
   --chart-error: oklch(0.636 0.158 22);
@@ -83,6 +84,15 @@
   --chip-images: var(--chart-4);
   --chip-danger: var(--destructive);
   --chip-info: var(--info);
+
+  /* Light patches of colour behind a figure or an icon. Text on them stays in ink. */
+  --tint-blue: oklch(0.968 0.022 252);
+  --tint-orange: oklch(0.968 0.022 46);
+  --tint-violet: oklch(0.968 0.022 300);
+  --tint-teal: oklch(0.968 0.022 182);
+  --tint-pink: oklch(0.968 0.022 355);
+  --tint-green: oklch(0.968 0.022 150);
+  --tint-red: oklch(0.968 0.022 20);
 
   /* Code surface: near-black in both themes. */
   --code: oklch(0.18 0 0);
@@ -135,13 +145,22 @@
   --grid-line: oklch(0.262 0 0);
 
   --chart-1: oklch(0.82 0.094 248);
-  --chart-2: oklch(0.865 0.094 175);
+  --chart-2: oklch(0.83 0.115 58);
   --chart-3: oklch(0.827 0.105 298);
-  --chart-4: oklch(0.853 0.102 55);
-  --chart-5: oklch(0.823 0.11 350);
+  --chart-4: oklch(0.865 0.094 178);
+  --chart-5: oklch(0.89 0.115 98);
   --chart-fill-strength: 100%;
   --chart-success: var(--success);
   --chart-error: var(--destructive);
+
+  /* Light patches of colour behind a figure or an icon. Text on them stays in ink. */
+  --tint-blue: oklch(0.255 0.03 252);
+  --tint-orange: oklch(0.255 0.03 46);
+  --tint-violet: oklch(0.255 0.03 300);
+  --tint-teal: oklch(0.255 0.03 182);
+  --tint-pink: oklch(0.255 0.03 355);
+  --tint-green: oklch(0.255 0.03 150);
+  --tint-red: oklch(0.255 0.03 20);
 
   --code: oklch(0.13 0 0);
 
@@ -225,15 +244,23 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-orange: var(--tint-orange);
+  --color-tint-violet: var(--tint-violet);
+  --color-tint-teal: var(--tint-teal);
+  --color-tint-pink: var(--tint-pink);
+  --color-tint-green: var(--tint-green);
+  --color-tint-red: var(--tint-red);
+
   --color-chart-success: var(--chart-success);
   --color-chart-error: var(--chart-error);
   --color-chart-limit: var(--chart-limit);
 
   /* Content icons only. Navigation inherits its neutral label colour. */
   --color-icon-blue: var(--chart-1);
-  --color-icon-teal: var(--chart-2);
+  --color-icon-teal: var(--chart-4);
   --color-icon-violet: var(--chart-3);
-  --color-icon-orange: var(--chart-4);
+  --color-icon-orange: var(--chart-2);
   --color-icon-gold: var(--forecast);
 
   --color-chip-tokens: var(--chip-tokens);

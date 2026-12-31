@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import PropTypes from "prop-types";
-import { Copy, Ellipsis, Pencil, RefreshCw, RotateCcw, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Copy, Ellipsis, Pencil, RefreshCw, RotateCcw, Trash2, Zap } from "lucide-react";
 
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import Toggle from "@/shared/components/Toggle";
@@ -21,7 +22,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 import { cn } from "@/shared/utils/cn";
 import LimitList from "./LimitList";
-import { accountDetails, isEnabled, lastTestFailed, providerLabel, reportedLimits } from "./accounts";
+import { accountDetails, credentialRefused, isEnabled, lastTestFailed, providerLabel, reportedLimits } from "./accounts";
 import { filterQuotasByVisibility, getHiddenQuotaRows, getQuotaVisibilityKey } from "./utils";
 
 function LimitSkeleton() {
@@ -45,6 +46,7 @@ export default function AccountRow({
   quotaVisibility,
   autoPing,
   credits,
+  providerHref,
   onRefresh,
   onToggle,
   onEdit,
@@ -59,6 +61,7 @@ export default function AccountRow({
   const { provider } = connection;
   const enabled = isEnabled(connection);
   const all = reportedLimits(entry);
+  const refused = credentialRefused(entry, error);
   const shown = filterQuotasByVisibility(provider, all, quotaVisibility);
   const hidden = getHiddenQuotaRows(provider, all, quotaVisibility);
   const hiddenKeys = new Set(hidden.map(getQuotaVisibilityKey));
@@ -79,7 +82,15 @@ export default function AccountRow({
         ) : null}
         {shown.length > 0 ? <LimitList quotas={shown} /> : null}
         {!error && entry?.message ? (
-          <p className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{entry.message}</p>
+          <p className={cn("break-words text-sm [overflow-wrap:anywhere]", refused ? "text-destructive" : "text-muted-foreground")}>{entry.message}</p>
+        ) : null}
+        {refused && !loading ? (
+          // A key is replaced right here; a sign-in is repeated on the provider page.
+          connection.authType === "oauth" ? (
+            <Button asChild size="sm" variant="outline" className="self-start"><Link href={providerHref}>Open provider</Link></Button>
+          ) : (
+            <Button size="sm" variant="outline" className="self-start" onClick={onEdit} disabled={busy}>Replace key</Button>
+          )
         ) : null}
         {credential && !loading && all.length === 0 ? (
           <div className="flex flex-col items-start gap-2 text-sm">
@@ -158,6 +169,12 @@ export default function AccountRow({
               <Pencil aria-hidden className="size-4" />
               <span>Edit account</span>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={providerHref}>
+                <ArrowRight aria-hidden className="size-4" />
+                <span>Open provider</span>
+              </Link>
+            </DropdownMenuItem>
             {autoPing ? (
               <DropdownMenuItem onSelect={onAutoPing}>
                 <Zap aria-hidden className="size-4" />
@@ -221,6 +238,7 @@ AccountRow.propTypes = {
   quotaVisibility: PropTypes.object,
   autoPing: PropTypes.object,
   credits: PropTypes.object,
+  providerHref: PropTypes.string.isRequired,
   onRefresh: PropTypes.func.isRequired,
   onToggle: PropTypes.func.isRequired,
   onEdit: PropTypes.func.isRequired,

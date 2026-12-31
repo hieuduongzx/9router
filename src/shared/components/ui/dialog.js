@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/shared/utils/cn";
+import { useReturnFocus } from "./useReturnFocus";
 
 function Dialog(props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -41,7 +42,8 @@ function DialogOverlay({ className, ...props }) {
  * the previous hand-rolled modal did not do — a keyboard user could tab out of
  * an open dialog into the page behind it.
  */
-function DialogContent({ className, children, showCloseButton = true, ...props }) {
+function DialogContent({ className, children, showCloseButton = true, onOpenAutoFocus, onCloseAutoFocus, ...props }) {
+  const focusProps = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -54,6 +56,7 @@ function DialogContent({ className, children, showCloseButton = true, ...props }
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
         )}
+        {...focusProps}
         {...props}
       >
         {children}

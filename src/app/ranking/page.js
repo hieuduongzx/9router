@@ -1,6 +1,8 @@
 import PublicPage from "@/app/landing/components/PublicPage";
 import RankingBoard from "./RankingBoard";
 
+export { publicViewport as viewport } from "@/app/landing/viewport";
+
 export const metadata = {
   title: "Model ranking | Router2k",
   description: "The models people call most through this gateway, by requests or tokens, from the last hour to all time.",

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
-import UsageFilterBar, { EMPTY_USAGE_FILTERS } from "@/shared/components/UsageFilterBar";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import UsageFilterBar from "@/shared/components/UsageFilterBar";
 import RequestDetailsTab from "../usage/components/RequestDetailsTab";
+import { useUrlFilters } from "../usage/components/useUrlFilters";
 
-const START = { ...EMPTY_USAGE_FILTERS, period: "7d" };
 const FIELDS = ["period", "apiKey", "model", "status"];
 /** Wide enough that a model filter does not lose options when the period gets short. */
 const OPTIONS_PERIOD = "60d";
@@ -14,7 +15,15 @@ const readJson = (path, signal) => fetch(path, { cache: "no-store", signal }).th
 
 /** Every request on the signed-in account's own keys. */
 export default function LogsPage() {
-  const [filters, setFilters] = useState(START);
+  return (
+    <Suspense fallback={<Skeleton className="h-[480px] rounded-lg" />}>
+      <Logs />
+    </Suspense>
+  );
+}
+
+function Logs() {
+  const [filters, setFilters] = useUrlFilters();
   const [stats, setStats] = useState(null);
   const [keys, setKeys] = useState([]);
 

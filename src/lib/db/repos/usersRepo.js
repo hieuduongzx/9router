@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { getAdapter } from "../driver.js";
-import { insertCreditLedgerEntry } from "./creditLedgerRepo.js";
+import { creditEntryId, findCreditLedgerEntry, insertCreditLedgerEntry } from "./creditLedgerRepo.js";
 import { usdCostToCents } from "../../../shared/utils/usageCharge.js";
 
 export { usdCostToCents };
@@ -250,13 +250,20 @@ export async function updateUserAccess(userId, { role, isActive }) {
   return updated;
 }
 
+/**
+ * Adds or deducts credit. With an `idempotencyKey` the change is made once per account
+ * and key: a repeat changes nothing, whatever its amount, and returns the current user
+ * with `alreadyAppliedCents`, the amount of the first call.
+ */
 export async function adjustUserCredit(userId, adjustmentCents, {
   actorUserId = null,
   source = "admin",
   note = null,
   type = null,
   meta = null,
+  idempotencyKey,
 } = {}) {
+  const entryId = idempotencyKey === undefined ? undefined : creditEntryId(userId, idempotencyKey);
   if (!Number.isSafeInteger(adjustmentCents) || adjustmentCents === 0) {
     throw new Error("Credit adjustment must be a non-zero whole number of cents.");
   }
@@ -269,6 +276,12 @@ export async function adjustUserCredit(userId, adjustmentCents, {
   db.transaction(() => {
     const target = rowToUser(db.get("SELECT * FROM users WHERE id = ?", [userId]));
     if (!target) return;
+    // Ahead of the balance check: the first call may have used up what a repeat would deduct.
+    const earlier = entryId ? findCreditLedgerEntry(db, entryId) : null;
+    if (earlier) {
+      updated = { ...publicUser(target), alreadyAppliedCents: earlier.amountCents };
+      return;
+    }
     const nextCreditCents = target.creditCents + adjustmentCents;
     if (nextCreditCents < 0) {
       throw new Error("Credit balance cannot be negative.");
@@ -280,6 +293,7 @@ export async function adjustUserCredit(userId, adjustmentCents, {
       [nextCreditCents, updatedAt, userId]
     );
     insertCreditLedgerEntry(db, {
+      id: entryId,
       userId,
       amountCents: adjustmentCents,
       balanceAfterCents: nextCreditCents,

@@ -6,6 +6,7 @@ import { Toaster } from "@/shared/components/ui/sonner";
 import "@/lib/network/initOutboundProxy"; // Auto-initialize outbound proxy env
 import "@/shared/services/bootstrap"; // Auto-run server startup services
 import { initConsoleLogCapture } from "@/lib/consoleLogBuffer";
+import { THEME_DARK, THEME_LIGHT } from "./landing/viewport";
 import { RuntimeI18nProvider } from "@/i18n/RuntimeI18nProvider";
 
 // Hook console immediately at module load time (server-side only, runs once)
@@ -42,8 +43,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#070707" },
+    { media: "(prefers-color-scheme: light)", color: THEME_LIGHT },
+    { media: "(prefers-color-scheme: dark)", color: THEME_DARK },
   ],
 };
 

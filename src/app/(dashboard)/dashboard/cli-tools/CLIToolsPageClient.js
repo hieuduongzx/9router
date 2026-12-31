@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Search, TriangleAlert } from "lucide-react";
 
-import { SegmentedControl, Skeleton } from "@/shared/components";
+import { EmptyState, SegmentedControl, Skeleton } from "@/shared/components";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -18,6 +18,14 @@ const FILTERS = [
   { value: "all", label: "All" },
   { value: "configured", label: "Connected" },
   { value: "not_configured", label: "Not set up" },
+];
+
+/** Tools a person can act on come first; the ones this machine lacks come last. */
+const GROUPS = [
+  { id: "found", title: "On this machine", states: ["configured", "not_configured"] },
+  { id: "guide", title: "Set up by hand", hint: "Router2k cannot read these, so each page lists the steps.", states: ["guide"] },
+  { id: "unknown", title: "Status unknown", states: ["unknown"] },
+  { id: "missing", title: "Not installed", hint: "You can still copy a ready-made config for another machine.", states: ["missing"] },
 ];
 
 function toolState(tool, status) {
@@ -74,6 +82,12 @@ export default function CLIToolsPageClient() {
       .filter(({ tool, state }) => (filter === "all" || state === filter)
         && (!needle || `${tool.name} ${tool.description}`.toLowerCase().includes(needle)));
   }, [statuses, query, filter]);
+  // States are listed best first, so connected tools lead their group.
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    tools: group.states.flatMap((state) => tools.filter((item) => item.state === state)),
+  })).filter((group) => group.tools.length);
+  const clear = () => { setQuery(""); setFilter("all"); };
 
   return (
     <div className="grid min-w-0 gap-8">
@@ -106,14 +120,32 @@ export default function CLIToolsPageClient() {
               </div>
             ))}
           </div>
-        ) : tools.length ? (
-          <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-            {tools.map(({ id, tool, state }) => (
-              <ToolRow key={id} tool={tool} state={state} href={shellPath(`/dashboard/cli-tools/${id}`)} />
+        ) : groups.length ? (
+          <div className="grid min-w-0 gap-6">
+            {groups.map((group) => (
+              <section key={group.id} aria-labelledby={`cli-group-${group.id}`}>
+                <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+                  <h2 id={`cli-group-${group.id}`} className="text-base font-semibold">{group.title}</h2>
+                  <span className="text-sm tabular-nums text-muted-foreground">{group.tools.length}</span>
+                  {group.hint ? <p className="text-sm text-muted-foreground sm:ml-2">{group.hint}</p> : null}
+                </div>
+                <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+                  {group.tools.map(({ id, tool, state }) => (
+                    <ToolRow key={id} tool={tool} state={state} href={shellPath(`/dashboard/cli-tools/${id}`)} />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         ) : (
-          <p className="rounded-lg border px-6 py-12 text-center text-sm text-muted-foreground">No tool matches. Clear the search or choose another status.</p>
+          <EmptyState
+            className="rounded-lg border bg-card"
+            title={filter === "configured" && !query.trim() ? "No tool is connected yet" : "No tool matches"}
+            description={filter === "configured" && !query.trim()
+              ? "Open a tool, choose an API key and save. It then sends its requests through Router2k."
+              : "Clear the search or choose another status."}
+            action={<Button type="button" variant="outline" onClick={clear}>Show all tools</Button>}
+          />
         )}
         <p className="text-sm text-muted-foreground">Status is read from the machine Router2k runs on.</p>
       </section>

@@ -25,13 +25,32 @@ const NEAR_BOTTOM_PX = 80;
 const ImageStudio = dynamic(() => import("../playground/ImageStudio"));
 const MODES = [
   { value: "chat", label: "Chat", icon: MessageSquare, color: "text-icon-violet" },
-  { value: "image", label: "Create images", icon: ImageIcon, color: "text-icon-orange" },
+  { value: "image", label: "Create images", icon: ImageIcon, color: "text-icon-teal" },
+];
+
+/** First messages that show what a model is like. A click fills the box; nothing is sent or billed. */
+const STARTERS = [
+  {
+    title: "Explain an error",
+    en: "Explain this error in plain words and list the most likely causes, starting with the first one to check:\n\nTypeError: Cannot read properties of undefined (reading 'map')",
+    vi: "Giải thích lỗi này bằng lời dễ hiểu và liệt kê các nguyên nhân hay gặp, bắt đầu từ cái nên kiểm tra trước:\n\nTypeError: Cannot read properties of undefined (reading 'map')",
+  },
+  {
+    title: "Write a function",
+    en: "Write a JavaScript function that groups an array of orders by month and returns the total for each month. Include a short example.",
+    vi: "Viết một hàm JavaScript gom danh sách đơn hàng theo tháng và trả về tổng tiền của từng tháng. Kèm một ví dụ ngắn.",
+  },
+  {
+    title: "Rewrite a message",
+    en: "Rewrite this message so it is friendly and clear, and keep it under 60 words:\n\nThe invoice is late again. Send it today or we stop the work.",
+    vi: "Viết lại tin nhắn này cho thân thiện và rõ ràng, dưới 60 từ:\n\nHóa đơn lại trễ rồi. Gửi trong hôm nay không thì dừng việc.",
+  },
 ];
 
 /** Why a message can't be sent yet, and the page that fixes it. */
 function blocker({ models, keys, shellPath, isAdmin }) {
   if (models.loading || keys.loading) return null;
-  if (models.error || keys.error) return { title: "The chat did not load", description: models.error || keys.error };
+  if (models.error || keys.error) return { title: "The chat did not load", description: models.error || keys.error, failed: true };
   if (models.index.size === 0) {
     if (!isAdmin) return { title: "No model to talk to yet", description: "Models appear here as soon as the administrator publishes one." };
     return { title: "No model to talk to yet", description: "Publish a model route and it can be used here.", label: "Open model routes", href: shellPath("/dashboard/combos") };
@@ -58,6 +77,7 @@ function Playground() {
   const [keyId, setKeyId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
@@ -112,6 +132,7 @@ function Playground() {
       onOpen={(id) => { chat.openSession(id); setHistoryOpen(false); }}
       onNew={startNew}
       onDelete={setDeleting}
+      onDeleteAll={() => { setHistoryOpen(false); setDeletingAll(true); }}
     />
   );
 
@@ -212,7 +233,25 @@ function Playground() {
                 className="flex-1"
                 title={block?.title || "Try a model"}
                 description={block?.description || "Messages go through the gateway like any other request. They use your key, cost credit and show up in Usage."}
-                action={block?.href ? <Button asChild><Link href={block.href}>{block.label}</Link></Button> : null}
+                action={block?.href ? <Button asChild><Link href={block.href}>{block.label}</Link></Button>
+                  : block?.failed ? <Button type="button" variant="outline" onClick={() => window.location.reload()}>Try again</Button>
+                    : chat.model && apiKey ? (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {STARTERS.map((starter) => (
+                          <Button
+                            key={starter.title}
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              chat.setDraft(document.documentElement.lang.startsWith("vi") ? starter.vi : starter.en);
+                              setFocusKey((value) => value + 1);
+                            }}
+                          >
+                            {starter.title}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : null}
               />
             )}
           </div>
@@ -240,6 +279,14 @@ function Playground() {
           title="Delete this chat?"
           message="It is only stored in this browser, so it can't be brought back."
           confirmText="Delete chat"
+        />
+        <ConfirmModal
+          isOpen={deletingAll}
+          onClose={() => setDeletingAll(false)}
+          onConfirm={() => { chat.removeAll(); setDeletingAll(false); }}
+          title="Delete all chats?"
+          message="They are only stored in this browser, so they can't be brought back."
+          confirmText="Delete all chats"
         />
       </div>
     </div>

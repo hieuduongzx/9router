@@ -53,7 +53,8 @@ export function statsTotals(stats, model) {
       completionTokens: stats.totalCompletionTokens || 0,
       cachedTokens: stats.totalCachedTokens || 0,
       totalTokens: (stats.totalPromptTokens || 0) + (stats.totalCompletionTokens || 0),
-      failed: (stats.byStatus?.error || 0) + (stats.byStatus?.rate_limited || 0),
+      failed: stats.byStatus?.error || 0,
+      rateLimited: stats.byStatus?.rate_limited || 0,
     };
   }
   const rows = Object.values(onlyModel(stats.byModel, model));

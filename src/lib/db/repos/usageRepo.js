@@ -77,7 +77,7 @@ const PERIOD_MS = {
 };
 
 /** Chart bucket sizing per period: how many buckets, and the width of each. */
-const CHART_BUCKET_CONFIG = {
+export const CHART_BUCKET_CONFIG = {
   "5m": { bucketMs: 15000, bucketCount: 20 },
   "15m": { bucketMs: 30000, bucketCount: 30 },
   "1h": { bucketMs: 120000, bucketCount: 30 },
@@ -681,7 +681,7 @@ function loadDaysInRange(adapter, maxDays) {
 }
 
 /** Period → ISO cutoff (null = no lower bound / all time). */
-function getPeriodCutoffIso(period) {
+export function getPeriodCutoffIso(period) {
   if (period === "all") return null;
   if (period === "today") {
     const startOfDay = new Date();
@@ -717,7 +717,7 @@ function buildApiKeyClause(apiKeyFilter, { leadingAnd = true, column = "apiKey" 
   return { clause: `${prefix}${column} = ?`, params: [apiKeyFilter] };
 }
 
-function percentileSorted(sorted, p) {
+export function percentileSorted(sorted, p) {
   if (!sorted.length) return null;
   if (sorted.length === 1) return sorted[0];
   const idx = (sorted.length - 1) * p;
@@ -838,7 +838,8 @@ function attachQualityAndUserStats(stats, db, period, apiKeyFilter, apiKeyMap = 
   for (const row of latencyRows) {
     const bucket = normalizeUsageStatus(row.status);
     const ms = Number(row.totalMs);
-    if (!Number.isFinite(ms) || ms < 0) continue;
+    // Records saved without a timing read as 0 and would pull the median down.
+    if (!Number.isFinite(ms) || ms <= 0) continue;
     allLat.push(ms);
     if (bucket === "success") {
       okLat.push(ms);
@@ -1153,7 +1154,7 @@ export async function getUsageStats(period = "all", options = {}) {
         const statsKey = provider ? `${rawModel} (${provider})` : rawModel;
         const providerDisplayName = providerNodeNameMap[provider] || provider;
         if (!stats.byModel[statsKey]) {
-          stats.byModel[statsKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel, provider: providerDisplayName, lastUsed: dateKey };
+          stats.byModel[statsKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel, provider: providerDisplayName, ...(provider && { providerId: provider }), lastUsed: dateKey };
         }
         stats.byModel[statsKey].requests += m.requests || 0;
         stats.byModel[statsKey].promptTokens += m.promptTokens || 0;
@@ -1294,7 +1295,8 @@ export async function getUsageStats(period = "all", options = {}) {
         stats.byModel[modelKey] = {
           requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model,
           provider: providerDisplayName, lastUsed: r.timestamp,
-          ...(stats.activity && !accountView && r.provider && { providerId: r.provider }),
+          // `provider` is a display name; filters and links need the id.
+          ...(!accountView && r.provider && { providerId: r.provider }),
         };
       }
       stats.byModel[modelKey].requests++;

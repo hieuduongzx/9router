@@ -61,6 +61,16 @@ function BulkNotice({ count, children, action, onAction, busy }) {
   );
 }
 
+/** Narrows the list below to the accounts a figure counted. */
+function ShowThese({ count, active, onChange }) {
+  if (!count) return null;
+  return (
+    <Button size="xs" className="-my-1" variant={active ? "default" : "outline"} aria-pressed={active} onClick={() => onChange(!active)}>
+      {active ? "Show all" : "Show them"}
+    </Button>
+  );
+}
+
 /** Which upstream accounts are running out, and when each one comes back. */
 export default function ProviderLimits() {
   const shellPath = useShellPath();
@@ -74,6 +84,7 @@ export default function ProviderLimits() {
   const [accountFilter, setAccountFilter] = useState("all");
   const [sort, setSort] = useState("urgent");
   const [query, setQuery] = useState("");
+  const [only, setOnly] = useState(""); // "low" or "unread" after a click on that figure
   const [showNames, setShowNames] = useState(true);
   const [proxyPools, setProxyPools] = useState([]);
   const [dialog, setDialog] = useState(null); // { kind, connection }
@@ -118,10 +129,15 @@ export default function ProviderLimits() {
   );
   const nameOf = (connection) => identities.get(connection?.id)?.primary || providerLabel(connection?.provider);
 
+  const summary = useMemo(() => summarize(connections, quotaData, errors), [connections, quotaData, errors]);
+  const onlyIds = only === "low" ? summary.lowIds : only === "unread" ? summary.unreadIds : null;
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     // Rows keep the server's order until every quota is in, instead of jumping one by one.
-    const ordered = quota.settled ? sortAccounts(connections, quotaData, sort) : connections;
+    const sorted = quota.settled ? sortAccounts(connections, quotaData, sort) : connections;
+    // Refreshing can empty the set; the whole list is then more use than none.
+    const ordered = onlyIds?.size ? sorted.filter(({ id }) => onlyIds.has(id)) : sorted;
     if (!needle) return ordered;
     return ordered.filter((connection) =>
       [providerLabel(connection.provider), connection.provider, ...(showNames ? [connection.name, connection.email, connection.displayName] : [identities.get(connection.id)?.primary])]
@@ -129,16 +145,16 @@ export default function ProviderLimits() {
         .toLowerCase()
         .includes(needle),
     );
-  }, [connections, quotaData, quota.settled, sort, query, showNames, identities]);
+  }, [connections, quotaData, quota.settled, sort, query, showNames, identities, onlyIds]);
 
-  const summary = useMemo(() => summarize(connections, quotaData, errors), [connections, quotaData, errors]);
   const availability = (connection) => getQuotaAvailability(quotaData[connection.id]?.quotas);
   const emptyIds = visible.filter((connection) => isEnabled(connection) && availability(connection) === "depleted").map(({ id }) => id);
   const backIds = visible.filter((connection) => !isEnabled(connection) && availability(connection) === "available").map(({ id }) => id);
 
-  const filtered = providerFilter !== "all" || accountFilter !== "all" || Boolean(query.trim());
+  const filtered = providerFilter !== "all" || accountFilter !== "all" || Boolean(query.trim()) || Boolean(onlyIds?.size);
   const clearFilters = () => {
     setQuery("");
+    setOnly("");
     setAccountFilter("all");
     setProviderFilter("all");
   };
@@ -176,13 +192,13 @@ export default function ProviderLimits() {
       />
 
       <div className="tile-grid sm:grid-cols-3 sm:divide-x sm:divide-border max-sm:divide-y max-sm:divide-border">
-        <StatTile label="Running low" value={figure(summary.low)} sub={<span>20% or less left on a limit</span>} />
+        <StatTile label="Running low" value={figure(summary.lowIds.size)} sub={<span>20% or less left on a limit</span>} action={waiting ? null : <ShowThese count={summary.lowIds.size} active={only === "low"} onChange={(next) => setOnly(next ? "low" : "")} />} />
         <StatTile
           label="Next reset"
           value={figure(summary.nextReset ? formatResetTime(new Date(summary.nextReset.resetAt).toISOString()) : "None due")}
           sub={summary.nextReset ? <span data-i18n-skip>{`${providerLabel(summary.nextReset.connection.provider)}, ${nameOf(summary.nextReset.connection)}`}</span> : <span>Counts accounts running low</span>}
         />
-        <StatTile label="No figures" value={figure(summary.unread)} sub={<span>Accounts in use that report no limits</span>} />
+        <StatTile label="No figures" value={figure(summary.unreadIds.size)} sub={<span>Accounts in use that report no limits</span>} action={waiting ? null : <ShowThese count={summary.unreadIds.size} active={only === "unread"} onChange={(next) => setOnly(next ? "unread" : "")} />} />
       </div>
 
       {quota.listError ? (
@@ -282,6 +298,7 @@ export default function ProviderLimits() {
                   quotaVisibility={quota.quotaVisibility}
                   autoPing={autoPingSummary(connection, quota.autoPingConfigs)}
                   credits={credits}
+                  providerHref={shellPath(`/dashboard/providers/${encodeURIComponent(connection.provider)}`)}
                   onRefresh={() => quota.refreshOne(connection)}
                   onToggle={(next) => quota.setActive(connection, next)}
                   onEdit={() => setDialog({ kind: "edit", connection: showNames ? connection : concealConnectionIdentity(connection, nameOf(connection)) })}

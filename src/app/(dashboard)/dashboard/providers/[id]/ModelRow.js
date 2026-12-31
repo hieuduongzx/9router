@@ -4,6 +4,7 @@ import PropTypes from "prop-types";
 import { Ban, Check, CircleCheck, CircleX, Copy, Ellipsis, FlaskConical, LoaderCircle, Route, Trash2 } from "lucide-react";
 import { Badge, CapacityBadges } from "@/shared/components";
 import { Button } from "@/shared/components/ui/button";
+import { Checkbox } from "@/shared/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,11 +21,12 @@ function TestMark({ status }) {
 TestMark.propTypes = { status: PropTypes.oneOf(["ok", "error"]) };
 
 /** One model a caller can use. `callName` is what gets copied and typed into a client. */
-export default function ModelRow({ callName, name, caps, isFree, testStatus, testing, copied, onCopy, onTest, onExport, exporting, onDisable, onRemove }) {
+export default function ModelRow({ selected, onSelect, callName, name, caps, isFree, testStatus, testing, copied, onCopy, onTest, onExport, exporting, onDisable, onRemove }) {
   const hasMenu = onExport || onDisable || onRemove;
 
   return (
     <li className="flex min-w-0 items-center gap-3 px-4 py-2 sm:px-5">
+      {onSelect ? <Checkbox checked={selected} onCheckedChange={onSelect} aria-label={`Select ${callName}`} /> : null}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <code className="min-w-0 truncate font-mono text-sm" title={callName}>{callName}</code>
@@ -66,6 +68,8 @@ export default function ModelRow({ callName, name, caps, isFree, testStatus, tes
 }
 
 ModelRow.propTypes = {
+  selected: PropTypes.bool,
+  onSelect: PropTypes.func,
   callName: PropTypes.string.isRequired,
   name: PropTypes.string,
   caps: PropTypes.object,

@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleCheck } from "lucide-react";
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import SegmentedControl from "@/shared/components/SegmentedControl";
+import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
-import { formatAgo, formatCount, formatPercent } from "@/shared/components/usageFormat";
+import { formatAgo, formatCount } from "@/shared/components/usageFormat";
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import { cn } from "@/shared/utils/cn";
 import { failureClusters, requestsHref } from "./activityData";
@@ -17,45 +18,6 @@ const GROUPS = [
   { value: "model", label: "By model" },
   { value: "account", label: "By account" },
 ];
-const OUTCOMES = [
-  { key: "success", label: "Succeeded", bar: "bg-chart-success" },
-  { key: "error", label: "Failed", bar: "bg-chart-error" },
-  { key: "rate_limited", label: "Rate limited", bar: "bg-chart-limit" },
-  { key: "other", label: "Other", bar: "bg-input" },
-];
-
-function OutcomeBar({ byStatus }) {
-  const total = OUTCOMES.reduce((sum, outcome) => sum + (byStatus[outcome.key] || 0), 0);
-  if (!total) return null;
-  const present = OUTCOMES.filter((outcome) => byStatus[outcome.key] > 0);
-  return (
-    <div className="px-5 pb-5 sm:px-6">
-      <div aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
-        {/* A typical 98% success rate would leave failures too thin to see without a floor. */}
-        {present.map((outcome) => (
-          <span key={outcome.key} className={outcome.bar} style={{ flexGrow: byStatus[outcome.key], flexBasis: 0, minWidth: 6 }} />
-        ))}
-      </div>
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {present.map((outcome) => (
-          <div key={outcome.key} className="flex items-center gap-2">
-            <dt className="flex items-center gap-2 text-muted-foreground">
-              <span aria-hidden className={cn("size-2 rounded-full", outcome.bar)} />
-              {outcome.label}
-            </dt>
-            <dd className="font-medium">
-              {formatCount(byStatus[outcome.key])}
-              <span className="ml-1.5 font-normal text-muted-foreground">{formatPercent(byStatus[outcome.key], total)}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-OutcomeBar.propTypes = { byStatus: PropTypes.object.isRequired };
-
 function Row({ href, icon, title, detail, detailTitle, aside }) {
   return (
     <li>
@@ -93,14 +55,11 @@ export default function FailuresCard({ data, accounts }) {
   const down = accounts.filter((account) => account.state === "failing");
   const clusters = useMemo(() => failureClusters(data.failures, groupBy, data.system.users), [data, groupBy]);
   const visible = clusters.slice(0, VISIBLE_ROWS);
-  const largest = visible[0] ? visible[0].failed + visible[0].rateLimited : 0;
-  const activity = shellPath("/dashboard/activity");
+  const largest = visible[0]?.count || 0;
 
   return (
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
       <h2 className="px-5 pb-4 pt-5 text-base font-semibold sm:px-6">What is failing</h2>
-      <OutcomeBar byStatus={byStatus} />
-
       {down.length ? (
         <section className="border-t border-border" aria-labelledby="failing-accounts">
           <h3 id="failing-accounts" className="px-5 pb-1 pt-4 text-sm font-medium text-muted-foreground sm:px-6">Provider accounts</h3>
@@ -126,27 +85,27 @@ export default function FailuresCard({ data, accounts }) {
             <SegmentedControl size="sm" ariaLabel="Group failures" options={GROUPS} value={groupBy} onChange={setGroupBy} />
           </div>
           <ul className="divide-y divide-border">
-            {visible.map((cluster) => {
-              const count = cluster.failed + cluster.rateLimited;
-              return (
-                <Row
-                  key={cluster.key}
-                  href={requestsHref(activity, data.period, { ...cluster.params, status: cluster.failed >= cluster.rateLimited ? "error" : "rate_limited" })}
-                  title={cluster.title}
-                  detail={cluster.detail}
-                  aside={(
-                    <span className="flex items-center gap-4">
-                      <span className="text-muted-foreground max-sm:hidden">{formatAgo(cluster.last)}</span>
-                      <span aria-hidden className="flex h-1.5 w-20 gap-px overflow-hidden rounded-full bg-secondary max-sm:hidden">
-                        <span className="bg-chart-error" style={{ width: `${(cluster.failed / largest) * 100}%` }} />
-                        <span className="bg-chart-limit" style={{ width: `${(cluster.rateLimited / largest) * 100}%` }} />
-                      </span>
-                      <span className="min-w-6 font-semibold">{formatCount(count)}</span>
+            {visible.map((cluster) => (
+              <Row
+                key={cluster.key}
+                href={requestsHref(data.period, cluster.params)}
+                title={cluster.title}
+                detail={cluster.detail}
+                aside={(
+                  <span className="flex items-center gap-4">
+                    <span className="text-muted-foreground max-sm:hidden">{formatAgo(cluster.last)}</span>
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden className={cn("size-2 rounded-full", cluster.rateLimited ? "bg-chart-limit" : "bg-chart-error")} />
+                      <span>{cluster.rateLimited ? "Rate limited" : "Failed"}</span>
                     </span>
-                  )}
-                />
-              );
-            })}
+                    <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-secondary max-sm:hidden">
+                      <span className={cn("block h-full rounded-full", cluster.rateLimited ? "bg-chart-limit" : "bg-chart-error")} style={{ width: `${(cluster.count / largest) * 100}%` }} />
+                    </span>
+                    <span className="min-w-6 font-semibold">{formatCount(cluster.count)}</span>
+                  </span>
+                )}
+              />
+            ))}
           </ul>
           {data.failureTotal > data.failures.length ? (
             <p className="border-t border-border px-5 py-3 text-sm text-muted-foreground sm:px-6">Ranked from the latest failures, up to 100 of each kind.</p>
@@ -154,11 +113,18 @@ export default function FailuresCard({ data, accounts }) {
         </section>
       ) : null}
 
-      {!down.length && !clusters.length ? (
-        <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground sm:px-6">
-          {failed
-            ? "Failures were counted, but no request details were kept. Turn on request logging in Settings to see which model and account they came from."
-            : "No provider account is failing, and no request failed in this period."}
+      {!clusters.length && failed ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4 text-sm sm:px-6">
+          <p className="min-w-0 flex-1 basis-64 text-pretty text-muted-foreground">
+            <span className="font-medium text-foreground">{formatCount(failed)}</span>{" "}
+            <span>requests did not succeed, but their details were not kept. Record request details to see which model and account they came from.</span>
+          </p>
+          <Button asChild variant="outline" size="sm"><Link href={shellPath("/dashboard/settings?section=data")}>Open settings</Link></Button>
+        </div>
+      ) : !clusters.length && !down.length ? (
+        <p className="flex items-center gap-2 border-t border-border px-5 py-5 text-sm sm:px-6">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+          <span>No provider account is failing, and no request failed in this period.</span>
         </p>
       ) : null}
     </Card>

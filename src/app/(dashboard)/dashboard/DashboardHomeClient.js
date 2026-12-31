@@ -68,6 +68,31 @@ function Runway({ balanceCents, perDay, isAdmin }) {
   return <><span>About</span> {days} <span>days at this pace</span></>;
 }
 
+function greetingFor(hour) {
+  if (hour >= 5 && hour < 12) return "Good morning,";
+  if (hour >= 12 && hour < 18) return "Good afternoon,";
+  return "Good evening,";
+}
+
+/** Who is signed in and how today is going, before anything else. */
+function Welcome({ name, today, href }) {
+  const calls = Number(today?.requests) || 0;
+  return (
+    <div>
+      <p className="font-display text-xl leading-7">
+        <span>{greetingFor(new Date().getHours())}</span> <span data-i18n-skip="true">{name}</span>
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {calls ? (
+          <Link href={href} className="touch-target rounded-sm underline decoration-input underline-offset-4 outline-none hover:text-foreground hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/60">
+            <span>{formatCount(calls)}</span> <span>{calls === 1 ? "call today, costing" : "calls today, costing"}</span> <span>{formatUsd(today.cost)}</span>
+          </Link>
+        ) : today ? "No calls yet today." : "Here is how your account is doing."}
+      </p>
+    </div>
+  );
+}
+
 export default function DashboardHomeClient() {
   const shellPath = useShellPath();
   const { account } = useAuthStatus();
@@ -79,6 +104,7 @@ export default function DashboardHomeClient() {
   const [points, setPoints] = useState(null);
   const [keys, setKeys] = useState(null);
   const [wallet, setWallet] = useState(null);
+  const [recentCalls, setRecentCalls] = useState([]);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [guideChoice, setGuideChoice] = useStoredFlag("router2k.home.guide");
@@ -87,11 +113,12 @@ export default function DashboardHomeClient() {
   // Always the signed-in account's own traffic, for administrators too: figures
   // for the whole system belong to /admin, which asks for that scope explicitly.
   const load = useCallback(async (signal) => {
-    const [statsResult, chartResult, keysResult, walletResult] = await Promise.allSettled([
+    const [statsResult, chartResult, keysResult, walletResult, recentResult] = await Promise.allSettled([
       fetchJson(statsUrl("7d"), { signal }),
       fetchJson("/api/usage/chart?period=60d", { signal }),
       fetchJson("/api/keys", { signal }),
       fetchJson("/api/account/wallet?limit=5", { signal }),
+      fetchJson(`/api/usage/request-details?pageSize=${RECENT_SHOWN}`, { signal }),
     ]);
     if (signal?.aborted) return;
     if (statsResult.status === "fulfilled") setStats({ ...statsResult.value, period: "7d" });
@@ -100,7 +127,8 @@ export default function DashboardHomeClient() {
     if (walletResult.status === "fulfilled") {
       setWallet({ balanceCents: Number(walletResult.value.balanceCents) || 0, entries: walletResult.value.entries || [] });
     }
-    setFailed([statsResult, chartResult, keysResult, walletResult].some((result) => result.status === "rejected"));
+    if (recentResult.status === "fulfilled") setRecentCalls(recentResult.value.details || []);
+    setFailed([statsResult, chartResult, keysResult, walletResult, recentResult].some((result) => result.status === "rejected"));
     setLoading(false);
   }, []);
 
@@ -164,12 +192,6 @@ export default function DashboardHomeClient() {
     return [...totals.values()].sort((a, b) => b.cost - a.cost || b.requests - a.requests).slice(0, MODELS_SHOWN);
   }, [stats]);
 
-  // The API returns these in the order they were stored, which is not always by time.
-  const recentCalls = useMemo(
-    () => [...(stats?.recentRequests || [])].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, RECENT_SHOWN),
-    [stats],
-  );
-
   if (loading) return <HomeSkeleton />;
 
   const isAdmin = account?.role === "admin";
@@ -209,6 +231,10 @@ export default function DashboardHomeClient() {
           </Alert>
         ) : null}
 
+        {account?.displayName || account?.user?.username ? (
+          <Welcome name={account.user?.username || account.displayName} today={points?.at(-1)} href={`${logsHref}?period=today`} />
+        ) : null}
+
         <ConnectGuide keys={keys || []} open={guideOpen} onOpenChange={setGuideChoice} onChanged={load} />
 
         {month ? (
@@ -233,11 +259,11 @@ export default function DashboardHomeClient() {
         ) : null}
 
         <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-          <SummaryCard icon={<ChartColumn aria-hidden className="size-4 text-icon-blue" />} title="Usage" hint="Calls this month" value={formatCount(monthCalls)} href={usageHref}>
+          <SummaryCard tint="bg-tint-blue" icon={<ChartColumn aria-hidden className="size-4 text-icon-blue" />} title="Usage" hint="Calls this month" value={formatCount(monthCalls)} href={usageHref}>
             {month?.perDay ? <>{formatUsd(month.perDay)} <span>a day lately</span></> : <span>No spend in the last week</span>}
           </SummaryCard>
           <KeysSummary keys={keys || []} href={keysHref} />
-          <SummaryCard icon={<Wallet aria-hidden className="size-4 text-icon-teal" />} title="Billing" hint="Your balance" value={wallet ? formatCents(wallet.balanceCents) : "—"} href={billingHref}>
+          <SummaryCard tint="bg-tint-orange" icon={<Wallet aria-hidden className="size-4 text-icon-orange" />} title="Billing" hint="Your balance" value={wallet ? formatCents(wallet.balanceCents) : "—"} href={billingHref}>
             {wallet ? <Runway balanceCents={wallet.balanceCents} perDay={month?.perDay || 0} isAdmin={isAdmin} /> : <span>It did not load</span>}
           </SummaryCard>
         </div>
@@ -255,8 +281,8 @@ export default function DashboardHomeClient() {
               </>
             ) : null}
             <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-              <RecentCallsPanel requests={recentCalls} href={logsHref} />
-              <TopModelsPanel models={topModels} href={`${usageHref}?period=${stats?.period || "7d"}`} />
+              <RecentCallsPanel calls={recentCalls} href={logsHref} />
+              <TopModelsPanel models={topModels} href={`${usageHref}?period=${stats?.period || "7d"}`} modelHref={(name) => `${logsHref}?${new URLSearchParams({ period: stats?.period || "7d", model: name })}`} />
             </div>
           </div>
         )}
@@ -265,7 +291,7 @@ export default function DashboardHomeClient() {
       <aside aria-label="Account summary" className="flex min-w-0 flex-col gap-6 max-xl:grid max-xl:items-start max-xl:gap-x-10 max-xl:md:grid-cols-2 xl:[&>section:first-child]:border-t-0 xl:[&>section:first-child]:pt-0">
         {images.models.length ? (
           <Button asChild variant="outline" className="w-full justify-start">
-            <Link href="/dashboard/playground?mode=image"><ImageIcon className="text-icon-orange" /><span>Create images</span><ChevronRight className="ml-auto" /></Link>
+            <Link href="/dashboard/playground?mode=image"><ImageIcon className="text-icon-teal" /><span>Create images</span><ChevronRight className="ml-auto" /></Link>
           </Button>
         ) : null}
         {showSetup ? <SetupSteps steps={steps} onDismiss={() => setSetupDismissed(true)} /> : null}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addActivity, createActivity } from "@/lib/db/helpers/requestActivity.js";
+import { requestListUrl } from "@/shared/utils/requestLinks.js";
 import { buildTrafficFlow, flowLayout } from "@/shared/utils/trafficFlow.js";
 
 describe("local request activity", () => {
@@ -18,7 +19,7 @@ describe("local request activity", () => {
     expect(today.buckets[23]).toEqual({ requests: 1, failed: 0, images: 0 });
   });
 
-  it.each([["5m", 1, 5], ["15m", 1, 15], ["1h", 5, 12], ["6h", 30, 12], ["12h", 30, 24]])(
+  it.each([["5m", 1, 5], ["15m", 1, 15], ["1h", 5, 12], ["6h", 30, 12], ["12h", 30, 24], ["24h", 60, 24]])(
     "keeps the ends of a %s rolling window in range", (period, minutes, length) => {
       const start = "2026-12-27T16:37:01.042Z";
       const activity = createActivity(period, 345, start);
@@ -31,6 +32,33 @@ describe("local request activity", () => {
       expect(activity.buckets.at(-1).requests).toBe(1);
     },
   );
+});
+
+it("never adds the current hour to the same hour yesterday in a 24-hour window", () => {
+  const start = "2026-12-27T16:37:01.042Z";
+  const activity = createActivity("24h", 420, start);
+  addActivity(activity, { timestamp: "2026-12-27T16:50:00Z" }, false);
+  addActivity(activity, { timestamp: "2026-12-28T16:10:00Z" }, false);
+  expect(activity).toMatchObject({ start: Date.parse(start), weekly: false });
+  expect([activity.buckets[0].requests, activity.buckets[23].requests]).toEqual([1, 1]);
+});
+
+describe("request list links", () => {
+  const read = (url) => [url.split("?")[0], Object.fromEntries(new URLSearchParams(url.split("?")[1]))];
+
+  it("opens an account's own calls in Logs, with its filters", () => {
+    expect(read(requestListUrl(false, "24h", { keyId: "key-1", status: "error" })))
+      .toEqual(["/dashboard/logs", { period: "24h", keyId: "key-1", status: "error" }]);
+  });
+
+  it("opens a real account's page and keeps ownerless requests in Activity", () => {
+    expect(read(requestListUrl(true, "7d", { userId: "u 1", model: "m", provider: "p" })))
+      .toEqual(["/admin/users/u%201", { tab: "requests", period: "7d", model: "m", provider: "p" }]);
+    expect(read(requestListUrl(true, "7d", { userId: "__local__" })))
+      .toEqual(["/admin/activity", { tab: "requests", period: "7d", userId: "__local__" }]);
+    expect(read(requestListUrl(true, "7d", { model: "m" })))
+      .toEqual(["/admin/activity", { tab: "requests", period: "7d", model: "m" }]);
+  });
 });
 
 describe("request flow", () => {

@@ -218,19 +218,24 @@ export default function useProviderModels({ providerId, traits, connections, loa
     }
   };
 
-  const removeCustom = async (row) => {
-    try {
-      if (row.source === "custom") {
-        const query = new URLSearchParams({ providerAlias: storageAlias, id: row.id, type: "llm" });
-        await requestJson(`/api/models/custom?${query}`, { method: "DELETE" }, "Could not remove the model");
-        await announceCustomChange();
-      } else {
-        await requestJson(`/api/models/alias?alias=${encodeURIComponent(row.alias)}`, { method: "DELETE" }, "Could not remove the model");
-        await loadAliases();
+  const removeCustom = async (targets) => {
+    let removed = 0;
+    let firstError = "";
+    for (const row of targets) {
+      const url = row.source === "custom"
+        ? `/api/models/custom?${new URLSearchParams({ providerAlias: storageAlias, id: row.id, type: "llm" })}`
+        : `/api/models/alias?alias=${encodeURIComponent(row.alias)}`;
+      try {
+        await requestJson(url, { method: "DELETE" }, "Could not remove the model");
+        removed += 1;
+      } catch (error) {
+        firstError ||= error.message;
       }
-    } catch (error) {
-      notify.error(error.message);
     }
+    if (firstError) notify.error(firstError);
+    if (removed > 1) notify.success(`Removed ${removed} models`);
+    if (targets.some((row) => row.source === "custom")) await announceCustomChange();
+    if (targets.some((row) => row.source !== "custom")) await loadAliases();
   };
 
   const changeDisabled = async (request) => {
@@ -326,8 +331,8 @@ export default function useProviderModels({ providerId, traits, connections, loa
     setTestingIds((previous) => withoutId(previous, id));
   };
 
-  const testAll = async () => {
-    const [first, ...rest] = [...new Set(rows.map((row) => row.id))];
+  const testMany = async (ids) => {
+    const [first, ...rest] = [...new Set(ids)];
     if (!first || !canTest || testingAll || testingIds.size > 0) return;
     setTestingAll(true);
     setTestError("");
@@ -378,7 +383,7 @@ export default function useProviderModels({ providerId, traits, connections, loa
     testingIds,
     testingAll,
     testModel,
-    testAll,
+    testMany,
     exportingIds,
     exportModel,
     canImport: Boolean(activeConnection),

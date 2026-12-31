@@ -1,1 +1,1 @@
-export { default, metadata } from "./landing/page";
+export { default, metadata, viewport } from "./landing/page";

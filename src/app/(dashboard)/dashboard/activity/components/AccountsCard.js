@@ -1,19 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import PropTypes from "prop-types";
 import { Card } from "@/shared/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
-import { formatAgo, formatCompact, formatCount, formatMoney, formatPercent } from "@/shared/components/usageFormat";
-import { useShellPath } from "@/shared/hooks/useShellPath";
+import { formatAgo, formatCompact, formatMoney, formatPercent } from "@/shared/components/usageFormat";
 import { requestsHref } from "./activityData";
+import RequestCount from "./RequestCount";
+import StatisticsButton from "./StatisticsButton";
 
 const tokensOf = (user) => (Number(user.promptTokens) || 0) + (Number(user.completionTokens) || 0);
 
-/** Who is sending traffic. A name opens that account's requests. */
+/** Who is sending traffic. A name opens that account's statistics, its count the requests. */
 export default function AccountsCard({ users, period }) {
-  const shellPath = useShellPath();
-  const base = shellPath("/dashboard/activity");
   const total = users.reduce((sum, user) => sum + tokensOf(user), 0);
   return (
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
@@ -38,9 +36,9 @@ export default function AccountsCard({ users, period }) {
             {users.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="w-full max-w-0">
-                  <Link href={requestsHref(base, period, { userId: user.id })} className="block truncate rounded-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
+                  <StatisticsButton entity={{ type: "user", id: user.id, name: user.username }} period={period} className="block font-medium">
                     {user.username}
-                  </Link>
+                  </StatisticsButton>
                   <span className="block truncate text-sm text-muted-foreground" title={user.apiKeys.join(", ")}>{user.apiKeys.join(", ")}</span>
                 </TableCell>
                 <TableCell numeric className="max-sm:hidden">
@@ -48,7 +46,7 @@ export default function AccountsCard({ users, period }) {
                     <span className="inline-flex items-center gap-1.5 font-medium"><span aria-hidden className="size-2 rounded-full bg-success" />{user.activeRequests}</span>
                   ) : <span className="text-muted-foreground">0</span>}
                 </TableCell>
-                <TableCell numeric>{formatCount(user.requests)}</TableCell>
+                <TableCell numeric><RequestCount value={user.requests} href={requestsHref(period, { userId: user.id })} /></TableCell>
                 <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden">{formatCompact(user.promptTokens)}</TableCell>
                 <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden" title={user.cacheCreationTokens ? `${formatCompact(user.cacheCreationTokens)} written to cache` : undefined}>{formatCompact(user.cachedTokens)}</TableCell>
                 <TableCell numeric className="text-muted-foreground @max-[58rem]:hidden">{formatCompact(user.completionTokens)}</TableCell>

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Ban, Download, Ellipsis, ExternalLink, FlaskConical, Plus, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { ConfirmModal, EmptyState } from "@/shared/components";
+import SelectionBar from "@/shared/components/SelectionBar";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { Button } from "@/shared/components/ui/button";
+import { Checkbox } from "@/shared/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +61,9 @@ export default function ModelsSection({ provider, traits, models }) {
   const [showDisabled, setShowDisabled] = useState(false);
   const [adding, setAdding] = useState(false);
   const [confirmDisableAll, setConfirmDisableAll] = useState(false);
+  const [selection, setSelection] = useState(() => new Set());
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const listRef = useRef(null);
   const { copied, copy } = useCopyToClipboard();
   const { getCaps } = useModelCaps();
 
@@ -67,9 +72,23 @@ export default function ModelsSection({ provider, traits, models }) {
   const matching = needle ? rows.filter((row) => `${row.callName} ${row.name}`.toLowerCase().includes(needle)) : rows;
   const visible = showAll ? matching : matching.slice(0, PAGE_SIZE);
   const testsBusy = models.testingAll || models.testingIds.size > 0;
+  const canSelect = rows.length > 1;
+  // A search hides rows, never the ones already picked, so models from several searches add up.
+  const selected = rows.filter((row) => selection.has(row.key));
+  const selectedBuiltIn = selected.filter((row) => row.source === "builtIn");
+  const selectedCustom = selected.filter((row) => row.source !== "builtIn");
+  const allMatching = matching.length > 0 && matching.every((row) => selection.has(row.key));
+  const clearSelection = () => setSelection(new Set());
+  const toggleSelected = (key) =>
+    setSelection((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   return (
-    <section aria-labelledby={`models-${providerId}`} className="rounded-lg border bg-card">
+    <div className="flex min-w-0 flex-col gap-4">
+    <section ref={listRef} aria-labelledby={`models-${providerId}`} className="rounded-lg border bg-card">
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
         <div>
           <h2 id={`models-${providerId}`} className="text-base font-semibold">Models</h2>
@@ -94,7 +113,7 @@ export default function ModelsSection({ provider, traits, models }) {
               <Button type="button" size="icon-sm" variant="ghost" aria-label="More actions for all models"><Ellipsis /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem disabled={!models.canTest || rows.length === 0 || testsBusy} onSelect={models.testAll}>
+              <DropdownMenuItem disabled={!models.canTest || rows.length === 0 || testsBusy} onSelect={() => models.testMany(rows.map((row) => row.id))}>
                 <FlaskConical />{`Test all ${rows.length} models`}
               </DropdownMenuItem>
               {hasCatalog ? (
@@ -134,9 +153,23 @@ export default function ModelsSection({ provider, traits, models }) {
         <EmptyState compact className="border-t" title="No model matches" action={<Button type="button" size="sm" variant="outline" onClick={() => setQuery("")}>Clear search</Button>} />
       ) : (
         <ul className="divide-y border-t">
+          {canSelect ? (
+            <li className="px-4 py-2.5 sm:px-5">
+              <label className="inline-flex cursor-pointer items-center gap-3 text-sm text-muted-foreground">
+                <Checkbox
+                  data-select-all
+                  checked={allMatching ? true : selected.length > 0 ? "indeterminate" : false}
+                  onCheckedChange={() => setSelection(allMatching ? new Set() : new Set([...selection, ...matching.map((row) => row.key)]))}
+                />
+                <span>{needle ? "Select all matches" : "Select all"}</span>
+              </label>
+            </li>
+          ) : null}
           {visible.map((row) => (
             <ModelRow
               key={row.key}
+              selected={selection.has(row.key)}
+              onSelect={canSelect ? () => toggleSelected(row.key) : undefined}
               callName={row.callName}
               name={row.name}
               caps={getCaps(`${providerId}/${row.id}`)}
@@ -149,7 +182,7 @@ export default function ModelsSection({ provider, traits, models }) {
               onExport={() => models.exportModel(row.id)}
               exporting={models.exportingIds.has(row.id)}
               onDisable={row.source === "builtIn" ? () => models.disable([row.id]) : undefined}
-              onRemove={row.source === "builtIn" ? undefined : () => models.removeCustom(row)}
+              onRemove={row.source === "builtIn" ? undefined : () => models.removeCustom([row])}
             />
           ))}
         </ul>
@@ -224,7 +257,27 @@ export default function ModelsSection({ provider, traits, models }) {
         message="They stop being offered until you enable them again. Custom models stay on."
         confirmText="Disable all"
       />
+      <ConfirmModal
+        isOpen={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        onConfirm={() => { setConfirmRemove(false); clearSelection(); models.removeCustom(selectedCustom); }}
+        title={selectedCustom.length === 1 ? "Remove this model?" : `Remove ${selectedCustom.length} models?`}
+        message="They leave this list and can no longer be called. You can add them again by name."
+        confirmText="Remove"
+      />
     </section>
+    {selected.length > 0 ? (
+      <SelectionBar count={selected.length} label="Selected models" listRef={listRef} onClear={clearSelection}>
+        {models.canTest ? <Button type="button" variant="outline" disabled={testsBusy} onClick={() => models.testMany(selected.map((row) => row.id))}>Test</Button> : null}
+        {selectedBuiltIn.length > 0 ? (
+          <Button type="button" variant="outline" onClick={() => { clearSelection(); models.disable(selectedBuiltIn.map((row) => row.id)); }}>Disable</Button>
+        ) : null}
+        {selectedCustom.length > 0 ? (
+          <Button type="button" variant="outline" className="text-destructive" onClick={() => setConfirmRemove(true)}>Remove</Button>
+        ) : null}
+      </SelectionBar>
+    ) : null}
+    </div>
   );
 }
 

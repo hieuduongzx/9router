@@ -5,13 +5,16 @@ const WEEKLY = new Set(["3d", "7d", "14d", "30d", "60d", "all"]);
 
 // The dashboard sends its current UTC offset. Only aggregate counters cross
 // the wire, at most 7 × 24 cells regardless of how much history is retained.
+// Rolling windows count from their start, so every bar is one stretch of time:
+// by clock hour, a 24-hour window would add the current hour to yesterday's.
 export function createActivity(period, offset, cutoff) {
   const weekly = WEEKLY.has(period);
   const minutes = { "5m": 1, "15m": 1, "1h": 5, "6h": 30, "12h": 30 }[period] || 60;
+  const byClock = weekly || period === "today";
   const length = weekly ? 168 : { "5m": 5, "15m": 15, "1h": 12, "6h": 12 }[period] || 24;
   return {
     offset, weekly, minutes,
-    start: minutes === 60 ? null : Date.parse(cutoff),
+    start: byClock ? null : Date.parse(cutoff),
     buckets: Array.from({ length }, () => ({ requests: 0, failed: 0, images: 0 })),
   };
 }

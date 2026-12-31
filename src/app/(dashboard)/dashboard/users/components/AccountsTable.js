@@ -3,6 +3,7 @@
 import Link from "next/link";
 import PropTypes from "prop-types";
 
+import Avatar from "@/shared/components/Avatar";
 import Badge from "@/shared/components/Badge";
 import { Button } from "@/shared/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSortButton, ariaSort } from "@/shared/components/ui/table";
@@ -12,20 +13,24 @@ import ActionMenu from "./ActionMenu";
 import { COMPACT_FORMAT, COST_FORMAT, NUMBER_FORMAT, balanceState, formatCredit, formatDate, formatDateTime } from "./userFormat";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 
+const FIGURE_LINK = "touch-target rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60";
 
 function Identity({ user, href, isCurrent }) {
   return (
-    <span className="block min-w-0">
-      <span className="flex min-w-0 items-center gap-2">
-        <Link href={href} className="truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
-          {user.username}
-        </Link>
-        {user.role === "admin" ? <Badge size="sm" variant="secondary">Administrator</Badge> : null}
-        {isCurrent ? <Badge size="sm" variant="outline">You</Badge> : null}
-        {user.isActive ? null : <Badge size="sm" variant="error">Suspended</Badge>}
-        {user.mustChangePassword ? <Badge size="sm" variant="warning">Temporary password</Badge> : null}
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar name={user.username} size="sm" className={cn("border border-border", !user.isActive && "opacity-60")} />
+      <span className="block min-w-0">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Link href={href} className="truncate rounded-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60">
+            {user.username}
+          </Link>
+          {user.role === "admin" ? <Badge size="sm" variant="secondary">Administrator</Badge> : null}
+          {isCurrent ? <Badge size="sm" variant="outline">You</Badge> : null}
+          {user.isActive ? null : <Badge size="sm" variant="error">Suspended</Badge>}
+          {user.mustChangePassword ? <Badge size="sm" variant="warning">Temporary password</Badge> : null}
+        </span>
+        <span className="block truncate text-sm text-muted-foreground" title={user.email}>{user.email}</span>
       </span>
-      <span className="block truncate text-sm text-muted-foreground" title={user.email}>{user.email}</span>
     </span>
   );
 }
@@ -40,6 +45,17 @@ function Balance({ user }) {
       ) : null}
     </>
   );
+}
+
+/** A count that opens the requests behind it. */
+function RequestCount({ user, href }) {
+  if (!user.requestsInPeriod) return "0";
+  return <Link href={href} title="Open these requests" className={FIGURE_LINK}>{NUMBER_FORMAT.format(user.requestsInPeriod)}</Link>;
+}
+
+function KeyCount({ user, href }) {
+  if (!user.apiKeyCount) return "0";
+  return <Link href={`${href}?tab=keys`} title="Open the API keys of this account" className={FIGURE_LINK}>{user.apiKeyCount}</Link>;
 }
 
 const lastSeen = (user) => (user.lastUsedAt ? getRelativeTime(user.lastUsedAt) : "Never");
@@ -66,7 +82,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 pr-0">
-              <Checkbox checked={allSelected} onCheckedChange={onToggleAll} aria-label={allSelected ? "Deselect all accounts" : "Select all accounts shown"} />
+              <Checkbox data-select-all checked={allSelected} onCheckedChange={onToggleAll} aria-label={allSelected ? "Deselect all accounts" : "Select all accounts shown"} />
             </TableHead>
             {head("name", "Account")}
             {head("balance", "Balance", { numeric: true })}
@@ -89,13 +105,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
               <TableCell className="w-full min-w-48 max-w-0"><Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} /></TableCell>
               <TableCell numeric><Balance user={user} /></TableCell>
               <TableCell numeric>{COST_FORMAT.format(user.costInPeriod || 0)}</TableCell>
-              <TableCell numeric>
-                {user.requestsInPeriod ? (
-                  <Link href={requestsHref(user.id)} title="Open these requests in Activity" className="rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-[3px] focus-visible:ring-ring/60">
-                    {NUMBER_FORMAT.format(user.requestsInPeriod)}
-                  </Link>
-                ) : "0"}
-              </TableCell>
+              <TableCell numeric><RequestCount user={user} href={requestsHref(user.id)} /></TableCell>
               <TableCell numeric className="@max-[64rem]:hidden">{COMPACT_FORMAT.format(user.tokensInPeriod || 0)}</TableCell>
               <TableCell className="max-w-[11rem] @max-[80rem]:hidden">
                 {user.topModel ? (
@@ -108,7 +118,7 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
                 ) : <span className="text-muted-foreground">—</span>}
               </TableCell>
               <TableCell numeric className="@max-[64rem]:hidden">
-                {user.apiKeyCount}
+                <KeyCount user={user} href={hrefFor(user)} />
                 {user.apiKeyCount !== user.activeApiKeyCount ? <span className="block text-xs text-muted-foreground">{`${user.activeApiKeyCount} active`}</span> : null}
               </TableCell>
               <TableCell title={formatDateTime(user.lastUsedAt)}>{lastSeen(user)}</TableCell>
@@ -126,11 +136,15 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
         </TableBody>
       </Table>
 
+      <label className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-border px-4 text-sm font-medium sm:px-6 @min-[52rem]:hidden">
+        <Checkbox data-select-all checked={allSelected} onCheckedChange={onToggleAll} className="size-5" />
+        <span>{allSelected ? "Deselect all accounts" : "Select all accounts shown"}</span>
+      </label>
       <ul className="divide-y divide-border @min-[52rem]:hidden">
         {users.map((user) => (
-          <li key={user.id} className={cn("flex flex-col gap-3 px-4 py-4 sm:px-6", busyId === user.id && "opacity-60")}>
+          <li key={user.id} className={cn("flex flex-col gap-3 px-4 py-4 sm:px-6", selectedIds.has(user.id) && "bg-accent", busyId === user.id && "opacity-60")}>
             <div className="flex items-start gap-3">
-              <Checkbox checked={selectedIds.has(user.id)} onCheckedChange={() => onToggle(user.id)} aria-label={`Select ${user.username}`} className="mt-0.5 size-5" />
+              <Checkbox checked={selectedIds.has(user.id)} onCheckedChange={() => onToggle(user.id)} aria-label={`Select ${user.username}`} className="mt-1.5 size-5" />
               <div className="min-w-0 flex-1">
                 <Identity user={user} href={hrefFor(user)} isCurrent={user.id === currentUserId} />
               </div>
@@ -147,11 +161,11 @@ export default function AccountsTable({ users, currentUserId, busyId, selectedId
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Requests</dt>
-                <dd className="mt-0.5">{NUMBER_FORMAT.format(user.requestsInPeriod || 0)}</dd>
+                <dd className="mt-0.5"><RequestCount user={user} href={requestsHref(user.id)} /></dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Keys</dt>
-                <dd className="mt-0.5">{user.apiKeyCount}</dd>
+                <dd className="mt-0.5"><KeyCount user={user} href={hrefFor(user)} /></dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-xs text-muted-foreground">Last request</dt>

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { cn } from "@/shared/utils/cn";
 import { CHART_COLORS, chartFill } from "@/shared/utils/chartTheme";
-import { requestListUrl } from "./TrafficFlow";
+import { requestListUrl, timeRangeUrl } from "@/shared/utils/requestLinks";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FILTERS = [
@@ -32,15 +32,39 @@ function Clock({ activity, slot }) {
   return <span className="whitespace-nowrap tabular-nums">{time(slot)}–{time(slot + 1)}</span>;
 }
 
-function ActivityPlot({ activity, metric }) {
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/**
+ * The stretch of time a bar stands for. Rolling windows count from their start and
+ * "today" by clock hour; weekday cells can add up several weeks, so they have no
+ * single range.
+ */
+function slotRange(activity, slot, now) {
+  if (activity.weekly) return null;
+  const width = activity.minutes * MINUTE;
+  let start;
+  if (activity.start != null) start = activity.start + slot * width;
+  else {
+    const offset = activity.offset * MINUTE;
+    const hour = Math.floor((now + offset) / HOUR);
+    start = (hour - ((hour - slot) % 24 + 24) % 24) * HOUR - offset;
+  }
+  return { start, end: start + width - 1 };
+}
+
+function ActivityPlot({ activity, metric, system }) {
   const { buckets, weekly, offset } = activity;
   const color = CHART_COLORS[metric];
   const fill = chartFill(color);
-  const [focus, setFocus] = useState(null);
+  // Pointing previews a bar; a click or the keyboard keeps it, so the link below can be reached.
+  const [hover, setHover] = useState(null);
+  const [picked, setPicked] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
   const top = buckets.reduce((best, entry, i) => entry[metric] > buckets[best][metric] ? i : best, 0);
   const high = buckets[top][metric];
   const total = buckets.reduce((n, entry) => n + entry[metric], 0);
-  const slot = focus ?? top;
+  const slot = hover ?? picked ?? top;
   const columns = weekly ? 24 : buckets.length;
   const template = { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` };
   const offsetMins = Math.abs(offset % 60);
@@ -52,6 +76,7 @@ function ActivityPlot({ activity, metric }) {
     event.currentTarget.querySelector(`[data-slot="${next}"]`)?.focus();
   };
   const selected = buckets[slot];
+  const range = selected.requests ? slotRange(activity, slot, now) : null;
   return (
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1 text-xs text-muted-foreground">
@@ -67,14 +92,15 @@ function ActivityPlot({ activity, metric }) {
           </div>
         ) : null}
         <div className={cn("grid min-w-0 gap-0.5", weekly ? "h-36 grid-rows-7" : "h-32 items-end border-b")}
-          style={template} role="group" aria-label={activity.minutes === 60 ? "Activity by hour" : "Activity by time"} onKeyDown={navigate}>
+          style={template} role="group" aria-label={activity.minutes === 60 ? "Activity by hour" : "Activity by time"} onKeyDown={navigate} onPointerLeave={() => setHover(null)}
+          onFocus={() => setNow(Date.now())}>
           {buckets.map((entry, index) => {
             const value = entry[metric];
             const intensity = high ? Math.sqrt(value / high) : 0;
             return (
               <button key={index} type="button" data-slot={index} tabIndex={index === slot ? 0 : -1}
-                aria-pressed={index === slot} onPointerEnter={(event) => { if (event.pointerType === "mouse") setFocus(index); }}
-                onFocus={() => setFocus(index)} onClick={() => setFocus(index)}
+                aria-pressed={index === slot} onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(index); }}
+                onFocus={() => setPicked(index)} onClick={() => setPicked(index)}
                 className={cn("relative flex h-full min-w-0 items-end rounded-[2px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   slot === index && high > 0 && "ring-1 ring-foreground")}>
                 <span className="sr-only">
@@ -95,20 +121,26 @@ function ActivityPlot({ activity, metric }) {
           {buckets.slice(0, columns).map((_, i) => {
             const at = activity.start == null ? i * 60 : Math.floor(activity.start / 60_000 + offset + i * activity.minutes);
             const text = activity.start == null ? pad(i) : `${pad(Math.floor(at / 60) % 24)}:${pad(at % 60)}`;
-            return i % Math.ceil(columns / (activity.start == null ? 6 : 3)) === 0
+            return i % Math.ceil(columns / (columns === 24 ? 6 : 3)) === 0
               ? <span key={i} style={{ gridColumn: i + 1 }}>{text}</span> : null;
           })}
         </div>
       </div>
-      <div className="mt-3 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" role="status">
+      <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         {high ? (
-          <>
+          <span className="flex flex-wrap items-center gap-x-2" role="status">
             <span>{slot === top ? "Peak" : "Selected"}</span>
             {weekly ? <span>{DAYS[Math.floor(slot / 24)]}</span> : null}
             <Clock activity={activity} slot={slot} />
             <strong className="text-foreground">{count.format(selected[metric])}</strong>
-          </>
-        ) : <span>{metric === "images" ? "No successful image requests in this period" : "No matching requests in this period"}</span>}
+          </span>
+        ) : <span role="status">{metric === "images" ? "No successful image requests in this period" : "No matching requests in this period"}</span>}
+        {high && range ? (
+          <Link className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            href={timeRangeUrl(system, range.start, range.end)}>
+            <span>View all requests at this time</span><ArrowRight aria-hidden className="size-3.5" />
+          </Link>
+        ) : null}
       </div>
     </div>
   );
@@ -169,7 +201,7 @@ export default function RequestActivity({ stats, period, periodLabel, system = f
             </div>
             <SegmentedControl options={FILTERS} value={metric} onChange={setMetric} ariaLabel="Activity type" />
           </div>
-          <ActivityPlot key={`${period}-${metric}`} activity={stats.activity} metric={metric} />
+          <ActivityPlot key={`${period}-${metric}`} activity={stats.activity} metric={metric} system={system} />
         </div>
         <Outcomes byStatus={stats.byStatus} period={period} system={system} />
       </div>

@@ -44,6 +44,18 @@
   administrator's user id)
 
 ## Features
+- **Light patches of colour**: summary figures sit on pale orange, blue, violet and
+  green, on neutral white and black surfaces
+- **Usage statistics in place**: on the admin overview, selecting an account, model or
+  provider opens its spend, requests, tokens, response times, trend and breakdowns,
+  instead of leaving the page. New administrator-only `GET /api/usage/breakdown`
+- **Select several and act**: remove, suspend, reactivate or add credit to several
+  accounts; turn on, pause or delete several API keys; test, turn off or remove several
+  providers, connections and models
+- **Administrators can turn off or delete one key** of an account
+- **Provider pages show traffic**: requests, cost and failures per provider and connection
+- **Logs and Activity filters live in the address**, so a filtered list can be reloaded or
+  linked, and CSV export covers every matching request, up to 5,000
 - **Playground image editing** accepts up to four PNG, JPEG or WebP references
   by upload, paste or drag and drop. Edit a previous result, preview references
   and copy working examples for Images Edits and Chat Completions. Keys,
@@ -193,6 +205,13 @@
   the other way — out of the header and into the foot of the rail
 
 ## Fixes
+- **Credit is never added twice** when the answer to a credit change is lost and retried
+- **Counts open the requests they count**: several links ignored the period, mixed failures
+  with rate limits, or opened an empty list for custom providers
+- **24-hour chart**: each bar is one real hour, not two half hours from different days
+- **Latency** no longer counts requests without a recorded time as 0 ms
+- **Sign-in returns to the page you asked for**
+- **Closing a dialog** returns keyboard focus to what opened it
 - **Translation**: text is translated only after React has taken over every part
   of the page. A slow device could show a hydration error on `/admin/activity`
 - **Vietnamese**: the "Low" thinking level was shown as "running out", and the

@@ -27,6 +27,7 @@ import { cn } from "@/shared/utils/cn";
 import { filterProxyPools, getVisibleProxyPoolSelection, updateProxyPoolSelection } from "@/shared/utils/proxyPoolSelection";
 import { notify } from "@/store/notificationStore";
 
+import PoolAccountsDialog from "./PoolAccountsDialog";
 import { DeployRelayDialog, ImportDialog, PoolFormDialog } from "./PoolDialogs";
 import { maskProxyUrl } from "./proxyUrl";
 import { RELAYS, poolKind } from "./relays";
@@ -60,9 +61,20 @@ function Health({ pool, testing }) {
   );
 }
 
-function PoolRow({ pool, selected, locked, testing, onSelect, onToggle, onTest, onEdit, onDelete }) {
+function PoolRow({ pool, selected, locked, testing, onSelect, onToggle, onTest, onEdit, onDelete, onShowAccounts }) {
   const bound = pool.boundConnectionCount || 0;
   const address = maskProxyUrl(pool.proxyUrl);
+  // The count opens the accounts behind it.
+  const boundCount = bound > 0 ? (
+    <button
+      type="button"
+      onClick={onShowAccounts}
+      aria-label={`Show accounts using ${pool.name}`}
+      className="touch-target rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+    >
+      {bound}
+    </button>
+  ) : <span>0</span>;
   return (
     <TableRow data-state={selected ? "selected" : undefined}>
       <TableCell className="w-10 align-top">
@@ -83,12 +95,12 @@ function PoolRow({ pool, selected, locked, testing, onSelect, onToggle, onTest, 
           </p>
         ) : null}
         {pool.strictProxy ? <p className="text-sm text-muted-foreground">Never connects directly</p> : null}
-        <p className="text-sm text-muted-foreground md:hidden"><span>Accounts:</span> <span>{bound}</span></p>
+        <p className="text-sm text-muted-foreground md:hidden"><span>Accounts:</span> {boundCount}</p>
         <div className="mt-2 text-sm lg:hidden"><Health pool={pool} testing={testing} /></div>
       </TableCell>
       <TableCell className="align-top max-md:hidden">{poolKind(pool.type)}</TableCell>
       <TableCell className="min-w-56 max-w-72 align-top max-lg:hidden"><Health pool={pool} testing={testing} /></TableCell>
-      <TableCell numeric className="align-top max-md:hidden">{bound}</TableCell>
+      <TableCell numeric className="align-top max-md:hidden">{boundCount}</TableCell>
       <TableCell className="py-1.5 align-top">
         <div className="flex h-9 items-center justify-end gap-1">
           <Toggle size="sm" checked={pool.isActive === true} onChange={onToggle} disabled={locked || testing} ariaLabel={`Use ${pool.name}`} title={pool.isActive ? "Turn off" : "Turn on"} />
@@ -144,6 +156,10 @@ export default function ProxyPoolsPage() {
 
   const askDelete = (targets) => {
     const free = targets.filter((pool) => !pool.boundConnectionCount);
+    if (free.length === 0 && targets.length === 1) {
+      setDialog({ kind: "accounts", pool: targets[0] });
+      return;
+    }
     if (free.length === 0) {
       notify.warning("Accounts still use this. Move them to another pool in their settings, then delete it.", "In use by accounts");
       return;
@@ -295,6 +311,7 @@ export default function ProxyPoolsPage() {
                     onTest={() => store.test([pool])}
                     onEdit={() => setDialog({ kind: "form", pool })}
                     onDelete={() => askDelete([pool])}
+                    onShowAccounts={() => setDialog({ kind: "accounts", pool })}
                   />
                 ))}
               </TableBody>
@@ -304,6 +321,7 @@ export default function ProxyPoolsPage() {
       )}
 
       {dialog?.kind === "form" ? <PoolFormDialog pool={dialog.pool} onSave={store.save} onClose={close} /> : null}
+      {dialog?.kind === "accounts" ? <PoolAccountsDialog pool={dialog.pool} onRelease={store.releaseAccounts} onClose={close} /> : null}
       {dialog?.kind === "import" ? <ImportDialog onImport={store.importEntries} onClose={close} /> : null}
       {dialog?.kind === "relay" ? <DeployRelayDialog relay={dialog.relay} onDeploy={store.deploy} onClose={close} /> : null}
       <ConfirmModal

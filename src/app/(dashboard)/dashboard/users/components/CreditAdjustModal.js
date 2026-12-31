@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import PropTypes from "prop-types";
+import { v4 as uuid } from "uuid";
 
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
 import Modal from "@/shared/components/Modal";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import { notify } from "@/store/notificationStore";
-import { patchAccount } from "./accountApi";
-import { formatCredit } from "./userFormat";
+import { adjustCredit, patchAccount } from "./accountApi";
+import { formatCredit, formatSignedCredit, parseCents } from "./userFormat";
 
 const MODES = [
   { value: "add", label: "Add" },
@@ -18,11 +19,6 @@ const MODES = [
 ];
 const SUBMIT = { add: "Add credit", deduct: "Deduct credit", set: "Set balance" };
 
-/** Whole cents, or null when the text isn't a dollar amount with at most two decimals. */
-function parseCents(text) {
-  return /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text) * 100) : null;
-}
-
 /** Adds, deducts or replaces one account's balance. Mount only while open. */
 export default function CreditAdjustModal({ user, onClose, onUpdated, initialMode = "add" }) {
   const [mode, setMode] = useState(initialMode);
@@ -30,6 +26,8 @@ export default function CreditAdjustModal({ user, onClose, onUpdated, initialMod
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Kept for every attempt, so a retry after a lost answer cannot change the balance twice.
+  const [attempt, setAttempt] = useState(() => uuid());
 
   const balance = user.creditCents || 0;
   const cents = parseCents(amount);
@@ -47,8 +45,22 @@ export default function CreditAdjustModal({ user, onClose, onUpdated, initialMod
     setSaving(true);
     setError("");
     try {
-      const change = mode === "set" ? { creditBalanceCents: cents } : { creditAdjustmentCents: mode === "add" ? cents : -cents };
-      onUpdated(await patchAccount(user.id, note.trim() ? { ...change, note: note.trim() } : change));
+      const text = note.trim();
+      if (mode === "set") {
+        onUpdated(await patchAccount(user.id, { creditBalanceCents: cents, ...(text ? { note: text } : {}) }));
+      } else {
+        const change = mode === "add" ? cents : -cents;
+        const { user: updated, alreadyAppliedCents } = await adjustCredit(user.id, { cents: change, note: text, idempotencyKey: attempt });
+        onUpdated(updated);
+        if (alreadyAppliedCents !== undefined && alreadyAppliedCents !== change) {
+          // The first attempt did arrive, and the amount was edited before this one.
+          setAttempt(uuid());
+          setAmount("");
+          setError(`Your earlier attempt went through: ${formatSignedCredit(alreadyAppliedCents)}. Enter only what is still missing.`);
+          setSaving(false);
+          return;
+        }
+      }
       notify.success("Balance updated");
       onClose();
     } catch (failure) {

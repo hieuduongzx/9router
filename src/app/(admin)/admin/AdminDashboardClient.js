@@ -119,7 +119,7 @@ export default function AdminDashboardClient() {
             ) : null}
             {data.stats ? (
               <>
-                <TrafficPanel stats={data.stats} points={data.points} periodLabel={periodLabel} />
+                <TrafficPanel stats={data.stats} points={data.points} period={data.period} periodLabel={periodLabel} />
                 <div className="grid min-w-0 gap-4">
                   <RequestActivity stats={data.stats} system period={data.period} periodLabel={periodLabel} />
                   <TrafficFlow stats={data.stats} system period={data.period} periodLabel={periodLabel} />

@@ -45,6 +45,11 @@ export function formatSignedCredit(creditCents = 0) {
   return amount;
 }
 
+/** Whole cents, or null when the text isn't a dollar amount with at most two decimals. */
+export function parseCents(text) {
+  return /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text) * 100) : null;
+}
+
 /** A balance under this is worth a warning (cents). */
 export const LOW_CREDIT_CENTS = 100;
 
@@ -59,14 +64,10 @@ export function balanceState(user) {
   return cents < LOW_CREDIT_CENTS ? "low" : "";
 }
 
-export function initials(username) {
-  return String(username || "?").trim().charAt(0).toUpperCase() || "?";
-}
-
 /** Keep the first 6 and last 4 characters of an API key readable, mask the rest. */
 export function maskKey(fullKey) {
   if (!fullKey || fullKey.length <= 10) return fullKey || "";
-  return fullKey.slice(0, 6) + "•".repeat(Math.min(fullKey.length - 10, 24)) + fullKey.slice(-4);
+  return fullKey.slice(0, 6) + "•".repeat(Math.min(fullKey.length - 10, 10)) + fullKey.slice(-4);
 }
 
 export function ledgerLabel(entry) {

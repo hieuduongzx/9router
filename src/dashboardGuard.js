@@ -109,6 +109,7 @@ const ADMIN_USAGE_PREFIXES = [
   "/api/usage/stream",
   "/api/usage/history",
   "/api/usage/system",
+  "/api/usage/breakdown",
 ];
 
 const ACCOUNT_SAFE_USAGE_PATHS = new Set([
@@ -377,6 +378,15 @@ async function mustChangePasswordResponse(request) {
   return NextResponse.redirect(new URL("/login?mustChange=1", request.url));
 }
 
+/** To the sign-in page, which returns to the page asked for. It accepts only this app's console paths. */
+function signIn(request) {
+  const asked = new URL(request.url);
+  asked.searchParams.delete("_rsc"); // Next's own marker on in-app navigation
+  const login = new URL("/login", request.url);
+  login.searchParams.set("next", `${asked.pathname}${asked.search}`);
+  return NextResponse.redirect(login);
+}
+
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
 
@@ -446,7 +456,7 @@ export async function proxy(request) {
         return NextResponse.next();
       }
       if (account) return NextResponse.redirect(new URL("/dashboard", request.url));
-      return NextResponse.redirect(new URL("/login", request.url));
+      return signIn(request);
     }
 
     // If login is disabled, retain legacy access to account-safe pages only.
@@ -456,10 +466,10 @@ export async function proxy(request) {
     const token = request.cookies.get("auth_token")?.value;
     if (token) {
       if (await verifyDashboardAuthToken(token)) return NextResponse.next();
-      return NextResponse.redirect(new URL("/login", request.url));
+      return signIn(request);
     }
 
-    return NextResponse.redirect(new URL("/login", request.url));
+    return signIn(request);
   }
 
   // Admin pages need an administrator session whatever `requireLogin` says:
@@ -475,10 +485,10 @@ export async function proxy(request) {
         // Non-admin user trying to access admin routes
         return NextResponse.redirect(new URL("/dashboard", request.url));
       }
-      return NextResponse.redirect(new URL("/login", request.url));
+      return signIn(request);
     }
 
-    return NextResponse.redirect(new URL("/login", request.url));
+    return signIn(request);
   }
 
   // Public product home stays at /. Authenticated users open /dashboard from the nav.

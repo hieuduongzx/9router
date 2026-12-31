@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Download } from "lucide-react";
+import { Download, LoaderCircle } from "lucide-react";
 import CursorPagination from "@/shared/components/CursorPagination";
 import EmptyState from "@/shared/components/EmptyState";
 import RequestDetailDrawer from "@/shared/components/RequestDetailDrawer";
@@ -18,6 +18,11 @@ import { Button } from "@/shared/components/ui/button";
 import { Card } from "@/shared/components/ui/card";
 import { formatCount } from "@/shared/components/usageFormat";
 import { getCachedTokens, getCacheCreationTokens, getInputTokens, getOutputTokens } from "@/shared/utils/requestTokens";
+import { notify } from "@/store/notificationStore";
+
+const EXPORT_PAGE_SIZE = 100;
+/** Newest first, so a cut-off export loses the oldest rows. */
+const EXPORT_LIMIT = 5000;
 
 function toRow(detail) {
   const stream = detail.request?.stream;
@@ -77,6 +82,24 @@ function downloadCsv(details) {
   URL.revokeObjectURL(url);
 }
 
+/** Every request matching `filterParams`, page by page, up to EXPORT_LIMIT. */
+async function fetchAllDetails(filterParams, signal) {
+  // Calls that arrive meanwhile would shift the pages, so the window ends now.
+  const params = new URLSearchParams({ endDate: new Date().toISOString(), ...filterParams, pageSize: String(EXPORT_PAGE_SIZE) });
+  const byId = new Map();
+  let total = 0;
+  for (let page = 1; page <= EXPORT_LIMIT / EXPORT_PAGE_SIZE; page += 1) {
+    params.set("page", String(page));
+    const response = await fetch(`/api/usage/request-details?${params}`, { cache: "no-store", signal });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "The server did not answer");
+    for (const detail of data.details || []) byId.set(detail.id, detail);
+    total = data.pagination?.totalItems || 0;
+    if (!data.pagination?.hasNext) break;
+  }
+  return { details: [...byId.values()], total };
+}
+
 /**
  * The request list for one account, newest first, with details in a drawer.
  *
@@ -116,6 +139,9 @@ export default function RequestDetailsTab({
   const [error, setError] = useState("");
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportRequest = useRef(null);
+  useEffect(() => () => exportRequest.current?.abort(), []);
 
   const filterKey = JSON.stringify([filters.period, filters.startDate, filters.endDate, filters.model, filters.provider, filters.status, filters.apiKeyId, apiKeyId, userId]);
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
@@ -124,18 +150,22 @@ export default function RequestDetailsTab({
     if (pagination.page !== 1) setPagination((previous) => ({ ...previous, page: 1 }));
   }
 
+  // Called when fetching, not at render: a rolling window's start is "now minus N",
+  // so a render-time string would change every render and refetch forever.
+  const filterParams = useCallback(() => ({
+    ...usageFiltersToParams(filters, { periodParam: false }),
+    ...(userId ? { userId } : {}),
+    ...(apiKeyId && apiKeyId !== "all" ? { apiKeyId } : {}),
+  }), [filters, userId, apiKeyId]);
+
   const fetchDetails = useCallback(async (signal) => {
     setLoading(true);
     try {
-      // Converted here, not at render: a rolling window's start is "now minus N",
-      // so a render-time string would change every render and refetch forever.
       const params = new URLSearchParams({
-        ...usageFiltersToParams(filters, { periodParam: false }),
+        ...filterParams(),
         page: String(pagination.page),
         pageSize: String(pagination.pageSize),
       });
-      if (userId) params.set("userId", userId);
-      if (apiKeyId && apiKeyId !== "all") params.set("apiKeyId", apiKeyId);
 
       const response = await fetch(`/api/usage/request-details?${params}`, { cache: "no-store", signal });
       const data = await response.json().catch(() => ({}));
@@ -150,7 +180,7 @@ export default function RequestDetailsTab({
       setError(reason.message || "The server did not answer");
       setLoading(false);
     }
-  }, [pagination.page, pagination.pageSize, filters, userId, apiKeyId]);
+  }, [pagination.page, pagination.pageSize, filterParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -170,6 +200,22 @@ export default function RequestDetailsTab({
     setSelectedDetail(detail);
     setIsDrawerOpen(true);
   };
+  const exportCsv = async () => {
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true);
+    try {
+      const { details: all, total } = await fetchAllDetails(filterParams(), controller.signal);
+      if (controller.signal.aborted) return;
+      downloadCsv(all);
+      if (total > all.length) notify.info(`The file has the newest ${formatCount(all.length)} of ${formatCount(total)} requests. Pick a shorter time range for the rest.`);
+      else notify.success(all.length === 1 ? "1 request exported" : `${formatCount(all.length)} requests exported`);
+    } catch (reason) {
+      if (!controller.signal.aborted) notify.error(reason.message || "The file was not created. Try again.");
+    } finally {
+      if (!controller.signal.aborted) setExporting(false);
+    }
+  };
   const clearFilters = () => setFilters({ ...filters, model: "", provider: "", status: "", apiKeyId: "" });
 
   return (
@@ -184,12 +230,12 @@ export default function RequestDetailsTab({
             <Button
               variant="outline"
               size="sm"
-              disabled={details.length === 0}
-              onClick={() => downloadCsv(details)}
-              title="Download the rows on this page"
+              disabled={exporting || details.length === 0}
+              onClick={exportCsv}
+              title="Download every request that matches the filters"
             >
-              <Download aria-hidden />
-              CSV
+              {exporting ? <LoaderCircle aria-hidden className="animate-spin" /> : <Download aria-hidden />}
+              Export CSV
             </Button>
             <RequestTableColumnSettings table="history" className="max-md:hidden" />
           </div>
@@ -215,7 +261,7 @@ export default function RequestDetailsTab({
           title={activeCount ? "No request matches these filters" : "No requests in this period"}
           description={activeCount
             ? "Clear the filters or pick a longer time range."
-            : "Send a request with one of your keys, or pick a longer time range."}
+            : userId ? "This account sent no requests in the chosen time range." : "Send a request with one of your keys, or pick a longer time range."}
           action={activeCount ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : null}
         />
       ) : (

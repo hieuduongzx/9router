@@ -1,13 +1,13 @@
 ---
 name: Router2k
-description: Vercel-style monochrome console with neutral navigation and pastel data graphics. Dark public pages with mono headlines.
+description: Vercel-style monochrome console with neutral navigation, pastel data graphics and light patches of colour. Dark public pages with mono headlines.
 ---
 
 # Design System: Router2k
 
 ## Overview
 
-Use black, white and neutral greys for the Vercel-style shell, headings and controls. Use soft colour to identify metrics and content actions.
+Use black, white and neutral greys for the Vercel-style shell, headings and controls. Use soft colour to identify metrics and content actions, and light `tint-*` patches so a page of white cards doesn't feel cold. Never tint the page itself: no cream, paper or blue-grey backgrounds.
 
 Two modes:
 
@@ -20,8 +20,9 @@ Two modes:
 2. **Keep navigation monochrome.** The rail and mobile drawer use the same canvas as the page frame. In light mode use black text and icons. In dark mode use white and light grey. Use weight and a neutral highlight for the current page.
 3. **`forecast` (amber)** marks figures that have not happened yet, and the price in the model reel.
 4. **Status colours** (`success`, `warning`, `destructive`, `info`) stay small and next to a word or a legend.
-5. **Use pastel accents for data and content icons.** Requests are sky blue, spend is mint, tokens are lilac and images are peach. Use a dashed peach line for output. On white, use `chartFill` for large bars and retain a stronger stroke for thin marks.
-6. Provider logos keep their own colours on a white chip.
+5. **Use pastel accents for data and content icons.** Requests are blue, spend is orange, tokens are violet, images and output are teal. Use a dashed teal line for output. On white, use `chartFill` for large bars and retain a stronger stroke for thin marks.
+6. **Light patches** (`bg-tint-blue`, `-orange`, `-violet`, `-teal`, `-pink`, `-green`, `-red`) sit behind a selected figure, a summary card or a content icon. The hue matches the metric (spend on orange, requests on blue). Text on them stays `text-foreground` or `text-muted-foreground`. A strip of figures may give each figure its own patch. Never put one behind navigation, tables or whole pages.
+7. Provider logos keep their own colours on a white chip.
 
 ## Tokens (`src/app/globals.css`)
 
@@ -40,6 +41,7 @@ Two modes:
 | On, next step | `bg-live`, `text-live-foreground` |
 | Not yet happened | `text-forecast-foreground`, `bg-forecast` |
 | Rules of the public grid | `border-grid-line` |
+| Light patch of colour | `bg-tint-*` |
 | Content icons | `text-icon-blue`, `text-icon-teal`, `text-icon-violet`, `text-icon-orange`, `text-icon-gold` |
 | Metrics and categories | `CHART_COLORS` for named metrics, `CHART_RAMP` for up to five categories, `CHART_OTHER` for the remainder |
 

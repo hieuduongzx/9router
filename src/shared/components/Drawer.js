@@ -31,7 +31,7 @@ export default function Drawer({
         className={cn("w-full gap-0 overflow-hidden p-0", WIDTHS[width] || WIDTHS.md, className)}
       >
 
-        <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 pr-12">
+        <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 px-5 pr-12 sm:px-6 sm:pr-12">
           <SheetDescription className="sr-only">{title || "Side panel"}</SheetDescription>
           <SheetTitle className={title ? "truncate text-base" : "sr-only"}>
             {title || "Panel"}

@@ -3,10 +3,13 @@ import PropTypes from "prop-types";
 import { AudioLines, Braces, Coins } from "lucide-react";
 
 import { Button } from "@/shared/components/ui/button";
+import GatewayDrawing from "./GatewayDrawing";
 import ModelReel from "./ModelReel";
 import Section, { PUBLIC_BUTTON } from "./Section";
+import StartButton from "./StartButton";
 
-export default function Hero({ models, loading }) {
+export default function Hero({ models, loading, week }) {
+  const empty = !loading && models.length === 0;
   return (
     <Section className="grid items-center gap-12 py-14 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div>
@@ -19,15 +22,15 @@ export default function Hero({ models, loading }) {
           Load credit once and call any published model with a single API key. Each call is charged at that model&rsquo;s listed rate. There is no subscription.
         </p>
         <div className="mt-9 flex flex-wrap gap-2.5">
-          <Button asChild size="lg" className={PUBLIC_BUTTON}><Link href="/login?mode=register">Get started</Link></Button>
-          <Button asChild size="lg" variant="outline" className={PUBLIC_BUTTON}><Link href="#models">See prices</Link></Button>
+          <StartButton />
+          <Button asChild size="lg" variant="outline" className={PUBLIC_BUTTON}>{empty ? <Link href="#connect">Connect a client</Link> : <Link href="#models">See prices</Link>}</Button>
         </div>
       </div>
-      <ModelReel models={models} loading={loading} />
+      <ModelReel models={models} loading={loading} fallback={<GatewayDrawing week={week} />} />
     </Section>
   );
 }
-Hero.propTypes = { models: PropTypes.array.isRequired, loading: PropTypes.bool };
+Hero.propTypes = { models: PropTypes.array.isRequired, loading: PropTypes.bool, week: PropTypes.object.isRequired };
 
 const POINTS = [
   { icon: Coins, color: "text-chip-cost", title: "Pay per call", body: "Your balance goes down by what each call used, rounded up to a cent. When it is empty, calls stop and nothing is owed." },

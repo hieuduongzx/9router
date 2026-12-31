@@ -15,12 +15,12 @@ const alertVariants = cva(
       variant: {
         default: "bg-muted text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive *:data-[slot=alert-description]:text-foreground",
+          "bg-tint-red text-destructive *:data-[slot=alert-description]:text-foreground",
         success:
-          "bg-success/10 text-success *:data-[slot=alert-description]:text-foreground",
+          "bg-tint-green text-success *:data-[slot=alert-description]:text-foreground",
         warning:
-          "bg-warning/10 text-warning *:data-[slot=alert-description]:text-foreground",
-        info: "bg-info/10 text-info *:data-[slot=alert-description]:text-foreground",
+          "bg-tint-orange text-warning *:data-[slot=alert-description]:text-foreground",
+        info: "bg-tint-blue text-info *:data-[slot=alert-description]:text-foreground",
       },
     },
     defaultVariants: { variant: "default" },

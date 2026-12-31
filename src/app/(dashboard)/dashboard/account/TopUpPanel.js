@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import PropTypes from "prop-types";
 import { Check, CircleCheck, Copy, ExternalLink, LoaderCircle } from "lucide-react";
 
@@ -265,11 +266,14 @@ export default function TopUpPanel({ sepay, payment, onPaymentChange, onSettled,
     );
   } else {
     body = (
-      <p className="max-w-[60ch] text-sm text-muted-foreground">
-        {isAdmin
-          ? "Bank transfers are off because the SEPAY_* environment variables are not set on this server. Until then, add credit to an account from Accounts."
-          : "Bank transfers are not set up on this server. Ask the administrator to add credit to your account."}
-      </p>
+      <>
+        <p className="max-w-[60ch] text-sm text-muted-foreground">
+          {isAdmin
+            ? "Bank transfers are off because the SEPAY_* environment variables are not set on this server. Until then, add credit to an account from Accounts."
+            : "Bank transfers are not set up on this server. Ask the administrator to add credit to your account."}
+        </p>
+        {isAdmin ? <UIButton asChild variant="outline" className="mt-4"><Link href="/admin/users">Open Accounts</Link></UIButton> : null}
+      </>
     );
   }
 

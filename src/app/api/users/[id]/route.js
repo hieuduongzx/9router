@@ -37,6 +37,9 @@ export async function PATCH(request, { params }) {
     if (hasCreditBalance && !Number.isSafeInteger(body.creditBalanceCents)) {
       return NextResponse.json({ error: "creditBalanceCents must be a whole number" }, { status: 400 });
     }
+    if (body.idempotencyKey !== undefined && !hasCreditAdjustment) {
+      return NextResponse.json({ error: "idempotencyKey only applies to a credit adjustment" }, { status: 400 });
+    }
     const hasProfile = body.username !== undefined || body.email !== undefined;
     if (hasCreditAdjustment && hasCreditBalance) {
       return NextResponse.json({ error: "Choose either a credit adjustment or an exact balance" }, { status: 400 });
@@ -74,12 +77,15 @@ export async function PATCH(request, { params }) {
         actorUserId: admin.id,
         source: "admin_dashboard",
         note: body.note || (body.creditAdjustmentCents > 0 ? "Top-up from Accounts" : "Deduction from Accounts"),
+        idempotencyKey: body.idempotencyKey,
       });
     } else {
       user = await updateUserAccess(id, update);
     }
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
-    return NextResponse.json({ user });
+    // Set when this repeats a credit change that was already made.
+    const { alreadyAppliedCents, ...current } = user;
+    return NextResponse.json({ user: current, ...(alreadyAppliedCents === undefined ? {} : { alreadyAppliedCents }) });
   } catch (error) {
     return NextResponse.json({ error: error.message || "Unable to update account" }, { status: 400 });
   }

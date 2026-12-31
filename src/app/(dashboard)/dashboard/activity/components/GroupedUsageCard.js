@@ -19,14 +19,21 @@ import {
 import { formatAgo, formatCompact, formatCount, formatMoney, formatPercent } from "@/shared/components/usageFormat";
 import { buildUsageGroups } from "@/shared/utils/usageGrouping";
 import { cn } from "@/shared/utils/cn";
+import { requestsHref } from "./activityData";
+import RequestCount from "./RequestCount";
+import StatisticsButton from "./StatisticsButton";
 
 const VISIBLE_ROWS = 8;
 
-/** What each grouping reads from the stats payload, and what its expanded rows are called. */
+/**
+ * What each grouping reads from the stats payload, and what its expanded rows are called.
+ * `filter` turns a row into request filters. The list has no filter for a provider account
+ * or an endpoint, so those counts stay plain instead of opening somebody else's requests.
+ */
 const DIMENSIONS = {
-  model: { label: "Model", source: "byModel", keyField: "rawModel", detail: (item) => item.provider },
+  model: { label: "Model", source: "byModel", keyField: "rawModel", detail: (item) => item.provider, filter: (item) => ({ model: item.rawModel }), itemFilter: (item) => item.providerId && { model: item.rawModel, provider: item.providerId }, itemEntity: (item) => ({ type: "model", id: item.rawModel || "", provider: item.providerId || "", name: item.rawModel || "Unknown" }) },
   account: { label: "Provider account", source: "byAccount", keyField: "accountName", detail: (item) => `${item.rawModel} · ${item.provider}` },
-  apiKey: { label: "API key", source: "byApiKey", keyField: "keyName", detail: (item) => `${item.rawModel} · ${item.provider}` },
+  apiKey: { label: "API key", source: "byApiKey", keyField: "keyName", detail: (item) => `${item.rawModel} · ${item.provider}`, filter: (item) => (item.apiKeyMasked ? item.keyId && { apiKeyId: item.keyId } : { userId: "__local__" }) },
   endpoint: { label: "Endpoint", source: "byEndpoint", keyField: "endpoint", detail: (item) => `${item.rawModel} · ${item.provider}` },
 };
 
@@ -41,12 +48,13 @@ const COLUMNS = [
 ];
 
 /** Ranked usage with one grouping at a time; each row opens to show what it is made of. */
-export default function GroupedUsageCard({ stats }) {
+export default function GroupedUsageCard({ stats, period }) {
   const [dimension, setDimension] = useState("model");
   const [sort, setSort] = useState({ by: "cost", order: "desc" });
   const [open, setOpen] = useState(() => new Set());
   const [showAll, setShowAll] = useState(false);
-  const { source, keyField, detail, label } = DIMENSIONS[dimension];
+  const { source, keyField, detail, label, filter, itemFilter, itemEntity } = DIMENSIONS[dimension];
+  const hrefFor = (params) => (params ? requestsHref(period, params) : "");
 
   const groups = useMemo(
     () => buildUsageGroups(stats?.[source], {}, sort.by === "name" ? keyField : sort.by, sort.order, keyField),
@@ -118,14 +126,24 @@ export default function GroupedUsageCard({ stats }) {
                       </button>
                     </TableCell>
                     {COLUMNS.map((column) => (
-                      <TableCell key={column.field} numeric className={cn("py-1.5", column.className)}>{column.format(group.summary[column.field])}</TableCell>
+                      <TableCell key={column.field} numeric className={cn("py-1.5", column.className)}>
+                        {column.field === "requests"
+                          ? <RequestCount value={group.summary.requests} href={hrefFor(filter?.(group.items[0]))} />
+                          : column.format(group.summary[column.field])}
+                      </TableCell>
                     ))}
                   </TableRow>
                   {expanded ? group.items.map((item) => (
                     <TableRow key={item.key} className="bg-muted/60 text-sm text-muted-foreground">
-                      <TableCell className="w-full max-w-0 truncate py-2 !pl-11 sm:!pl-12" title={detail(item)}>{detail(item)}</TableCell>
+                      <TableCell className="w-full max-w-0 truncate py-2 !pl-11 sm:!pl-12" title={detail(item)}>
+                        {itemEntity ? <StatisticsButton entity={itemEntity(item)} period={period}>{detail(item)}</StatisticsButton> : detail(item)}
+                      </TableCell>
                       {COLUMNS.map((column) => (
-                        <TableCell key={column.field} numeric className={cn("py-2", column.className, "font-normal")}>{column.format(item[column.field])}</TableCell>
+                        <TableCell key={column.field} numeric className={cn("py-2", column.className, "font-normal")}>
+                          {column.field === "requests"
+                            ? <RequestCount value={item.requests} href={hrefFor(itemFilter?.(item))} />
+                            : column.format(item[column.field])}
+                        </TableCell>
                       ))}
                     </TableRow>
                   )) : null}
@@ -146,4 +164,4 @@ export default function GroupedUsageCard({ stats }) {
   );
 }
 
-GroupedUsageCard.propTypes = { stats: PropTypes.object };
+GroupedUsageCard.propTypes = { stats: PropTypes.object, period: PropTypes.string.isRequired };

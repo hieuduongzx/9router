@@ -30,6 +30,20 @@ const STEPS = [
   { id: 7, label: "Client response", file: "7_res_client.txt", lang: "text", desc: "What the client received" },
 ];
 
+/** A small Claude request with a tool: the parts that change most on the way to another format. */
+const EXAMPLE_REQUEST = JSON.stringify({
+  model: "openai/gpt-5.5",
+  max_tokens: 256,
+  stream: true,
+  system: "You are a concise assistant.",
+  messages: [{ role: "user", content: [{ type: "text", text: "What is the weather in Hanoi?" }] }],
+  tools: [{
+    name: "get_weather",
+    description: "Current weather for a city",
+    input_schema: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+  }],
+}, null, 2);
+
 const EDITOR_OPTIONS = {
   minimap: { enabled: false },
   fontSize: 13,
@@ -98,7 +112,9 @@ export default function TranslatorPage() {
     const raw = contents[1];
     const body = JSON.parse(raw);
     saveFile("1_req_client.json", raw);
-    saveFile("2_req_source.json", JSON.stringify({ timestamp: new Date().toISOString(), headers: {}, body: body.body || body }, null, 2));
+    const source = JSON.stringify({ timestamp: new Date().toISOString(), headers: {}, body: body.body || body }, null, 2);
+    saveFile("2_req_source.json", source);
+    setContent(2, source);
     // A pasted request was never loaded from a file, so detect its provider here too.
     await detectMeta(raw);
     const result = await translate(2, body);
@@ -158,7 +174,7 @@ export default function TranslatorPage() {
   return (
     <div className="grid min-w-0 gap-6">
       <p className="max-w-[75ch] text-sm text-muted-foreground">
-        Paste a request in step 1, or load the last one recorded, then follow it through each conversion. You can edit any step before moving on.
+        Paste a request in step 1, load the last one recorded or start from the example, then follow it through each conversion. You can edit any step before moving on.
       </p>
 
       {meta ? (
@@ -212,7 +228,7 @@ export default function TranslatorPage() {
                   ) : null}
                   <div className="overflow-hidden rounded-lg border">
                     <Editor
-                      height="400px"
+                      height={content ? "400px" : "200px"}
                       language={step.lang === "json" ? "json" : "plaintext"}
                       value={content}
                       onChange={(value) => setContent(step.id, value || "")}
@@ -235,6 +251,9 @@ export default function TranslatorPage() {
                       {busy === `load-${step.id}` ? <Loader2 aria-hidden className="animate-spin" /> : null}
                       <span>Load last recorded</span>
                     </Button>
+                    {step.id === 1 && !content ? (
+                      <Button type="button" variant="outline" onClick={() => setContent(1, EXAMPLE_REQUEST)} disabled={Boolean(busy)}>Use an example</Button>
+                    ) : null}
                     {step.lang === "json" ? (
                       <Button type="button" variant="ghost" onClick={() => handleFormat(step.id)} disabled={!content.trim() || Boolean(busy)}>Format</Button>
                     ) : null}

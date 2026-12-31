@@ -15,6 +15,7 @@ import UsageFilterBar, { CUSTOM_PERIOD, EMPTY_USAGE_FILTERS } from "./UsageFilte
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
+import { cn } from "@/shared/utils/cn";
 import { formatCompact, formatCount, formatMoney, formatPercent } from "./usageFormat";
 
 // Recharts stays out of the first bundle.
@@ -45,36 +46,59 @@ function useBreakdownSort() {
   return { sortBy, sortOrder, onSort };
 }
 
-function Totals({ totals, system }) {
-  const { promptTokens, completionTokens, cachedTokens, failed } = totals;
+/** How many calls went wrong, each count opening the calls behind it. */
+function Problems({ failed, rateLimited, hrefFor }) {
+  const groups = [
+    { status: "error", count: failed, label: "failed", className: "text-destructive" },
+    { status: "rate_limited", count: rateLimited, label: "rate limited", className: "text-warning" },
+  ].filter((group) => group.count > 0);
+  if (!groups.length) return "None failed";
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {groups.map(({ status, count, label, className }) => {
+        const text = <><span>{formatCount(count)}</span> <span>{label}</span></>;
+        return hrefFor ? (
+          <Link key={status} href={hrefFor(status)} className={cn("touch-target relative rounded-sm font-medium underline decoration-current/40 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/60", className)}>{text}</Link>
+        ) : <span key={status}>{text}</span>;
+      })}
+    </span>
+  );
+}
+
+Problems.propTypes = { failed: PropTypes.number, rateLimited: PropTypes.number, hrefFor: PropTypes.func };
+
+function Totals({ totals, system, failuresHref }) {
+  const { promptTokens, completionTokens, cachedTokens, failed, rateLimited } = totals;
   const hasSplit = promptTokens !== undefined;
   return (
     <div className="tile-grid grid-cols-2 lg:grid-cols-4">
-      <StatTile icon={<Coins aria-hidden className="size-4 shrink-0 text-chip-cost" />} label="Cost" value={formatMoney(totals.cost)} sub={system ? "At listed rates" : "Each call rounds up to the cent"} />
+      <StatTile tint="orange" icon={<Coins aria-hidden className="size-4 shrink-0 text-chip-cost" />} label="Cost" value={formatMoney(totals.cost)} sub={system ? "At listed rates" : "Each call rounds up to the cent"} />
       <StatTile
+        tint="blue"
         icon={<ChartColumn aria-hidden className="size-4 shrink-0 text-chip-requests" />}
         label="Requests"
         value={formatCount(totals.requests)}
-        sub={failed === undefined ? undefined : failed > 0 ? <><span>{formatCount(failed)}</span> <span>failed or rate limited</span></> : "None failed"}
+        sub={failed === undefined ? undefined : <Problems failed={failed} rateLimited={rateLimited} hrefFor={failuresHref} />}
       />
       {hasSplit ? (
         <>
           <StatTile
+            tint="violet"
             icon={<ArrowDownLeft aria-hidden className="size-4 shrink-0 text-chip-tokens" />}
             label="Input tokens"
             value={formatCompact(promptTokens)}
             sub={cachedTokens === undefined ? undefined : <><span>{formatPercent(cachedTokens, promptTokens)}</span> <span>read from cache</span></>}
           />
-          <StatTile icon={<ArrowUpRight aria-hidden className="size-4 shrink-0 text-chart-4" />} label="Output tokens" value={formatCompact(completionTokens)} />
+          <StatTile tint="teal" icon={<ArrowUpRight aria-hidden className="size-4 shrink-0 text-chart-4" />} label="Output tokens" value={formatCompact(completionTokens)} />
         </>
       ) : (
-        <StatTile icon={<Layers aria-hidden className="size-4 shrink-0 text-chip-tokens" />} label="Tokens" value={formatCompact(totals.totalTokens)} sub="Input and output" />
+        <StatTile tint="violet" icon={<Layers aria-hidden className="size-4 shrink-0 text-chip-tokens" />} label="Tokens" value={formatCompact(totals.totalTokens)} sub="Input and output" />
       )}
     </div>
   );
 }
 
-Totals.propTypes = { totals: PropTypes.object.isRequired, system: PropTypes.bool };
+Totals.propTypes = { totals: PropTypes.object.isRequired, system: PropTypes.bool, failuresHref: PropTypes.func };
 
 /**
  * The usage report: one filter row, four figures, the trend, and what it went
@@ -115,10 +139,17 @@ export default function UsageStats({
   // System scope cannot be narrowed to one key by the API, so the control is not offered there.
   const fields = [...(hidePeriodSelector ? [] : ["period"]), ...(system ? [] : ["apiKey"]), "model", ...(controlledFilters ? ["status"] : [])];
 
+  const failuresHref = system ? undefined : (status) => {
+    const params = new URLSearchParams({ period: filters.period, status });
+    if (filters.apiKeyId) params.set("keyId", filters.apiKeyId);
+    return `/dashboard/logs?${params}`;
+  };
+
   if (!loading && !error && !everUsed && !system) {
     return (
       <div className="rounded-lg border border-border bg-card">
         <EmptyState
+          icon="monitoring"
           title="No usage yet"
           description={hasKeys
             ? "Send a request with one of your keys and its cost, tokens and model show up here."
@@ -158,7 +189,7 @@ export default function UsageStats({
           {loading ? (
             <Skeleton className="h-[132px] rounded-lg max-lg:h-[260px]" />
           ) : report.totals ? (
-            <Totals totals={report.totals} system={system} />
+            <Totals totals={report.totals} system={system} failuresHref={failuresHref} />
           ) : (
             <Alert>
               <AlertTitle>No totals for this model in a custom range</AlertTitle>

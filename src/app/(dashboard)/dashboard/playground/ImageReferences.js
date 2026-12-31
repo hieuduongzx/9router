@@ -131,7 +131,7 @@ export default function ImageReferences({ input }) {
       {!references.length ? (
         <button type="button" onClick={choose} disabled={disabled}
           className="flex min-h-16 items-center gap-3 rounded-lg border border-dashed border-input bg-control px-3 py-2 text-left hover:border-foreground/50 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-          <ImagePlus className="size-5 shrink-0 text-icon-orange" aria-hidden />
+          <ImagePlus className="size-5 shrink-0 text-icon-teal" aria-hidden />
           <span className="min-w-0">
             <span className="block text-sm font-medium">{checking ? "Reading images…" : "Upload images to edit"}</span>
             <span className="block text-xs text-muted-foreground">Drop or paste up to 4 images</span>

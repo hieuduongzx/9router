@@ -88,6 +88,16 @@ export function limitRemaining(quota) {
   return null;
 }
 
+/**
+ * True when the provider refused the stored credential. Providers answer that in a sentence
+ * rather than a status, so this reads the sentence.
+ */
+export function credentialRefused(entry, error) {
+  const text = `${entry?.message || ""} ${error || ""}`;
+  if (/temporarily/i.test(text)) return false;
+  return /\b40[13]\b|authentication failed|unauthori[sz]ed|(token|key|session|sign-in)[^.]{0,20}(expired|invalid|revoked)|(expired|invalid|revoked)[^.]{0,20}(token|key|session|credential)/i.test(text);
+}
+
 /** The tightest limit decides how urgent an account is. */
 export function accountRemaining(quotas = []) {
   const shares = quotas.map(limitRemaining).filter((value) => value !== null);
@@ -118,21 +128,21 @@ export function sortAccounts(connections, quotaData, mode) {
 /** The three figures above the list. */
 export function summarize(connections, quotaData, errors) {
   const now = Date.now();
-  let low = 0;
-  let unread = 0;
+  const lowIds = new Set();
+  const unreadIds = new Set();
   let nextReset = null;
   for (const connection of connections) {
     if (!isEnabled(connection)) continue;
     const entry = quotaData[connection.id];
     const quotas = reportedLimits(entry);
-    if (errors[connection.id] || (entry && quotas.length === 0)) unread += 1;
+    if (errors[connection.id] || (entry && quotas.length === 0)) unreadIds.add(connection.id);
     const remaining = accountRemaining(quotas);
     if (remaining === null || remaining > LOW_REMAINING) continue;
-    low += 1;
+    lowIds.add(connection.id);
     const resetAt = getEarliestQuotaResetTime(quotas.filter((quota) => (limitRemaining(quota) ?? 100) <= LOW_REMAINING));
     if (Number.isFinite(resetAt) && resetAt > now && (!nextReset || resetAt < nextReset.resetAt)) nextReset = { resetAt, connection };
   }
-  return { low, unread, nextReset };
+  return { lowIds, unreadIds, nextReset };
 }
 
 /** "Today, 4:00 PM" for a tooltip beside the countdown. */

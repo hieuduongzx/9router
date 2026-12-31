@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import PropTypes from "prop-types";
 import { Check, Copy, Scale, Search, X } from "lucide-react";
 
@@ -16,6 +17,7 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { MODEL_CAPABILITIES } from "@/shared/utils/comboModelConfig";
 import { cn } from "@/shared/utils/cn";
 import { formatContext, formatRate } from "@/shared/utils/rates";
+import { usePublicSession } from "./usePublicSession";
 
 const COMPARE_MAX = 4;
 const number = (value) => (value == null || value === "" ? null : Number(value));
@@ -153,9 +155,10 @@ CompareTable.propTypes = { models: PropTypes.array.isRequired, onRemove: PropTyp
  * The published list: search, filter by feature, sort, compare. `limit` shows
  * the first rows until the reader asks for all of them.
  */
-export default function ModelExplorer({ models, loading, error, heading, limit = 0 }) {
+export default function ModelExplorer({ models, loading, error, heading, limit = 0, initialQuery = "" }) {
   const { copied, copy } = useCopyToClipboard();
-  const [query, setQuery] = useState("");
+  const { isAdmin } = usePublicSession();
+  const [query, setQuery] = useState(initialQuery);
   const [provider, setProvider] = useState("");
   const [features, setFeatures] = useState([]);
   const [sort, setSort] = useState("provider");
@@ -199,10 +202,11 @@ export default function ModelExplorer({ models, loading, error, heading, limit =
         <div>
           {heading ? <h2 id="models-title" className="text-sm font-semibold">{heading}</h2> : null}
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {loading ? "Loading prices" : <><span>{`Showing ${shown.length} of ${models.length} models`}</span>. <span>Prices per 1M tokens.</span></>}
+            {loading ? "Loading prices" : models.length === 0 ? null : <><span>{`Showing ${shown.length} of ${models.length} models`}</span>. <span>Prices per 1M tokens.</span></>}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        {/* Nothing to search until something is published. */}
+        <div className={cn("grid grid-cols-2 gap-2 sm:flex", !loading && models.length === 0 && "hidden sm:hidden")}>
           <LegacySelect aria-label="Provider" value={provider} onChange={(event) => setProvider(event.target.value)} options={[{ value: "", label: "All providers" }, ...providers.map((name) => ({ value: name, label: name }))]} className="sm:w-44" />
           <LegacySelect aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value)} options={Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))} className="sm:w-44" />
           <label className="relative col-span-2 block sm:w-44">
@@ -243,9 +247,18 @@ export default function ModelExplorer({ models, loading, error, heading, limit =
             {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-11 rounded-md" />)}
           </div>
         ) : error ? (
-          <EmptyState title="The prices did not load" description={`${error}. Reload the page to try again.`} />
+          <EmptyState title="The prices did not load" description={`${error}. Reload the page to try again.`} action={<Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button>} />
         ) : models.length === 0 ? (
-          <EmptyState title="No models are published yet" description="Prices appear here as soon as the administrator publishes a model." />
+          <EmptyState
+            icon="tag"
+            title="No models are published yet"
+            description="Prices appear here as soon as the administrator publishes a model."
+            action={
+              <Button asChild variant="outline">
+                {isAdmin ? <a href="/admin/router">Publish a model</a> : <Link href="/ranking">See what people call</Link>}
+              </Button>
+            }
+          />
         ) : matching.length === 0 ? (
           <EmptyState title="No model matches" description="Try a shorter name, or clear the filters." action={<Button variant="outline" onClick={reset}>Clear filters</Button>} />
         ) : (
@@ -280,4 +293,5 @@ ModelExplorer.propTypes = {
   error: PropTypes.string,
   heading: PropTypes.string,
   limit: PropTypes.number,
+  initialQuery: PropTypes.string,
 };

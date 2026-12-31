@@ -16,7 +16,7 @@ export default function EmptyState({ icon, title, description, action, className
         className,
       )}
     >
-      {icon && !compact ? <Icon name={icon} aria-hidden className="mb-1 size-6 text-muted-foreground" /> : null}
+      {icon && !compact ? <Icon name={icon} aria-hidden strokeWidth={1.5} className="mb-1 size-7 text-chart-2" /> : null}
       {title ? <p className={cn("font-semibold text-foreground", compact ? "text-sm" : "text-base")}>{title}</p> : null}
       {description ? (
         <p className="max-w-[46ch] text-pretty text-sm text-muted-foreground">{description}</p>
