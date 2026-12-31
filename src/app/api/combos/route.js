@@ -4,6 +4,7 @@ import { canEditPricing } from "@/lib/auth/pricingAccess";
 import { comboRoutedModels } from "open-sse/services/comboMembers.js";
 import { resolveProviderId } from "@/shared/constants/providers";
 import { comboPricingTarget } from "@/lib/publishedModelsCatalog";
+import { discountedPricing } from "@/shared/utils/discount";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,8 @@ const normalizeModelProvider = (value) => (
   typeof value === "string" ? value.trim() : ""
 );
 
-async function getFirstMemberDefaultPricing(combo, combos, visited = new Set()) {
+/** The standard rate of a route: the default rate of the model tried first, and its source. */
+async function getFirstMemberDefault(combo, combos, visited = new Set()) {
   if (!combo || visited.has(combo.id)) return null;
   visited.add(combo.id);
   const firstMember = comboRoutedModels(combo)[0];
@@ -23,11 +25,11 @@ async function getFirstMemberDefaultPricing(combo, combos, visited = new Set()) 
     const provider = resolveProviderId(firstMember.slice(0, slash));
     const model = firstMember.slice(slash + 1);
     const [entry] = await getModelPricingCatalog([{ provider, model }]);
-    return entry?.defaultPricing || null;
+    return entry?.defaultPricing ? { pricing: entry.defaultPricing, source: { ...entry.defaultSource, model: firstMember } } : null;
   }
   if (slash >= 0) return null;
   const nested = combos.find((candidate) => candidate.name === firstMember.trim());
-  return nested ? getFirstMemberDefaultPricing(nested, combos, visited) : null;
+  return nested ? getFirstMemberDefault(nested, combos, visited) : null;
 }
 
 // GET /api/combos - Get all combos, each resolved against the pricing catalog.
@@ -46,15 +48,21 @@ export async function GET(request) {
       canEditPricing: editable,
       combos: await Promise.all(combos.map(async (combo, index) => {
         const resolved = pricingEntries[index];
-        const defaultPricing = await getFirstMemberDefaultPricing(combo, combos);
+        const standard = await getFirstMemberDefault(combo, combos);
+        const defaultPricing = standard?.pricing || null;
+        const listPricing = resolved?.source === "custom"
+          ? { ...(defaultPricing || {}), ...(resolved.listPricing || {}) }
+          : defaultPricing;
+        const discount = resolved?.discount || 0;
         return {
           ...combo,
           pricingTarget: targets[index],
-          pricing: resolved?.source === "custom"
-            ? { ...(defaultPricing || {}), ...(resolved.pricing || {}) }
-            : defaultPricing,
+          pricing: discountedPricing(listPricing, discount),
+          listPricing,
+          discount,
           pricingSource: resolved?.source === "custom" ? "custom" : defaultPricing ? "default" : "unpriced",
           defaultPricing,
+          defaultSource: standard?.source || null,
         };
       })),
     });

@@ -84,16 +84,16 @@ export default function RouteEditor({
     setTest(null);
   };
 
-  /** The rate follows the route when its ID or brand changes. Throws on an invalid rate. */
+  /** The rate follows the route when its ID or brand changes. Throws on an invalid rate or discount. */
   const pricingChange = (nextName, nextBrand) => {
     if (!canEditPricing) return null;
     const before = comboPricingTarget(route);
     const moved = before && (before.provider !== nextBrand.toLowerCase() || before.model !== nextName);
     const previousTarget = moved ? before : null;
-    if (rate.mode === "reset") return { mode: "reset", previousTarget };
-    if (rate.mode === "set") return { mode: "set", pricing: rate.pricing(), previousTarget };
-    if (moved && route.pricingSource === "custom" && route.pricing) return { mode: "set", pricing: route.pricing, previousTarget };
-    return null;
+    const change = rate.change();
+    if (change) return { ...change, previousTarget };
+    const kept = moved ? rate.entry() : null;
+    return kept ? { mode: "set", pricing: kept, previousTarget } : null;
   };
 
   const save = async (event) => {

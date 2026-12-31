@@ -17,7 +17,7 @@ export const CATALOG_RAW_FILE = path.join(DATA_DIR, "model-catalog-raw.json");
 // carries the per-provider list prices read by pricingRepo.
 export const CATALOG_VERSION = 3;
 
-const EMPTY = { models: {}, providers: {}, prices: {} };
+const EMPTY = { models: {}, providers: {}, prices: {}, syncedAt: null };
 const STAT_TTL_MS = 5000;
 let cache = EMPTY;
 let cachedMtime = -1;
@@ -49,7 +49,7 @@ function load() {
   cachedMtime = mtime;
   try {
     const parsed = JSON.parse(fs.readFileSync(CATALOG_FILE, "utf8"));
-    cache = { models: parsed?.models || {}, providers: parsed?.providers || {}, prices: parsed?.prices || {} };
+    cache = { models: parsed?.models || {}, providers: parsed?.providers || {}, prices: parsed?.prices || {}, syncedAt: parsed?.syncedAt || null };
   } catch {
     cache = EMPTY;
   }
@@ -80,6 +80,11 @@ export function getCatalogLimits(provider, model) {
 export function getCatalogPricing(provider, model) {
   if (!provider || !model) return null;
   return load().prices[`${provider}:${baseId(model)}`] || null;
+}
+
+/** When the catalog was last fetched (ms), or null before the first sync. */
+export function getCatalogSyncedAt() {
+  return load().syncedAt;
 }
 
 // Force a re-read on the next lookup (called right after a sync writes the file).

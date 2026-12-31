@@ -108,7 +108,8 @@ docker pull amritazx/9router:latest
 docker rm -f 9router 2>/dev/null || true
 
 docker run -d \
-  -p 20128:20128 \
+  -p 127.0.0.1:20128:20128 \
+  --restart unless-stopped \
   --env-file /root/.9router/.env \
   -v "/root/.9router:/app/data" \
   -e DATA_DIR=/app/data \
@@ -116,7 +117,7 @@ docker run -d \
   amritazx/9router:latest
 ```
 
-This is the canonical VPS run command. Do not replace it with `$HOME/.9router` or omit `--env-file`; the VPS keeps its environment and persistent data together under `/root/.9router`.
+This is the canonical VPS run command. Keep `127.0.0.1:` on the port: the VPS serves the app through a reverse proxy, and a plain `-p 20128:20128` would expose it on every network interface. Do not replace it with `$HOME/.9router` or omit `--env-file`; the VPS keeps its environment and persistent data together under `/root/.9router`.
 
 ## Optional: version bump before release
 

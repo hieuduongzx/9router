@@ -44,6 +44,12 @@
   administrator's user id)
 
 ## Features
+- **Route discounts**: an administrator can enter a percentage off for a route.
+  Calls are charged the reduced rates, and the Models page, the public price
+  list and Model Routes show the old price struck through with the percentage.
+  The list rates stay stored, so removing the discount brings them back. The
+  Price tab also shows the standard rate, where it comes from, and a button to
+  go back to it
 - **Light patches of colour**: summary figures sit on pale orange, blue, violet and
   green, on neutral white and black surfaces
 - **Usage statistics in place**: on the admin overview, selecting an account, model or
@@ -205,6 +211,8 @@
   the other way — out of the header and into the foot of the rail
 
 ## Fixes
+- **Route rates**: changing the rate of a route whose model has long-context
+  prices (such as `gpt-6.3-astra`) no longer fails with "Invalid pricing field"
 - **Credit is never added twice** when the answer to a credit change is lost and retried
 - **Counts open the requests they count**: several links ignored the period, mixed failures
   with rate limits, or opened an empty list for custom providers

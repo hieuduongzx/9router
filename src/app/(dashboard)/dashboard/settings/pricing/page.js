@@ -6,6 +6,7 @@ import { Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { getDefaultPricing, getPricingForModel } from "open-sse/providers/pricing.js";
 import Badge from "@/shared/components/Badge";
 import EmptyState from "@/shared/components/EmptyState";
+import { DiscountBadge } from "@/shared/components/ModelRate";
 import { ConfirmModal } from "@/shared/components/Modal";
 import PricingModal, { RATE_FIELDS, formatRateValue } from "@/shared/components/PricingModal";
 import SegmentedControl from "@/shared/components/SegmentedControl";
@@ -19,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSor
 import { getProviderAlias } from "@/shared/constants/providers";
 import { providerLabel } from "@/shared/utils/providerLabel";
 import { cn } from "@/shared/utils/cn";
+import { hasOwnRates, readDiscount } from "@/shared/utils/discount";
 import { notify } from "@/store/notificationStore";
 
 const NARROW_HIDDEN = { input: "max-sm:hidden", output: "max-sm:hidden", cached: "@max-[60rem]:hidden", reasoning: "@max-[60rem]:hidden", cache_creation: "@max-[60rem]:hidden" };
@@ -36,12 +38,14 @@ function buildRows(pricing) {
         provider,
         providerName: providerLabel(provider),
         model,
-        rates: rates || {},
+        // An entry that is only a discount is charged from the default rates.
+        rates: hasOwnRates(rates) ? rates : { ...defaults, ...rates },
+        discount: readDiscount(rates),
         defaults,
         changed,
         longContext: rates?.long_context || null,
         // A row the shipped table doesn't list can only have come from a saved override.
-        override: !listed || changed.length > 0,
+        override: !listed || changed.length > 0 || readDiscount(rates) > 0,
       };
     }),
   );
@@ -153,11 +157,13 @@ export default function PricingSettingsPage() {
   }, [rows, provider, scope, connected, needle, sort]);
 
   const saveRates = async (providerId, model, rates) => {
+    // The entry is replaced as a whole, so a discount set in Model Routes is sent along with it.
+    const discount = readDiscount(pricing?.[providerId]?.[model]);
     // Only this model is sent: a PATCH of the whole table would turn every default into an override.
     await requestPricing("/api/pricing", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [providerId]: { [model]: rates } }),
+      body: JSON.stringify({ [providerId]: { [model]: { ...rates, ...(discount ? { discount } : {}) } } }),
     });
     await load();
     notify.success("Rates saved");
@@ -277,7 +283,10 @@ export default function PricingSettingsPage() {
                 {(showAll ? visible : visible.slice(0, FIRST_ROWS)).map((row) => (
                   <TableRow key={row.key}>
                     <TableCell className="max-w-[18rem] max-sm:max-w-0 max-sm:w-full">
-                      <span className="block truncate font-semibold" title={row.model}>{row.model}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-semibold" title={row.model}>{row.model}</span>
+                        <DiscountBadge percent={row.discount} />
+                      </span>
                       <span className="block truncate text-sm text-muted-foreground">
                         {row.providerName}
                         {row.override ? <span className="font-medium text-foreground md:hidden">, override</span> : null}
@@ -325,7 +334,7 @@ export default function PricingSettingsPage() {
           Rates are US dollars per million tokens. A request costs its input tokens at the input rate plus its output tokens at the output rate. Tokens read from
           a prompt cache use the cached rate, tokens written to it use the cache write rate, and reasoning tokens use the reasoning rate.
         </p>
-        <p className="mt-2">A route that has its own price in Model Routes uses that price instead. New rates apply to new requests; past usage keeps its cost.</p>
+        <p className="mt-2">A route that has its own price in Model Routes uses that price instead. A discount set there comes off the rates listed here. New rates apply to new requests; past usage keeps its cost.</p>
       </section>
 
       {editing ? <PricingModal row={editing} onClose={() => setEditing(null)} onSave={saveRates} /> : null}

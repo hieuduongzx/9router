@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleAlert } from "lucide-react";
 
+import { DiscountBadge } from "@/shared/components/ModelRate";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Switch } from "@/shared/components/ui/switch";
@@ -67,7 +68,7 @@ export default function PlaygroundImageSettings() {
                 <div className="flex w-full items-center justify-between gap-2 @min-[36rem]:w-auto @min-[36rem]:gap-4">
                   <div className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                     {unpriced ? <><CircleAlert className="size-3.5 text-warning" /><span>{model.pricing ? "Free" : "No rate set"}</span></> : (
-                      <span>{formatRate(model.pricing.input)} / {formatRate(model.pricing.output)}</span>
+                      <><DiscountBadge percent={model.discount} /><span>{formatRate(model.pricing.input)} / {formatRate(model.pricing.output)}</span></>
                     )}
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setEditing(model)}>Edit rate</Button>

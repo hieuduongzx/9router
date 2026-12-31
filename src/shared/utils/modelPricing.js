@@ -62,7 +62,8 @@ export function draftLooksFree(draft) {
 export function parseDraft(draft, { basePricing = {}, free = false } = {}) {
   if (free) return freePricing();
 
-  const pricing = { ...(basePricing || {}) };
+  // Only the editable rates: the API refuses others, such as long-context tiers.
+  const pricing = Object.fromEntries(PRICING_FIELDS.map(([field]) => [field, basePricing?.[field]]));
   for (const [field, label] of PRICING_FIELDS) {
     if (!Object.prototype.hasOwnProperty.call(draft || {}, field)) continue;
     const raw = String(draft[field] ?? "").trim();

@@ -7,6 +7,7 @@ import { ChevronDown, Copy, Ellipsis, LoaderCircle, Pencil, Play, Tag, Trash2 } 
 import { ModelSelectModal, SmartPolicyModal } from "@/shared/components";
 import LobeProviderIcon from "@/shared/components/LobeProviderIcon";
 import MemberIcon from "@/shared/components/MemberIcon";
+import { DiscountBadge } from "@/shared/components/ModelRate";
 import { readSmartPolicy, smartPolicyLabel } from "@/shared/components/SmartPolicyModal";
 import { Button } from "@/shared/components/ui/button";
 import { Checkbox } from "@/shared/components/ui/checkbox";
@@ -71,7 +72,17 @@ function RateValue({ route }) {
   if (!route.pricingTarget) return <span className="text-muted-foreground">Needs a brand</span>;
   if (route.pricing == null) return <span className="text-muted-foreground">Not set</span>;
   if (isFreePricing(route.pricing)) return <span>Free</span>;
-  return <span className="tabular-nums">{`${formatRate(route.pricing.input)} / ${formatRate(route.pricing.output)}`}</span>;
+  const summary = (pricing) => `${formatRate(pricing.input)} / ${formatRate(pricing.output)}`;
+  if (!route.discount) return <span className="tabular-nums">{summary(route.pricing)}</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 tabular-nums md:flex-col md:items-end">
+      <span className="whitespace-nowrap">{summary(route.pricing)}</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+        <DiscountBadge percent={route.discount} />
+        <span><span className="sr-only">Before discount </span><s>{summary(route.listPricing)}</s></span>
+      </span>
+    </span>
+  );
 }
 
 RateValue.propTypes = { route: PropTypes.object.isRequired };

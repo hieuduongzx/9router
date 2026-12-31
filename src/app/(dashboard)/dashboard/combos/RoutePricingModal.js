@@ -16,7 +16,8 @@ export default function RoutePricingModal({ route, onClose, onSave }) {
     setSaving(true);
     setError("");
     try {
-      if (rate.mode) await onSave(rate.mode === "reset" ? { mode: "reset" } : { mode: "set", pricing: rate.pricing() });
+      const change = rate.change();
+      if (change) await onSave(change);
       onClose();
     } catch (reason) {
       setError(reason.message);

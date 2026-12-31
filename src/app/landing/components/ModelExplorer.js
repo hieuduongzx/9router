@@ -7,6 +7,7 @@ import { Check, Copy, Scale, Search, X } from "lucide-react";
 
 import EmptyState from "@/shared/components/EmptyState";
 import LobeProviderIcon from "@/shared/components/LobeProviderIcon";
+import ModelRate, { DiscountBadge } from "@/shared/components/ModelRate";
 import LegacySelect from "@/shared/components/Select";
 import Tooltip from "@/shared/components/Tooltip";
 import { Button } from "@/shared/components/ui/button";
@@ -69,6 +70,7 @@ function ModelRow({ model, picked, full, onPick, copied, onCopy }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-5" />
         <span className="min-w-0 truncate font-semibold" title={model.id} data-i18n-skip="true">{model.id}</span>
+        <DiscountBadge percent={model.discount} />
         <button
           type="button"
           onClick={() => onCopy(model.id, model.id)}
@@ -86,7 +88,7 @@ function ModelRow({ model, picked, full, onPick, copied, onCopy }) {
           <div key={field} className="tabular-nums lg:text-right">
             <dt className="text-xs text-muted-foreground lg:sr-only">{label}</dt>
             <dd className={field === "input" || field === "output" ? "font-medium" : "text-muted-foreground"}>
-              {model.pricing?.[field] == null ? <span className="text-muted-foreground">–</span> : formatRate(model.pricing[field])}
+              {model.pricing?.[field] == null ? <span className="text-muted-foreground">–</span> : <ModelRate model={model} field={field} />}
             </dd>
           </div>
         ))}

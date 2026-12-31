@@ -7,6 +7,7 @@ import { ArrowUpRight, Check, Copy, Search } from "lucide-react";
 
 import { EmptyState, PageActions } from "@/shared/components";
 import LobeProviderIcon from "@/shared/components/LobeProviderIcon";
+import ModelRate, { DiscountBadge } from "@/shared/components/ModelRate";
 import LegacySelect from "@/shared/components/Select";
 import SegmentedControl from "@/shared/components/SegmentedControl";
 import Tooltip from "@/shared/components/Tooltip";
@@ -31,7 +32,7 @@ import { useImageModels } from "@/shared/hooks/usePlaygroundData";
 import { usePublishedModels } from "@/shared/hooks/usePublishedModels";
 import { useShellPath } from "@/shared/hooks/useShellPath";
 import { MODEL_CAPABILITIES } from "@/shared/utils/comboModelConfig";
-import { formatContext, formatRate } from "@/shared/utils/rates";
+import { formatContext } from "@/shared/utils/rates";
 
 const number = (value) => (value == null || value === "" ? null : Number(value));
 const providerOf = (model) => String(model.provider || "").trim();
@@ -118,7 +119,7 @@ function ImageCatalog({ models, copied, onCopy, admin }) {
         {models.map((model) => (
           <li key={model.id} className="grid min-w-0 items-center gap-x-6 gap-y-3 p-4 @min-[40rem]:grid-cols-[1fr_auto_auto]">
             <div className="min-w-0">
-              <h3 className="text-sm font-medium">{model.name}</h3>
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium"><span>{model.name}</span><DiscountBadge percent={model.discount} /></h3>
               <div className="flex items-center gap-1 text-muted-foreground">
                 <code className="break-all text-xs">{model.id}</code>
                 <CopyId id={model.id} copied={copied} onCopy={onCopy} />
@@ -128,7 +129,7 @@ function ImageCatalog({ models, copied, onCopy, admin }) {
               {["input", "output"].map((field) => (
                 <div key={field}>
                   <dt className="text-xs text-muted-foreground">{field === "input" ? "Input" : "Output"}</dt>
-                  <dd className="text-sm font-medium">{formatRate(model.pricing?.[field])}</dd>
+                  <dd className="text-sm font-medium"><ModelRate model={model} field={field} /></dd>
                 </div>
               ))}
             </dl>
@@ -328,7 +329,10 @@ export default function ModelsPage() {
                       <span className="flex min-w-0 items-center gap-3">
                         <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
                         <span className="min-w-0">
-                          <span className="block truncate font-semibold" title={model.id}>{model.id}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-semibold" title={model.id}>{model.id}</span>
+                            <DiscountBadge percent={model.discount} />
+                          </span>
                           <span className="block truncate text-sm text-muted-foreground">{model.provider}</span>
                         </span>
                         <CopyId id={model.id} copied={copied} onCopy={copy} />
@@ -336,10 +340,10 @@ export default function ModelsPage() {
                     </TableCell>
                     <TableCell><Capabilities model={model} /></TableCell>
                     <TableCell numeric>{formatContext(model.capabilities?.contextWindow)}</TableCell>
-                    <TableCell numeric className="font-semibold">{formatRate(model.pricing?.input)}</TableCell>
-                    <TableCell numeric className="font-semibold">{formatRate(model.pricing?.output)}</TableCell>
-                    <TableCell numeric className="text-muted-foreground">{formatRate(model.pricing?.cached)}</TableCell>
-                    <TableCell numeric className="text-muted-foreground">{formatRate(model.pricing?.cache_creation)}</TableCell>
+                    <TableCell numeric className="font-semibold"><ModelRate model={model} field="input" /></TableCell>
+                    <TableCell numeric className="font-semibold"><ModelRate model={model} field="output" /></TableCell>
+                    <TableCell numeric className="text-muted-foreground"><ModelRate model={model} field="cached" /></TableCell>
+                    <TableCell numeric className="text-muted-foreground"><ModelRate model={model} field="cache_creation" /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -351,15 +355,15 @@ export default function ModelsPage() {
                   <div className="flex min-w-0 items-center gap-3">
                     <LobeProviderIcon iconKey={model.providerIcon} name={model.provider} className="size-8" />
                     <div className="min-w-0 flex-1">
-                      <p className="break-words font-semibold leading-snug">{model.id}</p>
+                      <p className="flex flex-wrap items-center gap-x-2 font-semibold leading-snug"><span className="min-w-0 break-words">{model.id}</span><DiscountBadge percent={model.discount} /></p>
                       <p className="text-sm text-muted-foreground">{model.provider}</p>
                     </div>
                     <CopyId id={model.id} copied={copied} onCopy={copy} />
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
                     {[
-                      ["Input", formatRate(model.pricing?.input)],
-                      ["Output", formatRate(model.pricing?.output)],
+                      ["Input", <ModelRate key="input" model={model} field="input" />],
+                      ["Output", <ModelRate key="output" model={model} field="output" />],
                       ["Context", formatContext(model.capabilities?.contextWindow)],
                     ].map(([label, value]) => (
                       <div key={label}>

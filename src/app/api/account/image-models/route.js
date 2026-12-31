@@ -18,13 +18,15 @@ export async function GET(request) {
   const rates = await getModelPricingCatalog(targets);
   return Response.json({
     models: models.map((model, index) => {
-      const { pricing, defaultPricing, source } = rates[index];
+      const { pricing, listPricing, discount, defaultPricing, defaultSource, source } = rates[index];
       if (manage) {
-        return { ...model, pricing, pricingSource: source, defaultPricing, pricingTarget: targets[index] };
+        return { ...model, pricing, listPricing, discount, pricingSource: source, defaultPricing, defaultSource, pricingTarget: targets[index] };
       }
       return {
         id: model.id, name: model.name,
         pricing: pricing ? { input: pricing.input, output: pricing.output } : null,
+        listPricing: listPricing ? { input: listPricing.input, output: listPricing.output } : null,
+        discount,
       };
     }),
   }, { headers: { "Cache-Control": "private, no-store" } });

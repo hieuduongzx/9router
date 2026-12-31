@@ -23,7 +23,8 @@ export async function GET() {
 /**
  * PATCH /api/pricing
  * Update pricing configuration
- * Body: { provider: { model: { input: number, output: number, cached: number, ... } } }
+ * Body: { provider: { model: { input: number, output: number, cached: number, ..., discount: percent } } }
+ * The entry replaces the stored one. Rates are list prices; `discount` alone keeps the default rates.
  */
 export async function PATCH(request) {
   if (!(await canEditPricing(request))) {
@@ -59,7 +60,7 @@ export async function PATCH(request) {
         }
 
         // Validate pricing fields
-        const validFields = ["input", "output", "cached", "reasoning", "cache_creation"];
+        const validFields = ["input", "output", "cached", "reasoning", "cache_creation", "discount"];
         for (const [key, value] of Object.entries(pricing)) {
           if (!validFields.includes(key)) {
             return NextResponse.json(
@@ -70,6 +71,12 @@ export async function PATCH(request) {
           if (typeof value !== "number" || isNaN(value) || value < 0) {
             return NextResponse.json(
               { error: `Invalid pricing value for ${key} in ${provider}/${model}: must be non-negative number` },
+              { status: 400 }
+            );
+          }
+          if (key === "discount" && value > 100) {
+            return NextResponse.json(
+              { error: `Invalid discount in ${provider}/${model}: must be between 0 and 100` },
               { status: 400 }
             );
           }

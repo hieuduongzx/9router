@@ -1,6 +1,7 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { makeKv } from "../helpers/kvStore.js";
+import { discountedPricing, hasOwnRates, readDiscount, withoutDiscount } from "@/shared/utils/discount";
 
 const pricingKv = makeKv("pricing");
 const CACHE_TTL_MS = 5000;
@@ -15,6 +16,7 @@ async function getUserPricing() {
   return await pricingKv.getAll();
 }
 
+/** The rate table as administrators edit it: list rates, with any `discount` beside them. */
 export async function getPricing() {
   const now = Date.now();
   if (cache.value && cache.expiresAt > now) return cache.value;
@@ -78,7 +80,12 @@ export async function getPricingForModel(provider, model, publicModel = null) {
   // → `a6api/claude-opus-5`), so equality must not short-circuit the lookup.
   if (publicModel) {
     const routePricing = await getRoutePricing(publicModel);
-    if (routePricing) return routePricing;
+    if (hasOwnRates(routePricing)) return discountedPricing(withoutDiscount(routePricing), readDiscount(routePricing));
+    if (readDiscount(routePricing)) {
+      // Only a discount: it comes off the upstream's list rate, and replaces any discount there.
+      const [upstream] = await getModelPricingCatalog([{ provider, model }]);
+      return discountedPricing(upstream?.listPricing, readDiscount(routePricing)) || null;
+    }
   }
   const [entry] = await getModelPricingCatalog([{ provider, model }]);
   return entry?.pricing || null;
@@ -86,7 +93,8 @@ export async function getPricingForModel(provider, model, publicModel = null) {
 
 /**
  * Resolve many catalog prices with one custom-pricing read. Each result carries
- * the effective rate, the built-in fallback, and whether an administrator
+ * the rate that is charged (`pricing`), the same rate before its `discount`
+ * (`listPricing`), the default rate and where it comes from, and whether an administrator
  * override is active.
  */
 export async function getModelPricingCatalog(models) {
@@ -95,33 +103,35 @@ export async function getModelPricingCatalog(models) {
 
   const userPricing = await getUserPricing();
   const { getPricingForModel: resolveConst, PROVIDER_PRICING, isFreeModel } = await import("open-sse/providers/pricing.js");
-  const { getCatalogPricing } = await import("open-sse/providers/catalogOverride.js");
+  const { getCatalogPricing, getCatalogSyncedAt } = await import("open-sse/providers/catalogOverride.js");
   // A hand-written gateway price and a free namespace stay authoritative; next
   // comes the list price synced daily from models.dev, so a price change upstream
   // needs no code change; the static tables remain the fallback.
   const resolveDefault = (provider, model) => {
-    if (provider && PROVIDER_PRICING[provider]?.[model]) return PROVIDER_PRICING[provider][model];
-    const synced = isFreeModel(model) ? null : getCatalogPricing(provider, model);
-    return synced || resolveConst(provider, model);
+    const listed = provider ? PROVIDER_PRICING[provider]?.[model] : null;
+    const synced = listed || isFreeModel(model) ? null : getCatalogPricing(provider, model);
+    if (synced) return { pricing: synced, source: { from: "models.dev", syncedAt: getCatalogSyncedAt() } };
+    const pricing = listed || resolveConst(provider, model);
+    return { pricing, source: pricing ? { from: "built-in" } : null };
   };
 
   return entries.map(({ provider, model }) => {
-    if (!model) return { pricing: null, defaultPricing: null, source: "unpriced" };
+    if (!model) return { pricing: null, listPricing: null, discount: 0, defaultPricing: null, defaultSource: null, source: "unpriced" };
 
-    const defaultPricing = resolveDefault(provider, model);
+    const { pricing: defaultPricing, source: defaultSource } = resolveDefault(provider, model);
     const customPricing = provider ? userPricing[provider]?.[model] : null;
-    if (customPricing) {
-      return {
-        pricing: { ...(defaultPricing || {}), ...customPricing },
-        defaultPricing,
-        source: "custom",
-      };
-    }
+    const discount = readDiscount(customPricing);
+    // An entry that holds only a discount leaves the default rates in place.
+    const custom = hasOwnRates(customPricing);
+    const listPricing = custom ? { ...(defaultPricing || {}), ...withoutDiscount(customPricing) } : defaultPricing;
 
     return {
-      pricing: defaultPricing,
+      pricing: discountedPricing(listPricing, discount),
+      listPricing,
+      discount,
       defaultPricing,
-      source: defaultPricing ? "default" : "unpriced",
+      defaultSource,
+      source: custom ? "custom" : defaultPricing ? "default" : "unpriced",
     };
   });
 }

@@ -37,6 +37,8 @@ export async function GET(request) {
           capabilities: model.capabilities,
           pricingTarget: model.pricingTarget,
           pricing: resolved?.pricing || null,
+          listPricing: resolved?.listPricing || null,
+          discount: resolved?.discount || 0,
           pricingSource: resolved?.source || "unpriced",
           defaultPricing: resolved?.defaultPricing || null,
         };
